@@ -78,10 +78,8 @@ struct LockView: View {
                 .font(.title.weight(.semibold))
             Text("Your family's data is encrypted on this device. Unlock with Face ID, Touch ID or your passcode.")
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
             if case .failed(let message) = model.state {
-                Text(message)
-                    .foregroundStyle(.red)
+                Label(message, systemImage: "exclamationmark.octagon")
                     .multilineTextAlignment(.center)
             }
             Spacer()

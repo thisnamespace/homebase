@@ -51,13 +51,13 @@ struct SkillRow: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(skill.draft.name).font(.headline)
             Text(skill.draft.instruction)
-            Text(scheduleText).font(.footnote).foregroundStyle(.secondary)
+            Text(scheduleText).font(.footnote)
             if !skill.draft.tools.isEmpty {
                 Text("May propose: " + skill.draft.tools.map { ToolDescriptor.descriptor($0)?.summary ?? $0 }.joined(separator: ", "))
-                    .font(.footnote).foregroundStyle(.secondary)
+                    .font(.footnote)
             }
             ForEach(problems, id: \.self) { problem in
-                Label(problem, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.orange)
+                Label(problem, systemImage: "exclamationmark.triangle").font(.footnote)
             }
             HStack {
                 switch skill.status {

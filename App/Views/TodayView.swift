@@ -25,7 +25,6 @@ struct TodayView: View {
                                 Text(clash.person).font(.headline)
                                 Text("\(clash.first.title) overlaps \(clash.second.title)")
                                 Text(clash.second.start, format: .dateTime.weekday(.wide).hour().minute())
-                                    .foregroundStyle(.secondary)
                             }
                             .accessibilityElement(children: .combine)
                         }
@@ -37,7 +36,7 @@ struct TodayView: View {
                         Section(day.formatted(.dateTime.weekday(.wide).day().month(.wide))) {
                             let list = model.events.filter { Calendar.current.isDate($0.start, inSameDayAs: day) }
                             if list.isEmpty {
-                                Text("Nothing on").foregroundStyle(.secondary)
+                                Text("Nothing on")
                             }
                             ForEach(list) { event in EventRow(event: event) }
                         }
@@ -80,13 +79,12 @@ struct EventRow: View {
                 }
             }
             .font(.subheadline.monospacedDigit())
-            .foregroundStyle(.secondary)
             .frame(minWidth: 56, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(event.title)
                 if let person = event.person {
-                    Text(person).font(.footnote).foregroundStyle(.secondary)
+                    Text(person).font(.footnote)
                 }
             }
         }
@@ -103,7 +101,7 @@ struct PendingRow: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(item.summary)
             if let skill = item.fromSkill {
-                Text("From skill: \(skill)").font(.footnote).foregroundStyle(.secondary)
+                Text("From skill: \(skill)").font(.footnote)
             }
             HStack {
                 Button("Confirm") { onResult(model.confirm(item)) }

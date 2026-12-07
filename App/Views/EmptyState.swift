@@ -18,7 +18,6 @@ struct EmptyState: View {
                 .multilineTextAlignment(.center)
             Text(message)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
         .frame(maxWidth: .infinity)

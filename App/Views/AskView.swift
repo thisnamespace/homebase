@@ -25,7 +25,7 @@ struct AskView: View {
                 }
 
                 if let error {
-                    Section { Text(error).foregroundStyle(.red) }
+                    Section { Label(error, systemImage: "exclamationmark.octagon") }
                 }
 
                 if let result {

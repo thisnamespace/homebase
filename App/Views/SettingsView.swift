@@ -213,7 +213,7 @@ struct PeopleView: View {
         let calendars = model.sources.calendars()
         Form {
             if calendars.isEmpty {
-                Text("Turn on Calendars or Reminders in Connections first.").foregroundStyle(.secondary)
+                Text("Turn on Calendars or Reminders in Connections first.")
             }
             Section {
                 ForEach(calendars) { calendar in
@@ -254,7 +254,7 @@ struct MemoryView: View {
                     VStack(alignment: .leading) {
                         Text(item.text)
                         Text(item.origin == .brain ? "Saved by the brain" : "Added by you")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote)
                     }
                 }
                 .onDelete { offsets in
@@ -282,8 +282,8 @@ struct LedgerView: View {
                     Text(record.host).font(.headline)
                     Text("\(record.purpose), \(record.bytesSent) bytes")
                     Text(record.sources.isEmpty ? "No sources shared" : "Shared: " + record.sources.map { ConnectorManifest.manifest(for: $0).name }.joined(separator: ", "))
-                        .font(.footnote).foregroundStyle(.secondary)
-                    Text(record.date, format: .dateTime).font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote)
+                    Text(record.date, format: .dateTime).font(.footnote)
                 }
                 .accessibilityElement(children: .combine)
             }
