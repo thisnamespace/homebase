@@ -1,0 +1,197 @@
+import Foundation
+#if canImport(FoundationNetworking)
+import FoundationNetworking
+#endif
+
+public enum BrainKind: String, Codable, Sendable, CaseIterable {
+    case onDevice
+    case claude
+    case openAI
+    case gemini
+    case ollama
+
+    public var name: String {
+        switch self {
+        case .onDevice: "On this device (Apple)"
+        case .claude: "Claude (Anthropic)"
+        case .openAI: "ChatGPT (OpenAI)"
+        case .gemini: "Gemini (Google)"
+        case .ollama: "Ollama on your network"
+        }
+    }
+
+    /// True for every brain except Apple's on-device model.
+    public var leavesDevice: Bool { self != .onDevice }
+
+    public var needsAPIKey: Bool {
+        switch self {
+        case .claude, .openAI, .gemini: true
+        case .onDevice, .ollama: false
+        }
+    }
+
+    /// A starting model the user can change in Settings. Checked against each provider's docs on 7 Dec 2026.
+    public var defaultModel: String {
+        switch self {
+        case .onDevice: "system"
+        case .claude: "claude-sonnet-5-5"
+        case .openAI: "gpt-6.2-sol"
+        case .gemini: "gemini-flash-latest"
+        case .ollama: "llama3.3"
+        }
+    }
+}
+
+public struct BrainSettings: Codable, Sendable, Hashable {
+    public var kind: BrainKind
+    public var model: String
+    /// Only for Ollama, for example "192.168.1.20:11434".
+    public var ollamaHost: String
+
+    public init(kind: BrainKind = .onDevice, model: String? = nil, ollamaHost: String = "") {
+        self.kind = kind
+        self.model = model ?? kind.defaultModel
+        self.ollamaHost = ollamaHost
+    }
+
+    public static let onDevice = BrainSettings()
+
+    /// The hosts this brain may reach. Empty for the on-device brain.
+    public var hosts: [String] {
+        switch kind {
+        case .onDevice: []
+        case .claude: ["api.anthropic.com"]
+        case .openAI: ["api.openai.com"]
+        case .gemini: ["generativelanguage.googleapis.com"]
+        case .ollama: HostName.host(of: ollamaHost).map { [$0] } ?? []
+        }
+    }
+}
+
+public enum BrainError: Error, Equatable, Sendable {
+    case missingAPIKey
+    case badHost
+    case onDeviceHasNoRequest
+    case unreadableResponse(String)
+    case provider(status: Int, message: String)
+}
+
+/// Builds the HTTP request for a cloud brain. Pure, so tests can check exactly what would be sent.
+public enum BrainRequest {
+    public static func make(settings: BrainSettings, apiKey: String?, system: String, user: String) throws -> URLRequest {
+        let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if settings.kind.needsAPIKey && key.isEmpty { throw BrainError.missingAPIKey }
+
+        var request: URLRequest
+        let body: [String: Any]
+
+        switch settings.kind {
+        case .onDevice:
+            throw BrainError.onDeviceHasNoRequest
+
+        case .claude:
+            request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
+            request.setValue(key, forHTTPHeaderField: "x-api-key")
+            request.setValue("2023-06-01", forHTTPHeaderField: "anthropic-version")
+            body = [
+                "model": settings.model,
+                "max_tokens": 2048,
+                "system": system,
+                "messages": [["role": "user", "content": user]]
+            ]
+
+        case .openAI:
+            request = URLRequest(url: URL(string: "https://api.openai.com/v1/chat/completions")!)
+            request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+            body = [
+                "model": settings.model,
+                "store": false,
+                "messages": [
+                    ["role": "system", "content": system],
+                    ["role": "user", "content": user]
+                ]
+            ]
+
+        case .gemini:
+            let model = settings.model.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? settings.model
+            request = URLRequest(url: URL(string: "https://generativelanguage.googleapis.com/v1beta/models/\(model):generateContent")!)
+            request.setValue(key, forHTTPHeaderField: "x-goog-api-key")
+            body = [
+                // Google stores generateContent requests by default on new paid projects; this opts out.
+                "store": false,
+                "systemInstruction": ["parts": [["text": system]]],
+                "contents": [["role": "user", "parts": [["text": user]]]]
+            ]
+
+        case .ollama:
+            guard let host = HostName.host(of: settings.ollamaHost),
+                  let url = URL(string: "http://\(HostName.hostAndPort(of: settings.ollamaHost) ?? host)/api/chat") else {
+                throw BrainError.badHost
+            }
+            request = URLRequest(url: url)
+            body = [
+                "model": settings.model,
+                "stream": false,
+                "messages": [
+                    ["role": "system", "content": system],
+                    ["role": "user", "content": user]
+                ]
+            ]
+        }
+
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: body, options: [.sortedKeys])
+        request.timeoutInterval = 60
+        return request
+    }
+
+    /// Pulls the reply text out of each provider's response.
+    public static func text(from data: Data, kind: BrainKind) throws -> String {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw BrainError.unreadableResponse("not JSON")
+        }
+        let text: String?
+        switch kind {
+        case .onDevice:
+            text = nil
+        case .claude:
+            let blocks = json["content"] as? [[String: Any]]
+            text = blocks?.compactMap { $0["type"] as? String == "text" ? $0["text"] as? String : nil }.joined()
+        case .openAI:
+            let choices = json["choices"] as? [[String: Any]]
+            let message = choices?.first?["message"] as? [String: Any]
+            text = message?["content"] as? String
+        case .gemini:
+            let candidates = json["candidates"] as? [[String: Any]]
+            let content = candidates?.first?["content"] as? [String: Any]
+            let parts = content?["parts"] as? [[String: Any]]
+            text = parts?.compactMap { $0["text"] as? String }.joined()
+        case .ollama:
+            let message = json["message"] as? [String: Any]
+            text = message?["content"] as? String
+        }
+        guard let text, !text.isEmpty else { throw BrainError.unreadableResponse("no text in reply") }
+        return text
+    }
+}
+
+/// Small helpers for user-typed hosts such as "192.168.1.20:11434" or "http://homeassistant.local:8123".
+public enum HostName {
+    public static func hostAndPort(of input: String) -> String? {
+        var value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value.isEmpty { return nil }
+        if !value.contains("://") { value = "http://" + value }
+        guard let components = URLComponents(string: value), let host = components.host, !host.isEmpty else { return nil }
+        if let port = components.port { return "\(host):\(port)" }
+        return host
+    }
+
+    public static func host(of input: String) -> String? {
+        var value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        if value.isEmpty { return nil }
+        if !value.contains("://") { value = "http://" + value }
+        guard let host = URLComponents(string: value)?.host, !host.isEmpty else { return nil }
+        return host.lowercased()
+    }
+}
