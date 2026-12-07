@@ -1,4 +1,5 @@
 import Foundation
+import HomebaseCore
 import LocalAuthentication
 import Security
 
@@ -68,7 +69,7 @@ struct KeyVault {
         ) else {
             throw KeyVaultError.noPasscode
         }
-        let key = VaultKey.new()
+        let key = VaultCrypto.newKey()
         let attributes: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
