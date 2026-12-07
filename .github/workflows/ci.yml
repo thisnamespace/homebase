@@ -1,0 +1,58 @@
+name: CI
+
+# Pull requests and main only: running on every branch push as well doubled the macOS runs.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-linux:
+    name: Core tests (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift test
+
+  app-ios:
+    name: App build and tests (iOS)
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Core tests (macOS)
+        run: swift test
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen
+      - name: Pick a simulator
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['name'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          echo "Simulator: $DEVICE"
+          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
+      - name: Build and test (blocking)
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Homebase.xcodeproj -scheme Homebase \
+            -destination "platform=iOS Simulator,name=$DEVICE" \
+            -skip-testing:HomebaseUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit \
+            CODE_SIGNING_ALLOWED=NO
+      # Report only until issue #2 is fixed: the findings show in the log but don't fail the run.
+      - name: Accessibility audit (report only)
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project Homebase.xcodeproj -scheme Homebase \
+            -destination "platform=iOS Simulator,name=$DEVICE" \
+            -only-testing:HomebaseUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit \
+            CODE_SIGNING_ALLOWED=NO

@@ -1,0 +1,89 @@
+import Foundation
+
+public enum ToolEffect: String, Codable, Sendable {
+    case read
+    case write
+}
+
+/// A built-in action the brain may ask for. The brain never runs anything itself:
+/// it names a tool, and Homebase checks the user's grant before doing it.
+public struct ToolDescriptor: Sendable, Hashable, Identifiable {
+    public let id: String
+    public let connector: ConnectorID
+    public let effect: ToolEffect
+    public let summary: String
+    /// Argument names and what they hold, shown to the brain in its instructions.
+    public let arguments: [String: String]
+
+    public static let all: [ToolDescriptor] = [
+        ToolDescriptor(id: "calendar.create", connector: .calendar, effect: .write,
+                       summary: "Add an event",
+                       arguments: ["title": "text", "start": "ISO 8601 date and time", "end": "ISO 8601 date and time",
+                                   "person": "optional family member's name"]),
+        ToolDescriptor(id: "calendar.delete", connector: .calendar, effect: .write,
+                       summary: "Delete an event", arguments: ["eventID": "id from the context"]),
+        ToolDescriptor(id: "reminders.create", connector: .reminders, effect: .write,
+                       summary: "Add a reminder",
+                       arguments: ["title": "text", "due": "optional ISO 8601 date and time", "list": "optional list name"]),
+        ToolDescriptor(id: "reminders.complete", connector: .reminders, effect: .write,
+                       summary: "Tick off a reminder", arguments: ["reminderID": "id from the context"]),
+        ToolDescriptor(id: "memory.save", connector: .memory, effect: .write,
+                       summary: "Remember a fact or preference", arguments: ["text": "one sentence"])
+    ]
+
+    public static func descriptor(_ id: String) -> ToolDescriptor? {
+        all.first { $0.id == id }
+    }
+}
+
+/// An action the brain asked for, before it has been checked.
+public struct ProposedAction: Codable, Sendable, Hashable, Identifiable {
+    public var id: UUID
+    public var tool: String
+    public var arguments: [String: String]
+
+    public init(id: UUID = UUID(), tool: String, arguments: [String: String]) {
+        self.id = id
+        self.tool = tool
+        self.arguments = arguments
+    }
+
+    enum CodingKeys: String, CodingKey { case tool, arguments }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = UUID()
+        tool = try container.decode(String.self, forKey: .tool)
+        arguments = try container.decodeIfPresent([String: String].self, forKey: .arguments) ?? [:]
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(tool, forKey: .tool)
+        try container.encode(arguments, forKey: .arguments)
+    }
+}
+
+public enum ActionDecision: Sendable, Equatable {
+    case run
+    case needsConfirmation
+    case denied(String)
+}
+
+public enum ActionValidator {
+    /// Decides what happens to an action the brain proposed. Unknown tools and anything
+    /// above the user's grant are refused, whatever the brain says.
+    public static func decide(_ action: ProposedAction, policy: AccessPolicy) -> ActionDecision {
+        guard let tool = ToolDescriptor.descriptor(action.tool) else {
+            return .denied("Unknown action \(action.tool)")
+        }
+        guard policy.allows(tool.effect, on: tool.connector) else {
+            let name = ConnectorManifest.manifest(for: tool.connector).name
+            return .denied("\(name) is not set to allow this")
+        }
+        if tool.effect == .write && policy.grant(for: tool.connector).confirmWrites {
+            return .needsConfirmation
+        }
+        return .run
+    }
+}
