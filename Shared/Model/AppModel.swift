@@ -1,6 +1,9 @@
 import Foundation
 import HomebaseCore
 import Observation
+#if os(macOS)
+import HomebaseSocket
+#endif
 
 /// The orchestrator: it holds the unlocked vault, asks the brain, and runs only what the grants allow.
 @MainActor
@@ -17,7 +20,8 @@ final class AppModel {
         let id = UUID()
         let action: ProposedAction
         let summary: String
-        let fromSkill: String?
+        /// Where it came from when not your own question: a skill's name, or an AI app on the Mac.
+        let from: String?
     }
 
     struct AskResult {
@@ -65,6 +69,7 @@ final class AppModel {
             vault = try store.load(key: key)
             self.key = key
             state = .unlocked
+            syncConnector()
             await refresh()
         } catch {
             state = .failed(error.localizedDescription)
@@ -80,6 +85,7 @@ final class AppModel {
         events = []
         pending = []
         state = .locked
+        syncConnector()
     }
 
     // MARK: Vault
@@ -87,6 +93,7 @@ final class AppModel {
     func update(_ change: (inout Vault) -> Void) {
         change(&vault)
         persist()
+        syncConnector()
     }
 
     private func persist() {
@@ -129,6 +136,12 @@ final class AppModel {
             events = []
         }
         await runDueSkills()
+    }
+
+    /// Open reminders for the board, or none if Reminders is off.
+    func openReminderItems() async -> [ContextItem] {
+        guard state == .unlocked, vault.policy.grant(for: .reminders).access >= .read else { return [] }
+        return await sources.openReminders(personTags: vault.personTags)
     }
 
     private func context() async -> [ContextItem] {
@@ -186,7 +199,7 @@ final class AppModel {
             case .run where skill == nil:
                 do { result.done.append(try perform(action)) } catch { result.refused.append(error.localizedDescription) }
             case .run, .needsConfirmation:
-                pending.append(PendingAction(action: action, summary: Self.describe(action), fromSkill: skill?.draft.name))
+                pending.append(PendingAction(action: action, summary: Self.describe(action), from: skill.map { "Skill: " + $0.draft.name }))
             case .denied(let reason):
                 result.refused.append(reason)
             }
@@ -274,4 +287,90 @@ final class AppModel {
             _ = await runNow(skill)
         }
     }
+
+    // MARK: Connector for AI apps on this Mac
+
+    /// Today's data for an AI app, built fresh for each request and never written to disk.
+    /// Nil while Homebase is locked.
+    func connectorSnapshot(days: Int) async -> ConnectorSnapshot? {
+        guard state == .unlocked else { return nil }
+        let policy = vault.policy
+        var snapshot = ConnectorSnapshot(enabled: vault.localConnectorEnabled, policy: policy)
+        guard snapshot.enabled else { return snapshot }
+        if policy.grant(for: .calendar).access >= .read {
+            let start = Calendar.current.startOfDay(for: Date())
+            let end = Calendar.current.date(byAdding: .day, value: days, to: start) ?? start
+            snapshot.events = sources.events(from: start, to: end, personTags: vault.personTags)
+        }
+        if policy.grant(for: .reminders).access >= .read {
+            snapshot.reminders = await sources.openReminders(personTags: vault.personTags)
+        }
+        if policy.grant(for: .memory).access >= .read {
+            snapshot.memory = vault.memory
+        }
+        return snapshot
+    }
+
+    /// An AI app's proposal always waits for you, whatever "ask before every change" says.
+    func queueFromConnector(_ action: ProposedAction) -> String {
+        pending.append(PendingAction(action: action, summary: Self.describe(action), from: "An AI app on this Mac"))
+        return "Queued in Homebase. The family will see it under Waiting for you and can confirm or skip it."
+    }
+
+    func recordConnector(tool: String, sources: [ConnectorID]) {
+        guard !sources.isEmpty else { return }
+        let record = EgressRecord(host: "AI app on this Mac", purpose: "Connector: \(tool)", sources: sources, bytesSent: 0)
+        change { $0.record(record) }
+    }
+
+    /// Like update, without restarting the connector, for changes the connector itself makes.
+    private func change(_ edit: (inout Vault) -> Void) {
+        edit(&vault)
+        persist()
+    }
+
+    #if os(macOS)
+    @ObservationIgnored private var connectorServer: LineSocketServer?
+
+    /// Inside the app's sandbox folder. homebase-mcp looks here by default.
+    static var connectorSocketPath: String { NSHomeDirectory() + "/hb.sock" }
+
+    private(set) var connectorError: String?
+
+    /// Listens only while Homebase is unlocked and the user has switched the connector on.
+    func syncConnector() {
+        let wanted = state == .unlocked && vault.localConnectorEnabled && !isUITest
+        if wanted, connectorServer == nil {
+            let source = AppConnectorSource(model: self)
+            let server = LineSocketServer(path: Self.connectorSocketPath) { line in
+                await MCPHandler(source: source).handle(line)
+            }
+            do {
+                try server.start()
+                connectorServer = server
+                connectorError = nil
+            } catch {
+                connectorError = "Couldn't start the connector: \(error)"
+            }
+        } else if !wanted, let server = connectorServer {
+            server.stop()
+            connectorServer = nil
+        }
+    }
+
+    var connectorRunning: Bool { connectorServer?.isRunning ?? false }
+    #else
+    func syncConnector() {}
+    #endif
 }
+
+#if os(macOS)
+/// Connects the MCP handler to the app. AppModel is main-actor isolated, so each call hops there.
+struct AppConnectorSource: ConnectorSource {
+    let model: AppModel
+
+    func snapshot(days: Int) async -> ConnectorSnapshot? { await model.connectorSnapshot(days: days) }
+    func queue(_ action: ProposedAction) async -> String { await model.queueFromConnector(action) }
+    func record(tool: String, sources: [ConnectorID]) async { await model.recordConnector(tool: tool, sources: sources) }
+}
+#endif

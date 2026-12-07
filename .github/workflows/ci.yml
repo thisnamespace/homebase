@@ -15,15 +15,26 @@ concurrency:
 
 jobs:
   core-linux:
-    name: Core tests (Linux)
+    name: Core tests and connector helper (Linux)
     runs-on: ubuntu-latest
     container: swift:6.2
     steps:
       - uses: actions/checkout@v4
       - run: swift test
+      - name: Connector helper answers when Homebase isn't running
+        run: |
+          swift build --product homebase-mcp
+          printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"homebase_upcoming","arguments":{}}}' \
+            | .build/debug/homebase-mcp --socket /tmp/no-homebase-here.sock | tee helper.out
+          grep -q '"name":"homebase"' helper.out
+          grep -q "Homebase isn't available" helper.out
+          test "$(wc -l < helper.out)" -eq 2
 
-  app-ios:
-    name: App build and tests (iOS)
+  apple:
+    name: iPhone, iPad and Mac builds
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
@@ -33,26 +44,34 @@ jobs:
         run: |
           brew install xcodegen
           xcodegen
-      - name: Pick a simulator
+      - name: Pick simulators
         run: |
-          DEVICE=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['name'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
-          echo "Simulator: $DEVICE"
-          echo "DEVICE=$DEVICE" >> "$GITHUB_ENV"
-      - name: Build and test (blocking)
+          pick() {
+            xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['name'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('$1')))"
+          }
+          echo "IPHONE=$(pick iPhone)" >> "$GITHUB_ENV"
+          echo "IPAD=$(pick iPad)" >> "$GITHUB_ENV"
+      - name: Mac app builds (blocking)
         run: |
           set -o pipefail
-          xcodebuild test \
-            -project Homebase.xcodeproj -scheme Homebase \
-            -destination "platform=iOS Simulator,name=$DEVICE" \
+          xcodebuild build -project Homebase.xcodeproj -scheme HomebaseMac \
+            -destination "platform=macOS" CODE_SIGNING_ALLOWED=NO
+      - name: iPhone build and tests (blocking)
+        run: |
+          set -o pipefail
+          echo "iPhone: $IPHONE"
+          xcodebuild test -project Homebase.xcodeproj -scheme Homebase \
+            -destination "platform=iOS Simulator,name=$IPHONE" \
             -skip-testing:HomebaseUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit \
             CODE_SIGNING_ALLOWED=NO
-      # Report only until issue #2 is fixed: the findings show in the log but don't fail the run.
-      - name: Accessibility audit (report only)
+      # Report only until issue #2 is fixed: findings show in the log but don't fail the run.
+      # Runs on iPad, so the sidebar layout and the Board are audited too.
+      - name: Accessibility audit on iPad (report only)
         continue-on-error: true
         run: |
           set -o pipefail
-          xcodebuild test \
-            -project Homebase.xcodeproj -scheme Homebase \
-            -destination "platform=iOS Simulator,name=$DEVICE" \
-            -only-testing:HomebaseUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit \
+          echo "iPad: $IPAD"
+          xcodebuild test -project Homebase.xcodeproj -scheme Homebase \
+            -destination "platform=iOS Simulator,name=$IPAD" \
+            -only-testing:HomebaseUITests/AccessibilityAuditTests \
             CODE_SIGNING_ALLOWED=NO

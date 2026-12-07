@@ -1,5 +1,8 @@
 import HomebaseCore
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
@@ -30,6 +33,20 @@ struct SettingsView: View {
                     }
                 }
 
+                #if os(macOS)
+                Section {
+                    Toggle("Let AI apps on this Mac use Homebase", isOn: Binding(
+                        get: { model.vault.localConnectorEnabled },
+                        set: { on in model.update { $0.localConnectorEnabled = on } }))
+                    Text(connectorStatus)
+                    NavigationLink("Connect Claude Desktop") { ConnectorHelpView() }
+                } header: {
+                    Text("AI apps on this Mac")
+                } footer: {
+                    FooterText("Claude Desktop, or any app that supports MCP connectors, can then read the sources below at their cloud brain setting, using your normal plan. Anything it proposes waits for you under Today. It only works while Homebase is open and unlocked.")
+                }
+                #endif
+
                 Section {
                     NavigationLink("People") { PeopleView() }
                     NavigationLink("Memory") { MemoryView() }
@@ -51,6 +68,14 @@ struct SettingsView: View {
             }
         }
     }
+
+    #if os(macOS)
+    private var connectorStatus: String {
+        if let error = model.connectorError { return error }
+        if !model.vault.localConnectorEnabled { return "Off" }
+        return model.connectorRunning ? "On: AI apps on this Mac can connect now" : "Starting"
+    }
+    #endif
 
     private func status(for manifest: ConnectorManifest) -> String {
         if manifest.status == .planned { return "Coming later" }
@@ -89,8 +114,7 @@ struct BrainSettingsView: View {
                     TextField("Model", text: Binding(
                         get: { brain.model },
                         set: { value in model.update { $0.brain.model = value } }))
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                        .plainInput()
                 }
             }
 
@@ -99,17 +123,15 @@ struct BrainSettingsView: View {
                     TextField("192.168.1.20:11434", text: Binding(
                         get: { brain.ollamaHost },
                         set: { value in model.update { $0.brain.ollamaHost = value } }))
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
-                        .keyboardType(.URL)
+                        .plainInput()
+                        .urlKeyboard()
                 }
             }
 
             if brain.kind.needsAPIKey {
                 Section {
                     SecureField("API key", text: $apiKey)
-                        .textInputAutocapitalization(.never)
-                        .autocorrectionDisabled()
+                        .plainInput()
                     Button(saved ? "Saved" : "Save key") {
                         model.apiKeys.set(apiKey, for: brain.kind.rawValue)
                         apiKey = ""
@@ -296,3 +318,44 @@ struct LedgerView: View {
         }
     }
 }
+
+#if os(macOS)
+/// Steps for adding Homebase to Claude Desktop. The helper is built from the repository for now.
+struct ConnectorHelpView: View {
+    static let config = """
+    {
+      "mcpServers": {
+        "homebase": {
+          "command": "/usr/local/bin/homebase-mcp"
+        }
+      }
+    }
+    """
+
+    var body: some View {
+        Form {
+            Section("1. Install the helper") {
+                Text("In a copy of the Homebase repository, run:")
+                Text("swift build -c release --product homebase-mcp\nsudo cp .build/release/homebase-mcp /usr/local/bin/")
+                    .font(.body.monospaced())
+                    .textSelection(.enabled)
+            }
+            Section("2. Add it to Claude Desktop") {
+                Text("In Claude Desktop, open Settings, Developer, Edit Config, and add:")
+                Text(Self.config)
+                    .font(.body.monospaced())
+                    .textSelection(.enabled)
+                Button("Copy") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(Self.config, forType: .string)
+                }
+            }
+            Section("3. Restart Claude Desktop") {
+                Text("Keep Homebase open and unlocked. The first time, macOS may ask whether Claude can use data from Homebase: that's the helper reaching the connector inside Homebase's sandbox.")
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Connect Claude Desktop")
+    }
+}
+#endif

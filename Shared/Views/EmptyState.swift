@@ -51,3 +51,22 @@ struct ValueRow: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+extension View {
+    /// For keys, model names and addresses: no capitals or autocorrect on iPhone and iPad.
+    func plainInput() -> some View {
+        #if os(iOS)
+        self.textInputAutocapitalization(.never).autocorrectionDisabled()
+        #else
+        self.autocorrectionDisabled()
+        #endif
+    }
+
+    func urlKeyboard() -> some View {
+        #if os(iOS)
+        self.keyboardType(.URL)
+        #else
+        self
+        #endif
+    }
+}

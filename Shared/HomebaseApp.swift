@@ -10,13 +10,18 @@ struct HomebaseApp: App {
         WindowGroup {
             RootView()
                 .environment(model)
+                #if os(iOS)
                 // Hides content from the app switcher snapshot.
                 .overlay {
                     if scenePhase != .active && model.state == .unlocked {
                         PrivacyCover()
                     }
                 }
+                #endif
         }
+        #if os(macOS)
+        .defaultSize(width: 1100, height: 760)
+        #endif
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background: model.lock()
@@ -54,12 +59,15 @@ struct RootView: View {
 
 struct MainTabs: View {
     var body: some View {
+        // A tab bar on iPhone; a sidebar on iPad and Mac.
         TabView {
             Tab("Today", systemImage: "calendar") { TodayView() }
+            Tab("Board", systemImage: "rectangle.grid.2x2") { BoardView() }
             Tab("Ask", systemImage: "sparkles") { AskView() }
             Tab("Skills", systemImage: "list.bullet.rectangle") { SkillsView() }
             Tab("Settings", systemImage: "gearshape") { SettingsView() }
         }
+        .tabViewStyle(.sidebarAdaptable)
     }
 }
 

@@ -2,7 +2,8 @@ import Foundation
 import HomebaseCore
 
 /// Reads and writes the sealed vault file. The file is encrypted with AES-GCM by HomebaseCore,
-/// then also protected by iOS file protection, and kept out of iCloud and computer backups.
+/// protected by iOS file protection on iPhone and iPad, and kept out of iCloud, computer and
+/// Time Machine backups.
 struct VaultStore {
     let fileURL: URL
 
@@ -19,16 +20,24 @@ struct VaultStore {
 
     func save(_ vault: Vault, key: Data) throws {
         let folder = fileURL.deletingLastPathComponent()
-        try FileManager.default.createDirectory(
-            at: folder, withIntermediateDirectories: true,
-            attributes: [.protectionKey: FileProtectionType.complete])
+        #if os(iOS)
+        let attributes: [FileAttributeKey: Any] = [.protectionKey: FileProtectionType.complete]
+        #else
+        let attributes: [FileAttributeKey: Any] = [.posixPermissions: 0o700]
+        #endif
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true, attributes: attributes)
         var excluded = URLResourceValues()
         excluded.isExcludedFromBackup = true
         var folderURL = folder
         try folderURL.setResourceValues(excluded)
 
         let sealed = try VaultCrypto.seal(vault, key: key)
+        #if os(iOS)
         try sealed.write(to: fileURL, options: [.atomic, .completeFileProtection])
+        #else
+        // macOS has no per-file protection classes: the sealed bytes and the sandbox protect it.
+        try sealed.write(to: fileURL, options: [.atomic])
+        #endif
         var fileURLCopy = fileURL
         try fileURLCopy.setResourceValues(excluded)
     }

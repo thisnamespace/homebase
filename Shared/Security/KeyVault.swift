@@ -50,7 +50,7 @@ struct KeyVault {
             kSecUseAuthenticationContext as String: context
         ]
         var item: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        let status = SecItemCopyMatching(query.withDataProtectionKeychain() as CFDictionary, &item)
         switch status {
         case errSecSuccess: return item as? Data
         case errSecItemNotFound: return nil
@@ -78,7 +78,7 @@ struct KeyVault {
             kSecAttrSynchronizable as String: false,
             kSecValueData as String: key
         ]
-        let status = SecItemAdd(attributes as CFDictionary, nil)
+        let status = SecItemAdd(attributes.withDataProtectionKeychain() as CFDictionary, nil)
         guard status == errSecSuccess else { throw KeyVaultError.keychain(status) }
         return key
     }
@@ -97,7 +97,7 @@ struct APIKeyStore {
             kSecReturnData as String: true
         ]
         var item: CFTypeRef?
-        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
+        guard SecItemCopyMatching(query.withDataProtectionKeychain() as CFDictionary, &item) == errSecSuccess, let data = item as? Data else { return nil }
         return String(data: data, encoding: .utf8)
     }
 
@@ -107,16 +107,30 @@ struct APIKeyStore {
             kSecAttrService as String: service,
             kSecAttrAccount as String: kind
         ]
-        SecItemDelete(match as CFDictionary)
+        SecItemDelete(match.withDataProtectionKeychain() as CFDictionary)
         guard let value, !value.isEmpty else { return }
         var attributes = match
         attributes[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         attributes[kSecAttrSynchronizable as String] = false
         attributes[kSecValueData as String] = Data(value.utf8)
-        SecItemAdd(attributes as CFDictionary, nil)
+        SecItemAdd(attributes.withDataProtectionKeychain() as CFDictionary, nil)
     }
 
     func deleteAll() {
-        SecItemDelete([kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service] as CFDictionary)
+        let all: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
+        SecItemDelete(all.withDataProtectionKeychain() as CFDictionary)
+    }
+}
+
+private extension Dictionary where Key == String, Value == Any {
+    /// On macOS, Face ID and Touch ID protected items need the iOS-style data protection keychain.
+    func withDataProtectionKeychain() -> [String: Any] {
+        #if os(macOS)
+        var copy = self
+        copy[kSecUseDataProtectionKeychain as String] = true
+        return copy
+        #else
+        return self
+        #endif
     }
 }
