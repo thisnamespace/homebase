@@ -274,8 +274,8 @@ struct LedgerView: View {
     var body: some View {
         List {
             if model.vault.ledger.isEmpty {
-                ContentUnavailableView("Nothing sent", systemImage: "checkmark.shield",
-                                       description: Text("Homebase hasn't sent anything off this device."))
+                EmptyState(title: "Nothing sent", systemImage: "checkmark.shield",
+                           message: "Homebase hasn't sent anything off this device.")
             }
             ForEach(model.vault.ledger) { record in
                 VStack(alignment: .leading, spacing: 4) {

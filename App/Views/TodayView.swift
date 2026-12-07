@@ -44,10 +44,10 @@ struct TodayView: View {
                     }
                 } else {
                     Section {
-                        ContentUnavailableView(
-                            "Calendars are off",
+                        EmptyState(
+                            title: "Calendars are off",
                             systemImage: "calendar.badge.exclamationmark",
-                            description: Text("Turn them on in Settings, Connections. Homebase reads them on this device only."))
+                            message: "Turn them on in Settings, Connections. Homebase reads them on this device only.")
                     }
                 }
             }

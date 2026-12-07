@@ -12,10 +12,10 @@ struct SkillsView: View {
         NavigationStack {
             List {
                 if model.vault.skills.isEmpty {
-                    ContentUnavailableView(
-                        "No skills yet",
+                    EmptyState(
+                        title: "No skills yet",
                         systemImage: "list.bullet.rectangle",
-                        description: Text("Ask the brain to set one up, for example: \"Every Sunday at 6pm, check next week for clashes.\" It will appear here for you to approve."))
+                        message: "Ask the brain to set one up, for example: \"Every Sunday at 6pm, check next week for clashes.\" It will appear here for you to approve.")
                 }
                 section("Waiting for approval", skills(.proposed))
                 section("Running", skills(.approved))

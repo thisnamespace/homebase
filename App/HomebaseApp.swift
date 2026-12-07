@@ -70,7 +70,8 @@ struct LockView: View {
         VStack(spacing: 24) {
             Spacer()
             Image(systemName: "lock.shield")
-                .font(.system(size: 56))
+                .font(.largeTitle)
+                .imageScale(.large)
                 .foregroundStyle(.tint)
                 .accessibilityHidden(true)
             Text("Homebase is locked")
