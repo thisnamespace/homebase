@@ -21,7 +21,7 @@ struct AskView: View {
                     }
                     .disabled(working || question.trimmingCharacters(in: .whitespaces).isEmpty)
                 } footer: {
-                    Text(whereItGoes)
+                    FooterText(whereItGoes)
                 }
 
                 if let error {

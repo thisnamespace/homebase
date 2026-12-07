@@ -13,15 +13,19 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launchArguments = ["-HomebaseUITestMode"]
         app.launch()
 
+        // Collects every finding on every tab, so one run shows the whole list.
+        var findings: [String] = []
         for tab in ["Today", "Ask", "Skills", "Settings"] {
             app.tabBars.buttons[tab].tap()
             try app.performAccessibilityAudit { issue in
                 // WCAG 1.4.3 exempts inactive controls from contrast, such as Ask while the question is empty.
-                // Every other finding fails the test.
                 if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
-                return false
+                let label = issue.element?.label ?? "unknown element"
+                findings.append("\(tab): \(issue.compactDescription) on \"\(label)\"")
+                return true
             }
         }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
     }
 
     @MainActor

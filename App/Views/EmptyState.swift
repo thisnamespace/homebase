@@ -25,3 +25,29 @@ struct EmptyState: View {
         .accessibilityElement(children: .combine)
     }
 }
+
+/// Section footer text at full contrast. iOS's default footer grey falls just under the
+/// contrast threshold on grouped backgrounds, and Apple's audit flags it.
+struct FooterText: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View { Text(text).foregroundStyle(.primary) }
+}
+
+/// A label and value at full contrast, used instead of LabeledContent, whose value is grey.
+struct ValueRow: View {
+    let label: String
+    let value: String
+    init(_ label: String, value: String) {
+        self.label = label
+        self.value = value
+    }
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(label)
+            Spacer(minLength: 16)
+            Text(value).multilineTextAlignment(.trailing)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}

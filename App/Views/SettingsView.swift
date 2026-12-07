@@ -12,10 +12,10 @@ struct SettingsView: View {
                     NavigationLink {
                         BrainSettingsView()
                     } label: {
-                        LabeledContent("Brain", value: model.vault.brain.kind.name)
+                        ValueRow("Brain", value: model.vault.brain.kind.name)
                     }
                 } footer: {
-                    Text(model.vault.brain.kind.leavesDevice
+                    FooterText(model.vault.brain.kind.leavesDevice
                          ? "This brain runs off the device. It only sees the sources you share with it below."
                          : "Runs on this device. Nothing is sent anywhere.")
                 }
@@ -25,7 +25,7 @@ struct SettingsView: View {
                         NavigationLink {
                             ConnectorView(manifest: manifest)
                         } label: {
-                            LabeledContent(manifest.name, value: status(for: manifest))
+                            ValueRow(manifest.name, value: status(for: manifest))
                         }
                     }
                 }
@@ -35,12 +35,12 @@ struct SettingsView: View {
                     NavigationLink("Memory") { MemoryView() }
                     NavigationLink("Sent log") { LedgerView() }
                 } footer: {
-                    Text(hostsText)
+                    FooterText(hostsText)
                 }
 
                 Section {
                     Button("Lock now") { model.lock() }
-                    Button("Erase all Homebase data", role: .destructive) { confirmErase = true }
+                    Button { confirmErase = true } label: { Label("Erase all Homebase data", systemImage: "trash") }
                 }
             }
             .navigationTitle("Settings")
@@ -81,7 +81,7 @@ struct BrainSettingsView: View {
                     ForEach(BrainKind.allCases, id: \.self) { Text($0.name).tag($0) }
                 }
             } footer: {
-                Text(footer(for: brain.kind))
+                FooterText(footer(for: brain.kind))
             }
 
             if brain.kind != .onDevice {
@@ -123,7 +123,7 @@ struct BrainSettingsView: View {
                 } header: {
                     Text("Your key")
                 } footer: {
-                    Text("Kept in this device's Keychain only. It's sent to \(brain.hosts.joined(separator: ", ")) with each question, and nowhere else.")
+                    FooterText("Kept in this device's Keychain only. It's sent to \(brain.hosts.joined(separator: ", ")) with each question, and nowhere else.")
                 }
             }
         }
@@ -155,9 +155,9 @@ struct ConnectorView: View {
         let ready = manifest.status == .ready
         Form {
             Section("What it does") {
-                LabeledContent("Reads", value: manifest.reads)
-                LabeledContent("Writes", value: manifest.writes)
-                LabeledContent("Sends to", value: manifest.hosts.isEmpty
+                ValueRow("Reads", value: manifest.reads)
+                ValueRow("Writes", value: manifest.writes)
+                ValueRow("Sends to", value: manifest.hosts.isEmpty
                                ? (manifest.userSuppliedHost ? "Your own network only" : "Nothing. It stays on this device")
                                : manifest.hosts.joined(separator: ", "))
             }
@@ -184,7 +184,7 @@ struct ConnectorView: View {
                         }))
                 }
             } footer: {
-                Text(ready ? "Off means Homebase doesn't read it at all." : "This connection is planned for a later version.")
+                FooterText(ready ? "Off means Homebase doesn't read it at all." : "This connection is planned for a later version.")
             }
 
             Section {
@@ -199,7 +199,7 @@ struct ConnectorView: View {
                 }
                 .disabled(!ready || grant.access == .off)
             } footer: {
-                Text("Applies to Claude, ChatGPT, Gemini and Ollama. Apple's on-device brain sees what Homebase can read, because it never leaves the device.")
+                FooterText("Applies to Claude, ChatGPT, Gemini and Ollama. Apple's on-device brain sees what Homebase can read, because it never leaves the device.")
             }
         }
         .navigationTitle(manifest.name)
@@ -227,7 +227,7 @@ struct PeopleView: View {
                         }), prompt: Text("Who is \(calendar.title) for?"))
                 }
             } footer: {
-                Text("Type a family member's name next to each calendar or list. Clashes and briefings use these names.")
+                FooterText("Type a family member's name next to each calendar or list. Clashes and briefings use these names.")
             }
         }
         .navigationTitle("People")
@@ -261,7 +261,7 @@ struct MemoryView: View {
                     model.update { $0.memory.remove(atOffsets: offsets) }
                 }
             } footer: {
-                Text("The brain only sees memory if Memory is switched on in Connections.")
+                FooterText("The brain only sees memory if Memory is switched on in Connections.")
             }
         }
         .navigationTitle("Memory")
