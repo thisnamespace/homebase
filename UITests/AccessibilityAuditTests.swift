@@ -15,7 +15,12 @@ final class AccessibilityAuditTests: XCTestCase {
 
         for tab in ["Today", "Ask", "Skills", "Settings"] {
             app.tabBars.buttons[tab].tap()
-            try app.performAccessibilityAudit()
+            try app.performAccessibilityAudit { issue in
+                // WCAG 1.4.3 exempts inactive controls from contrast, such as Ask while the question is empty.
+                // Every other finding fails the test.
+                if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
+                return false
+            }
         }
     }
 
