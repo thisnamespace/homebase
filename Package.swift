@@ -11,7 +11,7 @@ let package = Package(
     ],
     dependencies: [
         // Only used on Linux, where CryptoKit does not exist. Apple builds use CryptoKit.
-        .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0"..<"5.0.0")
+        .package(url: "https://github.com/apple/swift-crypto.git", "3.0.0"..<"6.0.0")
     ],
     targets: [
         .target(
