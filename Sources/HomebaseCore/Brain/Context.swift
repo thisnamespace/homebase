@@ -112,8 +112,8 @@ public enum PromptBuilder {
 
         Reply with one JSON object and nothing else:
         {"reply": "text for the family",
-         "actions": [{"tool": "calendar.create", "arguments": {"title": "...", "start": "...", "end": "..."}}],
-         "skills": [{"name": "...", "instruction": "...", "tools": ["calendar.create"], "schedule": {"kind": "weekly", "weekday": 1, "hour": 18, "minute": 0}}],
+         "actions": [{"tool": "an action id from the list above", "arguments": {"name": "value"}}],
+         "skills": [{"name": "...", "instruction": "...", "tools": ["action ids from the list above"], "schedule": {"kind": "weekly", "weekday": 1, "hour": 18, "minute": 0}}],
          "memories": ["..."]}
         Leave out any list you don't need. Schedule kinds: "manual", "daily" (hour, minute), "weekly" (weekday 1 = Sunday, hour, minute).
         """

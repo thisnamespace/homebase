@@ -74,7 +74,6 @@ public enum VaultCrypto {
     public static func seal(_ vault: Vault, key: Data) throws -> Data {
         guard key.count == 32 else { throw VaultError.wrongKeySize }
         let encoder = JSONEncoder()
-        encoder.dateEncodingStrategy = .iso8601
         let plain = try encoder.encode(vault)
         let box = try AES.GCM.seal(plain, using: SymmetricKey(data: key))
         guard let combined = box.combined else { throw VaultError.cannotOpen }
@@ -87,7 +86,6 @@ public enum VaultCrypto {
             let box = try AES.GCM.SealedBox(combined: sealed)
             let plain = try AES.GCM.open(box, using: SymmetricKey(data: key))
             let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
             return try decoder.decode(Vault.self, from: plain)
         } catch {
             throw VaultError.cannotOpen
