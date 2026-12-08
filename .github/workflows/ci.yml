@@ -45,6 +45,7 @@ jobs:
           sw_vers
           xcodebuild -version
           swift --version
+          ls -d /Applications/Xcode*.app
       - name: Core tests (macOS)
         run: swift test
       # The same script the README gives to a person, so the documented path is the tested one.
@@ -55,19 +56,23 @@ jobs:
           # Newest iOS runtime first. The iPhone is an iPhone 17 Pro when the image has one.
           pick() {
             xcrun simctl list devices available -j | python3 -c "
-          import json, sys
+          import json, re, sys
           want, prefer = sys.argv[1], sys.argv[2]
           devices = json.load(sys.stdin)['devices']
           def version(key):
-              return [int(n) for n in key.rsplit('iOS-', 1)[1].split('-')]
+              # Keys look like ...SimRuntime.iOS-27-2, sometimes with a device suffix after the numbers.
+              return [int(n) for n in re.search(r'iOS-(\d+)-(\d+)', key).groups()]
           runtimes = sorted((k for k in devices if 'SimRuntime.iOS-' in k), key=version, reverse=True)
           names = [d['name'] for k in runtimes for d in devices[k] if d['name'].startswith(want)]
           print(next((n for n in names if n == prefer), names[0]))
           " "$1" "$2"
           }
-          echo "IPHONE=$(pick iPhone 'iPhone 17 Pro')" >> "$GITHUB_ENV"
-          echo "IPAD=$(pick iPad '')" >> "$GITHUB_ENV"
           xcrun simctl list runtimes
+          IPHONE="$(pick iPhone 'iPhone 17 Pro')"
+          IPAD="$(pick iPad '')"
+          test -n "$IPHONE" && test -n "$IPAD"
+          echo "IPHONE=$IPHONE" >> "$GITHUB_ENV"
+          echo "IPAD=$IPAD" >> "$GITHUB_ENV"
       - name: Mac app builds (blocking)
         run: |
           set -o pipefail
