@@ -5,27 +5,30 @@ import FoundationModels
 #endif
 
 enum OnDeviceBrain {
-    /// Apple's on-device model needs a device with Apple Intelligence switched on.
+    /// Apple's on-device model needs iOS 26 on an iPhone 15 Pro or newer, with Apple Intelligence
+    /// switched on. Homebase runs from iOS 18, so every use is checked at run time.
     static var isAvailable: Bool {
         #if canImport(FoundationModels)
-        return SystemLanguageModel.default.isAvailable
-        #else
-        return false
+        if #available(iOS 26.0, macOS 26.0, *) {
+            return SystemLanguageModel.default.isAvailable
+        }
         #endif
+        return false
     }
 
     static var unavailableReason: String {
-        "This device can't run Apple's on-device model. It needs Apple Intelligence switched on in Settings. You can choose another brain, or keep using Homebase without one."
+        "This device can't run Apple's on-device model. That needs an iPhone 15 Pro or newer on iOS 26, with Apple Intelligence switched on. Homebase works without it: add events by hand, or choose another brain in Settings."
     }
 
     static func respond(system: String, user: String) async throws -> String {
         #if canImport(FoundationModels)
-        let session = LanguageModelSession(instructions: system)
-        let response = try await session.respond(to: user)
-        return response.content
-        #else
-        throw BrainError.unreadableResponse(unavailableReason)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            let session = LanguageModelSession(instructions: system)
+            let response = try await session.respond(to: user)
+            return response.content
+        }
         #endif
+        throw BrainError.unreadableResponse(unavailableReason)
     }
 }
 

@@ -4,6 +4,7 @@ import SwiftUI
 struct TodayView: View {
     @Environment(AppModel.self) private var model
     @State private var message: String?
+    @State private var editor: EditorSeed?
 
     private var calendarOn: Bool { model.vault.policy.grant(for: .calendar).access >= .read }
 
@@ -51,6 +52,18 @@ struct TodayView: View {
                 }
             }
             .navigationTitle("Today")
+            .toolbar {
+                if calendarOn {
+                    Button {
+                        editor = EditorSeed(draft: model.blankDraft())
+                    } label: {
+                        Label("Add event", systemImage: "plus")
+                    }
+                }
+            }
+            .sheet(item: $editor) { seed in
+                EventEditorView(seed: seed)
+            }
             .refreshable { await model.refresh() }
             .alert("Done", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button("OK") { message = nil }

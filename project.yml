@@ -1,6 +1,6 @@
 # XcodeGen spec. Run `xcodegen` to create Homebase.xcodeproj (it is not committed).
 # Two apps share the code in Shared/:
-#   Homebase        iPhone and iPad (iOS 26)
+#   Homebase        iPhone and iPad (iOS 18 and later; Apple's on-device model needs iOS 26)
 #   HomebaseMac     Mac (macOS 26), with the connector for Claude Desktop
 # and one extension:
 #   HomebaseWidget  the home screen briefing widget, embedded in Homebase
@@ -8,7 +8,7 @@ name: Homebase
 options:
   bundleIdPrefix: com.thisnamespace
   deploymentTarget:
-    iOS: "26.0"
+    iOS: "18.0"
     macOS: "26.0"
   createIntermediateGroups: true
 packages:
@@ -17,7 +17,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.3.0"
+    MARKETING_VERSION: "0.4.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   Homebase:
@@ -54,6 +54,8 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: YES
+        # Apple's model framework only exists from iOS 26. Weak, so the app still launches on iOS 18.
+        OTHER_LDFLAGS: ["$(inherited)", "-weak_framework", "FoundationModels"]
 
   HomebaseWidget:
     type: app-extension

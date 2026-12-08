@@ -18,10 +18,23 @@ Working title. Status: builds in CI for all three; not yet on TestFlight.
 - Lets the brain propose changes (add an event, add or tick off a reminder, remember a fact). You confirm each one unless you switch that off per source.
 - Learns skills: routines the brain proposes, such as "every Sunday at 6pm, check next week for clashes". They are data, not code, and nothing runs until you approve it.
 - Keeps a memory of facts you or the brain add, which you can read and delete.
+- Adds events by hand with a plain form (the plus button on Today), on any phone, with no AI.
 - Shows a Board: today and tomorrow in large type, one card per family member, clashes and reminders. On iPad it can keep the screen on.
 - On the Mac, lets AI apps such as Claude Desktop use Homebase as a connector (off by default, see below).
 - Gives a morning briefing as a notification and a home screen widget, worked out by plain code on the device. No AI and no push server.
 - Works with Siri: "What's on today in Homebase" and "Add a family event in Homebase". The app's name has to be in the phrase.
+
+## Which phones
+
+Homebase runs on iOS 18 and later, which covers iPhones back to the XS and XR, and the matching iPads.
+
+| Phone | What works |
+| --- | --- |
+| Any iPhone on iOS 18 or later | Today, the Board, clash checks, the briefing, the widget, "What's on today" through Siri, and adding events by hand or from a typed or spoken line |
+| iPhone 15 Pro or newer on iOS 26, with Apple Intelligence on | All of that, plus Ask and skills answered by Apple's on-device model |
+| Any of them with a cloud brain or the Mac connector | Ask and skills through the brain you chose |
+
+Without an AI model, a line such as "Swimming Tuesday 5pm for Ella" is read by the system's date detector and plain code, then shown in the add-event form for you to check. Nothing is added until you tap Add.
 
 ## What it reads, writes and sends
 
@@ -58,6 +71,7 @@ The notifications are local. Homebase works them out for the next 7 mornings eac
 - `NetworkGuard` is the only way the app reaches the network. A host is allowed only while a switched-on source or the chosen brain declares it. `swift test` checks that a fresh install allows no host at all, and that each source and brain adds only its own.
 - The vault (grants, skills, memory, sent log) is sealed with AES-256-GCM. Its key is in the Keychain, readable only after Face ID, Touch ID or the passcode, only on this device, never synced. The file also has iOS complete file protection and is excluded from backups. Tests check the sealed bytes don't contain the plain text and that another key can't open them.
 - Calendar and reminder data are never copied into the vault. They are read live from iOS each time.
+- `swift test` checks the no-AI entry path too: how a typed line is split into title, time and person, and that only known family members are picked out.
 - `swift test` checks that a fresh install keeps nothing outside the vault, that Counts only keeps and shows no titles or names, and that the briefing is off whenever Calendars are off.
 - Requests to OpenAI and Gemini ask the provider not to store them (`store: false`).
 
@@ -99,7 +113,7 @@ xcodegen
 open Homebase.xcodeproj
 ```
 
-Pick your team under Signing for each target, then run `Homebase` on an iPhone or iPad with iOS 26, or `HomebaseMac` on macOS 26. The on-device brain needs Apple Intelligence switched on.
+Pick your team under Signing for each target, then run `Homebase` on an iPhone or iPad with iOS 18 or later, or `HomebaseMac` on macOS 26.
 
 Core tests run anywhere Swift 6 runs:
 

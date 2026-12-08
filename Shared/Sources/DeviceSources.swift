@@ -6,12 +6,16 @@ enum DeviceSourceError: LocalizedError {
     case notAllowed(String)
     case badArgument(String)
     case notFound
+    case readOnly
+    case invalid(String)
 
     var errorDescription: String? {
         switch self {
         case .notAllowed(let what): "iOS hasn't given Homebase access to \(what). You can change this in the Settings app."
         case .badArgument(let what): "The brain sent an unusable \(what)."
         case .notFound: "That item no longer exists."
+        case .readOnly: "Calendars are set to read only in Homebase. Change it in Settings, Connections, to add events."
+        case .invalid(let why): why
         }
     }
 }
@@ -137,6 +141,39 @@ final class DeviceSources {
         reminder.isCompleted = true
         try store.save(reminder, commit: true)
         return "Ticked off \(reminder.title ?? "the reminder")"
+    }
+
+    // MARK: Adding by hand. The user's own action, so there is no brain and nothing to confirm.
+
+    func writableEventCalendars() -> [CalendarInfo] {
+        guard calendarAllowed else { return [] }
+        return store.calendars(for: .event)
+            .filter(\.allowsContentModifications)
+            .map { CalendarInfo(id: $0.calendarIdentifier, title: $0.title, account: $0.source.title) }
+            .sorted { ($0.account, $0.title) < ($1.account, $1.title) }
+    }
+
+    /// The calendar tagged for this person, or the device's default.
+    func eventCalendarID(forPerson person: String?, personTags: [String: String]) -> String? {
+        calendar(forPerson: person, personTags: personTags, type: .event)?.calendarIdentifier
+            ?? store.defaultCalendarForNewEvents?.calendarIdentifier
+    }
+
+    func saveEvent(_ draft: EventDraft, calendarID: String?) throws -> String {
+        guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
+        if let problem = draft.problems.first { throw DeviceSourceError.invalid(problem) }
+        let chosen = calendarID.flatMap { store.calendar(withIdentifier: $0) }
+        guard let calendar = (chosen?.allowsContentModifications == true ? chosen : nil) ?? store.defaultCalendarForNewEvents else {
+            throw DeviceSourceError.notFound
+        }
+        let event = EKEvent(eventStore: store)
+        event.title = draft.cleanTitle
+        event.isAllDay = draft.isAllDay
+        event.startDate = draft.start
+        event.endDate = draft.isAllDay ? max(draft.end, draft.start) : max(draft.end, draft.start.addingTimeInterval(60))
+        event.calendar = calendar
+        try store.save(event, span: .thisEvent, commit: true)
+        return "Added \(draft.cleanTitle) to \(calendar.title)"
     }
 
     private func calendar(forPerson person: String?, personTags: [String: String], type: EKEntityType) -> EKCalendar? {
