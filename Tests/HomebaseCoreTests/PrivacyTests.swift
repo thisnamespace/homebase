@@ -179,6 +179,7 @@ struct VaultTests {
         let vault = try JSONDecoder().decode(Vault.self, from: Data(old.utf8))
         #expect(vault.personTags == ["c1": "Ella"])
         #expect(vault.localConnectorEnabled == false)
+        #expect(vault.briefing == .off)
     }
 
     @Test func ledgerKeepsTheNewest500() {

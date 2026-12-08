@@ -58,21 +58,7 @@ final class DeviceSources {
     }
 
     func events(from start: Date, to end: Date, personTags: [String: String]) -> [FamilyEvent] {
-        guard calendarAllowed else { return [] }
-        let predicate = store.predicateForEvents(withStart: start, end: end, calendars: nil)
-        return store.events(matching: predicate).map { event in
-            FamilyEvent(
-                id: event.eventIdentifier ?? event.calendarItemIdentifier,
-                title: event.title ?? "Untitled",
-                start: event.startDate,
-                end: event.endDate,
-                isAllDay: event.isAllDay,
-                calendarID: event.calendar.calendarIdentifier,
-                calendarTitle: event.calendar.title,
-                location: event.location,
-                notes: event.notes,
-                person: personTags[event.calendar.calendarIdentifier])
-        }
+        CalendarReader.events(store: store, from: start, to: end, personTags: personTags)
     }
 
     func openReminders(personTags: [String: String]) async -> [ContextItem] {

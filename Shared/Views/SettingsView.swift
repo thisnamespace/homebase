@@ -48,6 +48,16 @@ struct SettingsView: View {
                 #endif
 
                 Section {
+                    NavigationLink {
+                        BriefingSettingsView()
+                    } label: {
+                        ValueRow("Briefing", value: model.vault.briefing.level.label)
+                    }
+                } footer: {
+                    FooterText("The morning notification, the widget and what Siri may read out.")
+                }
+
+                Section {
                     NavigationLink("People") { PeopleView() }
                     NavigationLink("Memory") { MemoryView() }
                     NavigationLink("Sent log") { LedgerView() }
@@ -253,6 +263,72 @@ struct PeopleView: View {
             }
         }
         .navigationTitle("People")
+        // Names feed the briefing, so bring the widget and notifications up to date.
+        .onDisappear { Task { await model.refresh() } }
+    }
+}
+
+/// What may show outside Homebase's lock, and when the morning notification arrives.
+struct BriefingSettingsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let briefing = model.vault.briefing
+        Form {
+            Section {
+                Picker("Show", selection: Binding(
+                    get: { briefing.level },
+                    set: { level in Task { await model.setBriefing(level: level, hour: briefing.hour, minute: briefing.minute) } }
+                )) {
+                    ForEach(BriefingLevel.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                if briefing.level != .off {
+                    DatePicker("Morning notification", selection: Binding(
+                        get: { Calendar.current.date(bySettingHour: briefing.hour, minute: briefing.minute, second: 0, of: Date()) ?? Date() },
+                        set: { date in
+                            let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                            Task { await model.setBriefing(level: briefing.level, hour: parts.hour ?? 7, minute: parts.minute ?? 0) }
+                        }
+                    ), displayedComponents: .hourAndMinute)
+                }
+                if model.notificationsDenied {
+                    Label("Notifications are off for Homebase in the Settings app, so there's no morning notification. The widget and Siri still work.",
+                          systemImage: "bell.slash")
+                }
+            } footer: {
+                FooterText(explanation(for: briefing.level))
+            }
+
+            if model.vault.policy.grant(for: .calendar).access < .read {
+                Section {
+                    Text("Calendars are off in Connections, so there's nothing to brief on yet.")
+                }
+            } else if let preview = model.briefingPreview {
+                Section("Today's briefing") {
+                    Text(preview.title).font(.headline)
+                    ForEach(Array(preview.lines.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                    }
+                }
+            }
+
+            Section("Siri") {
+                Text("\u{201C}What's on today in Homebase\u{201D} reads the briefing at the level above.")
+                Text("\u{201C}Add a family event in Homebase\u{201D} opens Homebase, which works the event out and asks you to confirm it.")
+            }
+        }
+        .navigationTitle("Briefing")
+    }
+
+    private func explanation(for level: BriefingLevel) -> String {
+        switch level {
+        case .off:
+            return "Off: nothing about your family shows outside Homebase's lock. No notification, and the widget and Siri show nothing."
+        case .summary:
+            return "Counts only, such as \u{201C}3 events, 1 clash\u{201D}. No titles or names are kept or shown outside the lock."
+        case .details:
+            return "Titles, times and names show in the notification and on the widget, and Siri reads them out, without unlocking Homebase. iOS holds the next 7 mornings' notifications until they're due. Your iPhone's own lock still applies."
+        }
     }
 }
 

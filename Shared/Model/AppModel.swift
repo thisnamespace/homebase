@@ -4,6 +4,9 @@ import Observation
 #if os(macOS)
 import HomebaseSocket
 #endif
+#if os(iOS)
+import WidgetKit
+#endif
 
 /// The orchestrator: it holds the unlocked vault, asks the brain, and runs only what the grants allow.
 @MainActor
@@ -58,6 +61,9 @@ final class AppModel {
     }
 
     var clashes: [Clash] { ClashDetector.clashes(in: events) }
+
+    /// True when the user chose a briefing but iOS notifications are off for Homebase.
+    private(set) var notificationsDenied = false
 
     // MARK: Lock
 
@@ -122,6 +128,37 @@ final class AppModel {
         vault = .fresh
         events = []
         persist()
+        Task { await syncBriefing() }
+    }
+
+    // MARK: Briefing: the morning notification, the widget and Siri
+
+    var briefingPreview: Briefing? {
+        BriefingBuilder.build(for: Date(), events: events, level: vault.briefing.level, calendar: .current)
+    }
+
+    func setBriefing(level: BriefingLevel, hour: Int, minute: Int) async {
+        if level != .off, !isUITest {
+            // Without notification permission the widget and Siri still work.
+            notificationsDenied = !(await BriefingScheduler.requestPermission())
+        } else {
+            notificationsDenied = false
+        }
+        update { $0.briefing = BriefingSettings(level: level, hour: hour, minute: minute) }
+        await syncBriefing()
+    }
+
+    /// Brings everything outside the lock in line with the vault: the small settings file,
+    /// the widget, and the next 7 mornings' notifications. With the briefing off, all three are cleared.
+    private func syncBriefing() async {
+        guard state == .unlocked, !isUITest else { return }
+        let outside = vault.lockScreenSettings
+        LockScreenStore.save(outside)
+        #if os(iOS)
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
+        await BriefingScheduler.reschedule(
+            level: outside.level, hour: outside.hour, minute: outside.minute, events: events)
     }
 
     // MARK: Data
@@ -135,6 +172,7 @@ final class AppModel {
         } else {
             events = []
         }
+        await syncBriefing()
         await runDueSkills()
     }
 

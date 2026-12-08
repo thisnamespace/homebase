@@ -23,6 +23,8 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Mac only: lets AI apps on this Mac, such as Claude Desktop, use Homebase as a connector.
     /// They see each source at its cloud visibility, as a cloud brain would. Off by default.
     public var localConnectorEnabled: Bool
+    /// What may show outside Homebase's lock: the morning notification, the widget and Siri. Off by default.
+    public var briefing: BriefingSettings
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -32,7 +34,8 @@ public struct Vault: Codable, Sendable, Equatable {
         skills: [Skill] = [],
         memory: [MemoryItem] = [],
         ledger: [EgressRecord] = [],
-        localConnectorEnabled: Bool = false
+        localConnectorEnabled: Bool = false,
+        briefing: BriefingSettings = .off
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -43,10 +46,11 @@ public struct Vault: Codable, Sendable, Equatable {
         self.memory = memory
         self.ledger = ledger
         self.localConnectorEnabled = localConnectorEnabled
+        self.briefing = briefing
     }
 
     enum CodingKeys: String, CodingKey {
-        case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled
+        case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -61,6 +65,7 @@ public struct Vault: Codable, Sendable, Equatable {
         memory = try c.decodeIfPresent([MemoryItem].self, forKey: .memory) ?? []
         ledger = try c.decodeIfPresent([EgressRecord].self, forKey: .ledger) ?? []
         localConnectorEnabled = try c.decodeIfPresent(Bool.self, forKey: .localConnectorEnabled) ?? false
+        briefing = try c.decodeIfPresent(BriefingSettings.self, forKey: .briefing) ?? .off
     }
 
     /// A new install: every connector off, the on-device brain, nothing stored.
@@ -68,6 +73,14 @@ public struct Vault: Codable, Sendable, Equatable {
 
     public var people: [String] {
         Array(Set(personTags.values)).sorted()
+    }
+
+    /// The cut-down copy that may sit outside the vault for the widget and Siri.
+    public var lockScreenSettings: LockScreenSettings {
+        LockScreenSettings.make(
+            briefing: briefing,
+            calendarReadable: policy.grant(for: .calendar).access >= .read,
+            personTags: personTags)
     }
 
     public var networkGuard: NetworkGuard {
