@@ -11,6 +11,8 @@ Read this before changing anything.
 5. Skills are data. No downloaded or generated code, no `JavaScriptCore`, no dynamic loading. App Store guideline 2.5.2 forbids it, and it would break rule 4.
 6. Never store calendar, reminder, email or photo contents in the vault. Read them live.
 7. No real family data in the repository, tests or screenshots. Invent names and dates.
+8. AI apps using the Mac connector are treated as cloud brains: they see each source at its cloud visibility, and every action they propose is queued for the user, never run directly.
+9. Code in `Shared/` builds for iOS and macOS. Wrap platform-only APIs in `#if os(iOS)` or `#if os(macOS)`.
 
 ## Before you push
 

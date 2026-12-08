@@ -4,6 +4,6 @@
 *.xcworkspace
 xcuserdata/
 DerivedData/
-App/Info.plist
-App/Homebase.entitlements
+Platforms/*/Info.plist
+Platforms/*/*.entitlements
 .DS_Store

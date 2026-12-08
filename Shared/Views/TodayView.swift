@@ -100,8 +100,8 @@ struct PendingRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(item.summary)
-            if let skill = item.fromSkill {
-                Text("From skill: \(skill)").font(.footnote)
+            if let from = item.from {
+                Text("From: \(from)").font(.footnote)
             }
             HStack {
                 Button("Confirm") { onResult(model.confirm(item)) }

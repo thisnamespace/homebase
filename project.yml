@@ -1,9 +1,13 @@
 # XcodeGen spec. Run `xcodegen` to create Homebase.xcodeproj (it is not committed).
+# Two apps share the code in Shared/:
+#   Homebase     iPhone and iPad (iOS 26)
+#   HomebaseMac  Mac (macOS 26), with the connector for Claude Desktop
 name: Homebase
 options:
   bundleIdPrefix: com.thisnamespace
   deploymentTarget:
     iOS: "26.0"
+    macOS: "26.0"
   createIntermediateGroups: true
 packages:
   HomebaseCore:
@@ -11,21 +15,21 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "0.2.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   Homebase:
     type: application
     platform: iOS
-    sources: [App]
+    sources: [Shared]
     dependencies:
       - package: HomebaseCore
     entitlements:
-      path: App/Homebase.entitlements
+      path: Platforms/iOS/Homebase.entitlements
       properties:
         com.apple.developer.default-data-protection: NSFileProtectionComplete
     info:
-      path: App/Info.plist
+      path: Platforms/iOS/Info.plist
       properties:
         CFBundleDisplayName: Homebase
         UILaunchScreen: {}
@@ -45,6 +49,39 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: YES
+
+  HomebaseMac:
+    type: application
+    platform: macOS
+    sources: [Shared]
+    dependencies:
+      - package: HomebaseCore
+      - package: HomebaseCore
+        product: HomebaseSocket
+    entitlements:
+      path: Platforms/macOS/HomebaseMac.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.personal-information.calendars: true
+    info:
+      path: Platforms/macOS/Info.plist
+      properties:
+        CFBundleDisplayName: Homebase
+        LSApplicationCategoryType: public.app-category.productivity
+        NSCalendarsFullAccessUsageDescription: Homebase reads your calendars on this Mac to build your board and spot clashes, and adds events you confirm.
+        NSRemindersFullAccessUsageDescription: Homebase reads your reminders on this Mac and adds or ticks off the ones you confirm.
+        NSLocalNetworkUsageDescription: Homebase talks to Ollama or Home Assistant on your home network, only if you turn them on.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_NAME: Homebase
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.homebase.mac
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_PREVIEWS: YES
+
   HomebaseUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -55,6 +92,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.homebase.uitests
         TEST_TARGET_NAME: Homebase
+
 schemes:
   Homebase:
     build:
@@ -64,3 +102,7 @@ schemes:
     test:
       targets:
         - HomebaseUITests
+  HomebaseMac:
+    build:
+      targets:
+        HomebaseMac: all

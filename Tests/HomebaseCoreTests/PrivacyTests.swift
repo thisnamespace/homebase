@@ -173,6 +173,14 @@ struct VaultTests {
         }
     }
 
+    @Test func olderVaultsStillOpen() throws {
+        // A vault saved by 0.1.0, before localConnectorEnabled existed.
+        let old = #"{"version":1,"policy":{"grants":{}},"brain":{"kind":"onDevice","model":"system","ollamaHost":""},"homeAssistantHost":"","personTags":{"c1":"Ella"},"skills":[],"memory":[],"ledger":[]}"#
+        let vault = try JSONDecoder().decode(Vault.self, from: Data(old.utf8))
+        #expect(vault.personTags == ["c1": "Ella"])
+        #expect(vault.localConnectorEnabled == false)
+    }
+
     @Test func ledgerKeepsTheNewest500() {
         var vault = Vault.fresh
         for i in 0..<510 {

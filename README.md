@@ -1,8 +1,14 @@
 # Homebase
 
-A family assistant for iPhone and iPad that orchestrates your calendars, reminders and the AI you choose. It lives on the device. There is no Homebase server.
+A family assistant for iPhone, iPad and Mac that orchestrates your calendars, reminders and the AI you choose. It lives on the device. There is no Homebase server.
 
-Working title. Status: first build, not yet on TestFlight.
+Working title. Status: builds in CI for all three; not yet on TestFlight.
+
+| Build | Scheme | For |
+| --- | --- | --- |
+| iPhone | `Homebase` | Your phone: Today, Ask, Skills, Settings, with a tab bar |
+| iPad | `Homebase` (same app) | A sidebar layout and the Board, made for a kitchen wall |
+| Mac | `HomebaseMac` | The same app on the Mac, plus a connector so Claude Desktop can use Homebase on your normal plan |
 
 ## What it does today
 
@@ -12,6 +18,8 @@ Working title. Status: first build, not yet on TestFlight.
 - Lets the brain propose changes (add an event, add or tick off a reminder, remember a fact). You confirm each one unless you switch that off per source.
 - Learns skills: routines the brain proposes, such as "every Sunday at 6pm, check next week for clashes". They are data, not code, and nothing runs until you approve it.
 - Keeps a memory of facts you or the brain add, which you can read and delete.
+- Shows a Board: today and tomorrow in large type, one card per family member, clashes and reminders. On iPad it can keep the screen on.
+- On the Mac, lets AI apps such as Claude Desktop use Homebase as a connector (off by default, see below).
 
 ## What it reads, writes and sends
 
@@ -25,6 +33,7 @@ Every source starts switched off. For each one you choose what Homebase may do (
 | On-device brain | Your question and what Homebase can read | Nothing | Nothing |
 | Cloud brain (Claude, ChatGPT, Gemini) | Your question and only the sources you share with it | Nothing | To that provider's API, with your key. Each send is listed in Settings, Sent log, without its contents |
 | Ollama | As above | Nothing | To the address you type, on your home network |
+| AI apps on your Mac (connector) | Only the sources you share with cloud brains, at the same level | Nothing directly: every proposal waits for you | To the AI app on your Mac, which may send it to its provider. Each read is listed in the Sent log |
 
 Gmail, Photos, Home Assistant and Family sharing are listed in the app as planned and can't be switched on yet.
 
@@ -34,6 +43,34 @@ Gmail, Photos, Home Assistant and Family sharing are listed in the app as planne
 - The vault (grants, skills, memory, sent log) is sealed with AES-256-GCM. Its key is in the Keychain, readable only after Face ID, Touch ID or the passcode, only on this device, never synced. The file also has iOS complete file protection and is excluded from backups. Tests check the sealed bytes don't contain the plain text and that another key can't open them.
 - Calendar and reminder data are never copied into the vault. They are read live from iOS each time.
 - Requests to OpenAI and Gemini ask the provider not to store them (`store: false`).
+
+## Use Homebase from Claude Desktop (Mac)
+
+Claude subscriptions can't be used inside other apps, so this works the other way round: Homebase becomes a connector that Claude Desktop uses.
+
+1. In the Mac app, open Settings and switch on "Let AI apps on this Mac use Homebase".
+2. Build and install the helper from this repository:
+
+   ```sh
+   swift build -c release --product homebase-mcp
+   sudo cp .build/release/homebase-mcp /usr/local/bin/
+   ```
+
+3. In Claude Desktop, open Settings, Developer, Edit Config, and add:
+
+   ```json
+   {
+     "mcpServers": {
+       "homebase": { "command": "/usr/local/bin/homebase-mcp" }
+     }
+   }
+   ```
+
+4. Restart Claude Desktop, and keep Homebase open and unlocked.
+
+The helper holds no data and opens no network connections. It passes messages to a socket file inside the Mac app's sandbox folder, readable only by you. When Homebase is closed or locked, the helper answers that Homebase isn't available. The first time, macOS may ask whether Claude can use data from Homebase.
+
+Claude gets five tools: upcoming events, clashes, reminders, memory, and proposing an action. Proposals always wait under Today for you to confirm.
 
 ## Build it
 
@@ -45,7 +82,7 @@ xcodegen
 open Homebase.xcodeproj
 ```
 
-Pick your team under Signing, then run on a device with iOS 26. The on-device brain needs Apple Intelligence switched on.
+Pick your team under Signing for each target, then run `Homebase` on an iPhone or iPad with iOS 26, or `HomebaseMac` on macOS 26. The on-device brain needs Apple Intelligence switched on.
 
 Core tests run anywhere Swift 6 runs:
 
@@ -55,9 +92,17 @@ swift test
 
 ## Layout
 
-- `Sources/HomebaseCore`: every rule about access, the network, the brain, skills, memory and the vault. No UI and no Apple-only frameworks, so it is tested on Linux and macOS.
-- `App`: the SwiftUI app. Face ID lock, the vault on disk, EventKit, and the screens.
+- `Sources/HomebaseCore`: every rule about access, the network, the brain, skills, memory, the vault, and the connector's MCP handler. No UI and no Apple-only frameworks, so it is tested on Linux and macOS.
+- `Sources/HomebaseSocket`: the local socket the Mac connector uses.
+- `Sources/homebase-mcp`: the helper Claude Desktop launches.
+- `Shared`: the SwiftUI app for iPhone, iPad and Mac. Face ID lock, the vault on disk, EventKit, and the screens.
 - `UITests`: Apple's accessibility audit on every tab.
+
+## Later
+
+- Android: Gemini Nano now runs on recent Android flagships through ML Kit's Prompt API, so an Android app could keep the same on-device-first design.
+- Siri App Shortcuts, a morning notification and a widget.
+- Family, Gmail, Photos and Home Assistant connectors.
 
 ## Licence
 
