@@ -110,7 +110,8 @@ jobs:
       - name: Accessibility audit on iPad (report only)
         continue-on-error: true
         # Without the boot below, the test runner stalled for 13 minutes on a cold iPad simulator.
-        timeout-minutes: 15
+        # With it, run 48164866636 took 8.5 minutes to boot and 5 to test, so 15 was too tight.
+        timeout-minutes: 25
         run: |
           set -o pipefail
           test -n "$IPAD_ID"
