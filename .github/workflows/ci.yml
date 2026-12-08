@@ -34,23 +34,40 @@ jobs:
           test "$(wc -l < helper.out)" -eq 2
 
   apple:
-    name: iPhone, iPad and Mac builds
-    runs-on: macos-26
+    name: iPhone, iPad and Mac builds (Xcode 27)
+    # The Xcode 27 image: the Xcode a new Mac gets from the App Store, and the one that can
+    # install on an iPhone running iOS 27.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
+      - name: Show the tools
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
       - name: Core tests (macOS)
         run: swift test
+      # The same script the README gives to a person, so the documented path is the tested one.
       - name: Generate the Xcode project
-        run: |
-          brew install xcodegen
-          xcodegen
+        run: scripts/setup-mac.sh --no-open
       - name: Pick simulators
         run: |
+          # Newest iOS runtime first. The iPhone is an iPhone 17 Pro when the image has one.
           pick() {
-            xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['name'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('$1')))"
+            xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          want, prefer = sys.argv[1], sys.argv[2]
+          devices = json.load(sys.stdin)['devices']
+          def version(key):
+              return [int(n) for n in key.rsplit('iOS-', 1)[1].split('-')]
+          runtimes = sorted((k for k in devices if 'SimRuntime.iOS-' in k), key=version, reverse=True)
+          names = [d['name'] for k in runtimes for d in devices[k] if d['name'].startswith(want)]
+          print(next((n for n in names if n == prefer), names[0]))
+          " "$1" "$2"
           }
-          echo "IPHONE=$(pick iPhone)" >> "$GITHUB_ENV"
-          echo "IPAD=$(pick iPad)" >> "$GITHUB_ENV"
+          echo "IPHONE=$(pick iPhone 'iPhone 17 Pro')" >> "$GITHUB_ENV"
+          echo "IPAD=$(pick iPad '')" >> "$GITHUB_ENV"
+          xcrun simctl list runtimes
       - name: Mac app builds (blocking)
         run: |
           set -o pipefail

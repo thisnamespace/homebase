@@ -1,4 +1,5 @@
-# XcodeGen spec. Run `xcodegen` to create Homebase.xcodeproj (it is not committed).
+# XcodeGen spec. Run `scripts/setup-mac.sh` (or plain `xcodegen`) to create Homebase.xcodeproj.
+# The project file is not committed. CI builds this with Xcode 27.
 # Two apps share the code in Shared/:
 #   Homebase        iPhone and iPad (iOS 18 and later; Apple's on-device model needs iOS 26)
 #   HomebaseMac     Mac (macOS 26), with the connector for Claude Desktop
@@ -14,6 +15,10 @@ options:
 packages:
   HomebaseCore:
     path: .
+# Signing team for every target, read from Config/Local.xcconfig when that file exists.
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
 settings:
   base:
     SWIFT_VERSION: "5.0"
@@ -23,7 +28,7 @@ targets:
   Homebase:
     type: application
     platform: iOS
-    sources: [Shared]
+    sources: [Shared, Assets/iOS/Assets.xcassets]
     dependencies:
       - package: HomebaseCore
       - target: HomebaseWidget
@@ -54,6 +59,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # Apple's model framework only exists from iOS 26. Weak, so the app still launches on iOS 18.
         OTHER_LDFLAGS: ["$(inherited)", "-weak_framework", "FoundationModels"]
 
@@ -72,6 +78,8 @@ targets:
       path: Platforms/iOS/HomebaseWidget-Info.plist
       properties:
         CFBundleDisplayName: Homebase
+        # The widget reads the calendar itself, under the permission given to the app.
+        NSCalendarsFullAccessUsageDescription: Homebase reads your calendars on this device to build your briefing and spot clashes, and adds events you confirm.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

@@ -225,7 +225,8 @@ final class AppModel {
         let all = await context()
         var visible = ContextGate.filter(all, policy: vault.policy, brain: vault.brain.kind)
         // Apple's on-device model has a small context window, so it gets the nearest items first.
-        if vault.brain.kind == .onDevice { visible = Array(visible.prefix(40)) }
+        // How many depends on the phone: see OnDeviceBudget.
+        if vault.brain.kind == .onDevice { visible = Array(visible.prefix(OnDeviceBrain.contextItemLimit)) }
 
         let system = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current)
         let user = PromptBuilder.user(question: question, context: visible)

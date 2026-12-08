@@ -1,0 +1,5 @@
+// Signing settings for every target.
+// Your Apple team ID is personal, so it isn't committed. Put it in Config/Local.xcconfig,
+// which git ignores. scripts/setup-mac.sh writes that file for you.
+// CI builds for the simulator with signing off, so it needs no team.
+#include? "Local.xcconfig"
