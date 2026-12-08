@@ -34,7 +34,14 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launchArguments = ["-HomebaseUITestMode"]
         app.launch()
         open("Settings", in: app)
-        XCTAssertTrue(app.staticTexts["Homebase may not contact any server right now."].waitForExistence(timeout: 5))
+        // The line sits below the fold on iPhone, and list rows off screen aren't in the tree yet.
+        let line = app.staticTexts["Homebase may not contact any server right now."]
+        var swipes = 0
+        while !line.waitForExistence(timeout: 2) && swipes < 5 {
+            app.swipeUp()
+            swipes += 1
+        }
+        XCTAssertTrue(line.exists)
     }
 
     /// iPhone shows a tab bar; iPad shows a floating tab bar or a sidebar, which isn't always a tabBars element.
