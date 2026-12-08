@@ -2,7 +2,7 @@
 
 A family assistant for iPhone, iPad and Mac that orchestrates your calendars, reminders and the AI you choose. It lives on the device. There is no Homebase server.
 
-Working title. Status: builds in CI for all three; not yet on TestFlight.
+Working title. Status: builds in CI for all three with Xcode 27, and its tests run on an iPhone 17 Pro simulator. It has not run on a real device yet, and is not on TestFlight.
 
 | Build | Scheme | For |
 | --- | --- | --- |
@@ -32,6 +32,7 @@ Homebase runs on iOS 18 and later, which covers iPhones back to the XS and XR, a
 | --- | --- |
 | Any iPhone on iOS 18 or later | Today, the Board, clash checks, the briefing, the widget, "What's on today" through Siri, and adding events by hand or from a typed or spoken line |
 | iPhone 15 Pro or newer on iOS 26, with Apple Intelligence on | All of that, plus Ask and skills answered by Apple's on-device model |
+| iPhone 17 Pro, 17 Pro Max or iPhone Air on iOS 27 | The same, with Apple's larger on-device model. Homebase asks the model how much it can read and sends up to 80 events, reminders and facts per question, where other phones get 40 |
 | Any of them with a cloud brain or the Mac connector | Ask and skills through the brain you chose |
 
 Without an AI model, a line such as "Swimming Tuesday 5pm for Ella" is read by the system's date detector and plain code, then shown in the add-event form for you to check. Nothing is added until you tap Add.
@@ -105,15 +106,19 @@ Claude gets five tools: upcoming events, clashes, reminders, memory, and proposi
 
 ## Build it
 
-You need a Mac with Xcode 26 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+You need a Mac with Xcode 27, which needs macOS Tahoe 26.6 or later, and [Homebrew](https://brew.sh).
 
 ```sh
-brew install xcodegen
-xcodegen
-open Homebase.xcodeproj
+scripts/setup-mac.sh
 ```
 
-Pick your team under Signing for each target, then run `Homebase` on an iPhone or iPad with iOS 18 or later, or `HomebaseMac` on macOS 26.
+The script checks Xcode, installs [XcodeGen](https://github.com/yonaskolb/XcodeGen) if it is missing, creates `Homebase.xcodeproj` and opens it. CI runs the same script, so this path is tested on every pull request.
+
+In Xcode, pick your team under Signing & Capabilities for the `Homebase` and `HomebaseWidget` targets, then run the script once more. It copies the team into `Config/Local.xcconfig`, which git ignores, so you don't have to pick it again when the project is recreated.
+
+Run `Homebase` on an iPhone or iPad with iOS 18 or later, or `HomebaseMac` on macOS 26. A free Apple Account is enough for your own phone. [First run on an iPhone](docs/first-run-iphone.md) has the steps and a list of what to check, because none of it has been tried on a real phone yet.
+
+CI stopped building with Xcode 26 on 8 Dec 2026, so that version is no longer checked.
 
 Core tests run anywhere Swift 6 runs:
 
@@ -130,6 +135,9 @@ swift test
 - `Shared/Briefing`: the only app code the widget also gets. It reads the calendar and the outside-the-lock settings file; it can't reach the vault.
 - `Widget`: the home screen briefing widget (iPhone and iPad).
 - `UITests`: Apple's accessibility audit on every tab.
+- `Assets/iOS`: the app icon. `scripts/make-icon.py` draws it.
+- `Config`: signing settings. Your team ID goes in `Config/Local.xcconfig`, which is not committed.
+- `scripts/setup-mac.sh`: gets a Mac ready to build.
 
 ## Later
 

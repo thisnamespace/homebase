@@ -1,0 +1,4 @@
+// Copy to Config/Local.xcconfig and put your own team ID here.
+// To find it: pick your team once in Xcode (target Homebase, Signing & Capabilities),
+// then run scripts/setup-mac.sh, which reads the ID from the project and saves it.
+DEVELOPMENT_TEAM = ABCDE12345

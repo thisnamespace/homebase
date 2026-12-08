@@ -167,9 +167,7 @@ struct BrainSettingsView: View {
     private func footer(for kind: BrainKind) -> String {
         switch kind {
         case .onDevice:
-            return OnDeviceBrain.isAvailable
-                ? "Apple's model on this device. Free, and nothing leaves the device."
-                : OnDeviceBrain.unavailableReason
+            return OnDeviceBrain.status.message
         case .claude, .openAI, .gemini:
             return "Uses your own API key and is billed by the provider. Questions, plus the sources you share with it, go to that company's servers."
         case .ollama:

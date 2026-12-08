@@ -7,17 +7,40 @@ import FoundationModels
 enum OnDeviceBrain {
     /// Apple's on-device model needs iOS 26 on an iPhone 15 Pro or newer, with Apple Intelligence
     /// switched on. Homebase runs from iOS 18, so every use is checked at run time.
-    static var isAvailable: Bool {
+    static var isAvailable: Bool { status == .ready }
+
+    /// Apple's availability value, mapped onto Homebase's own so the wording is tested in HomebaseCore.
+    static var status: OnDeviceStatus {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {
-            return SystemLanguageModel.default.isAvailable
+            switch SystemLanguageModel.default.availability {
+            case .available:
+                return .ready
+            case .unavailable(.deviceNotEligible):
+                return .deviceNotEligible
+            case .unavailable(.appleIntelligenceNotEnabled):
+                return .switchedOff
+            case .unavailable(.modelNotReady):
+                return .notReady
+            default:
+                return .unknown
+            }
         }
         #endif
-        return false
+        return .deviceNotEligible
     }
 
-    static var unavailableReason: String {
-        "This device can't run Apple's on-device model. That needs an iPhone 15 Pro or newer on iOS 26, with Apple Intelligence switched on. Homebase works without it: add events by hand, or choose another brain in Settings."
+    static var unavailableReason: String { status.message }
+
+    /// How many events, reminders and facts go into one question. The window differs by phone:
+    /// on iOS 27 an iPhone 17 Pro reports about twice the window of an iPhone 16, so ask the model.
+    static var contextItemLimit: Int {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.4, macOS 26.4, *) {
+            return OnDeviceBudget.itemLimit(contextSize: SystemLanguageModel.default.contextSize)
+        }
+        #endif
+        return OnDeviceBudget.itemLimit(contextSize: nil)
     }
 
     static func respond(system: String, user: String) async throws -> String {

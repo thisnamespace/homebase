@@ -34,23 +34,56 @@ jobs:
           test "$(wc -l < helper.out)" -eq 2
 
   apple:
-    name: iPhone, iPad and Mac builds
-    runs-on: macos-26
+    name: iPhone, iPad and Mac builds (Xcode 27)
+    # The Xcode 27 image: the Xcode a new Mac gets from the App Store, and the one that can
+    # install on an iPhone running iOS 27.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
+      # The image's default Xcode can be older than its newest simulator runtime. Use the newest
+      # released Xcode 27 on the image, which is also what the App Store installs on a new Mac.
+      - name: Select the newest released Xcode 27
+        run: |
+          NEWEST="$(ls -d /Applications/Xcode_27.[0-9].app | sort -t. -k2 -n | tail -1)"
+          echo "Using $NEWEST"
+          sudo xcode-select -s "$NEWEST"
+      - name: Show the tools
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
       - name: Core tests (macOS)
         run: swift test
+      # The same script the README gives to a person, so the documented path is the tested one.
       - name: Generate the Xcode project
+        run: scripts/setup-mac.sh --no-open
+      # Michael's phone is an iPhone 17 Pro, so the tests run on that model on the newest iOS.
+      # The image only ships this year's phones, so the simulator is created here, then booted
+      # before the tests so a cold start doesn't count against the app's launch.
+      - name: Create and boot an iPhone 17 Pro simulator
         run: |
-          brew install xcodegen
-          xcodegen
-      - name: Pick simulators
-        run: |
-          pick() {
-            xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['name'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('$1')))"
-          }
-          echo "IPHONE=$(pick iPhone)" >> "$GITHUB_ENV"
-          echo "IPAD=$(pick iPad)" >> "$GITHUB_ENV"
+          xcrun simctl list runtimes
+          RUNTIME="$(xcrun simctl list runtimes -j | python3 -c "
+          import json, re, sys
+          runtimes = [r for r in json.load(sys.stdin)['runtimes']
+                      if r.get('isAvailable') and re.search(r'SimRuntime\.iOS-\d+-\d+\$', r['identifier'])]
+          newest = max(runtimes, key=lambda r: [int(n) for n in r['version'].split('.')])
+          print(newest['identifier'])
+          ")"
+          test -n "$RUNTIME"
+          IPHONE_ID="$(xcrun simctl create 'Homebase iPhone 17 Pro' 'iPhone 17 Pro' "$RUNTIME")"
+          IPAD_ID="$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          devices = json.load(sys.stdin)['devices'].get(sys.argv[1], [])
+          print(next((d['udid'] for d in devices if d['name'].startswith('iPad')), ''))
+          " "$RUNTIME")"
+          test -n "$IPHONE_ID"
+          echo "iPhone 17 Pro on $RUNTIME: $IPHONE_ID"
+          echo "iPad on $RUNTIME: ${IPAD_ID:-none}"
+          echo "IPHONE_ID=$IPHONE_ID" >> "$GITHUB_ENV"
+          echo "IPAD_ID=$IPAD_ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$IPHONE_ID"
+          xcrun simctl bootstatus "$IPHONE_ID" -b
       - name: Mac app builds (blocking)
         run: |
           set -o pipefail
@@ -59,19 +92,33 @@ jobs:
       - name: iPhone build and tests (blocking)
         run: |
           set -o pipefail
-          echo "iPhone: $IPHONE"
           xcodebuild test -project Homebase.xcodeproj -scheme Homebase \
-            -destination "platform=iOS Simulator,name=$IPHONE" \
+            -destination "platform=iOS Simulator,id=$IPHONE_ID" \
             -skip-testing:HomebaseUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit \
             CODE_SIGNING_ALLOWED=NO
+      - name: What the app logged (only when the iPhone tests fail)
+        if: failure()
+        run: |
+          xcrun simctl spawn "$IPHONE_ID" log show --last 15m --style compact \
+            --predicate 'process == "Homebase"' | tail -200 || true
+          ls -la ~/Library/Logs/DiagnosticReports/ || true
+          for report in ~/Library/Logs/DiagnosticReports/Homebase*; do
+            [ -f "$report" ] && head -120 "$report"
+          done || true
       # Report only until issue #2 is fixed: findings show in the log but don't fail the run.
       # Runs on iPad, so the sidebar layout and the Board are audited too.
       - name: Accessibility audit on iPad (report only)
         continue-on-error: true
+        # Without the boot below, the test runner stalled for 13 minutes on a cold iPad simulator.
+        # With it, run 48164866636 took 8.5 minutes to boot and 5 to test, so 15 was too tight.
+        timeout-minutes: 25
         run: |
           set -o pipefail
-          echo "iPad: $IPAD"
+          test -n "$IPAD_ID"
+          xcrun simctl shutdown "$IPHONE_ID" || true
+          xcrun simctl boot "$IPAD_ID"
+          xcrun simctl bootstatus "$IPAD_ID" -b
           xcodebuild test -project Homebase.xcodeproj -scheme Homebase \
-            -destination "platform=iOS Simulator,name=$IPAD" \
+            -destination "platform=iOS Simulator,id=$IPAD_ID" \
             -only-testing:HomebaseUITests/AccessibilityAuditTests \
             CODE_SIGNING_ALLOWED=NO
