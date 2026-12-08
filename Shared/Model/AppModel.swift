@@ -131,6 +131,29 @@ final class AppModel {
         Task { await syncBriefing() }
     }
 
+    // MARK: Adding by hand, with no brain
+
+    /// False on a phone that can't run Apple's model while that is still the chosen brain.
+    var brainAvailable: Bool {
+        vault.brain.kind != .onDevice || OnDeviceBrain.isAvailable
+    }
+
+    var canWriteCalendar: Bool { vault.policy.allows(.write, on: .calendar) }
+
+    /// The user's own entry from the form. It still needs Calendars set to read and write.
+    func addEvent(_ draft: EventDraft, calendarID: String?) throws -> String {
+        guard canWriteCalendar else { throw DeviceSourceError.readOnly }
+        let message = try sources.saveEvent(draft, calendarID: calendarID)
+        Task { await refresh() }
+        return message
+    }
+
+    /// A blank draft starting at the next full hour.
+    func blankDraft() -> EventDraft {
+        let start = QuickEntry.nextHour(after: Date(), calendar: .current)
+        return EventDraft(title: "", start: start, end: start.addingTimeInterval(3600))
+    }
+
     // MARK: Briefing: the morning notification, the widget and Siri
 
     var briefingPreview: Briefing? {
