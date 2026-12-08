@@ -116,7 +116,7 @@ The script checks Xcode, installs [XcodeGen](https://github.com/yonaskolb/XcodeG
 
 In Xcode, pick your team under Signing & Capabilities for the `Homebase` and `HomebaseWidget` targets, then run the script once more. It copies the team into `Config/Local.xcconfig`, which git ignores, so you don't have to pick it again when the project is recreated.
 
-Run `Homebase` on an iPhone or iPad with iOS 18 or later, or `HomebaseMac` on macOS 26. A free Apple Account is enough for your own phone. [First run on an iPhone](docs/first-run-iphone.md) has the steps and a list of what to check, because none of it has been tried on a real phone yet.
+Run `Homebase` on an iPhone or iPad with iOS 18 or later, or `HomebaseMac` on macOS 26. A free Apple Account is enough for your own phone. [First run on an iPhone](docs/first-run-iphone.md) has the steps and a list of what to check, and which of them have passed on a real phone so far.
 
 CI stopped building with Xcode 26 on 8 Dec 2026, so that version is no longer checked.
 
