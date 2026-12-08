@@ -109,9 +109,14 @@ jobs:
       # Runs on iPad, so the sidebar layout and the Board are audited too.
       - name: Accessibility audit on iPad (report only)
         continue-on-error: true
+        # Without the boot below, the test runner stalled for 13 minutes on a cold iPad simulator.
+        timeout-minutes: 15
         run: |
           set -o pipefail
           test -n "$IPAD_ID"
+          xcrun simctl shutdown "$IPHONE_ID" || true
+          xcrun simctl boot "$IPAD_ID"
+          xcrun simctl bootstatus "$IPAD_ID" -b
           xcodebuild test -project Homebase.xcodeproj -scheme Homebase \
             -destination "platform=iOS Simulator,id=$IPAD_ID" \
             -only-testing:HomebaseUITests/AccessibilityAuditTests \
