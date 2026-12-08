@@ -1,7 +1,9 @@
 # XcodeGen spec. Run `xcodegen` to create Homebase.xcodeproj (it is not committed).
 # Two apps share the code in Shared/:
-#   Homebase     iPhone and iPad (iOS 26)
-#   HomebaseMac  Mac (macOS 26), with the connector for Claude Desktop
+#   Homebase        iPhone and iPad (iOS 26)
+#   HomebaseMac     Mac (macOS 26), with the connector for Claude Desktop
+# and one extension:
+#   HomebaseWidget  the home screen briefing widget, embedded in Homebase
 name: Homebase
 options:
   bundleIdPrefix: com.thisnamespace
@@ -15,7 +17,7 @@ packages:
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.2.0"
+    MARKETING_VERSION: "0.3.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   Homebase:
@@ -24,10 +26,13 @@ targets:
     sources: [Shared]
     dependencies:
       - package: HomebaseCore
+      - target: HomebaseWidget
     entitlements:
       path: Platforms/iOS/Homebase.entitlements
       properties:
         com.apple.developer.default-data-protection: NSFileProtectionComplete
+        # Shared with the widget: holds only the small "what may show outside the lock" file.
+        com.apple.security.application-groups: [group.com.thisnamespace.homebase]
     info:
       path: Platforms/iOS/Info.plist
       properties:
@@ -49,6 +54,30 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: YES
+
+  HomebaseWidget:
+    type: app-extension
+    platform: iOS
+    # Shared/Briefing is the only app code the widget gets: no vault, no keys.
+    sources: [Widget, Shared/Briefing]
+    dependencies:
+      - package: HomebaseCore
+    entitlements:
+      path: Platforms/iOS/HomebaseWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.thisnamespace.homebase]
+    info:
+      path: Platforms/iOS/HomebaseWidget-Info.plist
+      properties:
+        CFBundleDisplayName: Homebase
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.homebase.widget
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
 
   HomebaseMac:
     type: application

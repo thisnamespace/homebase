@@ -13,6 +13,8 @@ Read this before changing anything.
 7. No real family data in the repository, tests or screenshots. Invent names and dates.
 8. AI apps using the Mac connector are treated as cloud brains: they see each source at its cloud visibility, and every action they propose is queued for the user, never run directly.
 9. Code in `Shared/` builds for iOS and macOS. Wrap platform-only APIs in `#if os(iOS)` or `#if os(macOS)`.
+10. Only `LockScreenSettings` may be stored outside the vault, and only what the user's briefing level allows. The widget, Siri intents and notifications show nothing beyond that level. Nothing is written from the lock screen: an intent that changes data opens the app and goes through Face ID and rule 4.
+11. `Shared/Briefing/` is compiled into the widget. Keep it free of the vault, keys, the brain and the network.
 
 ## Before you push
 

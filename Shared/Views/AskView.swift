@@ -56,6 +56,13 @@ struct AskView: View {
                 }
             }
             .navigationTitle("Ask")
+            // From Siri's "Add a family event": the brain works it out, and it waits for you to confirm.
+            .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
+                guard let phrase else { return }
+                IntentInbox.shared.pendingPhrase = nil
+                question = "Add this to the calendar: \(phrase)"
+                Task { await send() }
+            }
         }
     }
 

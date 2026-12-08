@@ -20,6 +20,8 @@ Working title. Status: builds in CI for all three; not yet on TestFlight.
 - Keeps a memory of facts you or the brain add, which you can read and delete.
 - Shows a Board: today and tomorrow in large type, one card per family member, clashes and reminders. On iPad it can keep the screen on.
 - On the Mac, lets AI apps such as Claude Desktop use Homebase as a connector (off by default, see below).
+- Gives a morning briefing as a notification and a home screen widget, worked out by plain code on the device. No AI and no push server.
+- Works with Siri: "What's on today in Homebase" and "Add a family event in Homebase". The app's name has to be in the phrase.
 
 ## What it reads, writes and sends
 
@@ -37,11 +39,26 @@ Every source starts switched off. For each one you choose what Homebase may do (
 
 Gmail, Photos, Home Assistant and Family sharing are listed in the app as planned and can't be switched on yet.
 
+## What shows outside the lock
+
+Homebase's own data sits behind Face ID. A notification, a widget and Siri all work while the app is locked, so you choose how much they may show in Settings, Briefing. It starts at Off.
+
+| Level | Notification, widget and Siri show | Kept outside the encrypted vault |
+| --- | --- | --- |
+| Off | Nothing | Nothing |
+| Counts only | "4 events, the first at 09:05", "1 clash" | The level and time. Calendars are numbered, not named |
+| Titles, times and names | Each event, who it's for, and clashes | The level, the time, and which calendar belongs to whom. iOS holds the next 7 mornings' notification text until each is due |
+
+The notifications are local. Homebase works them out for the next 7 mornings each time you open it, so a briefing can be out of date if the calendar changed since. The widget reads the calendar live and hides its lines when the phone is locked.
+
+"Add a family event" never adds anything from the lock screen. Siri passes what you said to Homebase, which unlocks with Face ID, works out the event with the brain you chose, and shows it for you to confirm.
+
 ## How the privacy claims are checked
 
 - `NetworkGuard` is the only way the app reaches the network. A host is allowed only while a switched-on source or the chosen brain declares it. `swift test` checks that a fresh install allows no host at all, and that each source and brain adds only its own.
 - The vault (grants, skills, memory, sent log) is sealed with AES-256-GCM. Its key is in the Keychain, readable only after Face ID, Touch ID or the passcode, only on this device, never synced. The file also has iOS complete file protection and is excluded from backups. Tests check the sealed bytes don't contain the plain text and that another key can't open them.
 - Calendar and reminder data are never copied into the vault. They are read live from iOS each time.
+- `swift test` checks that a fresh install keeps nothing outside the vault, that Counts only keeps and shows no titles or names, and that the briefing is off whenever Calendars are off.
 - Requests to OpenAI and Gemini ask the provider not to store them (`store: false`).
 
 ## Use Homebase from Claude Desktop (Mac)
@@ -95,13 +112,14 @@ swift test
 - `Sources/HomebaseCore`: every rule about access, the network, the brain, skills, memory, the vault, and the connector's MCP handler. No UI and no Apple-only frameworks, so it is tested on Linux and macOS.
 - `Sources/HomebaseSocket`: the local socket the Mac connector uses.
 - `Sources/homebase-mcp`: the helper Claude Desktop launches.
-- `Shared`: the SwiftUI app for iPhone, iPad and Mac. Face ID lock, the vault on disk, EventKit, and the screens.
+- `Shared`: the SwiftUI app for iPhone, iPad and Mac. Face ID lock, the vault on disk, EventKit, the screens, the Siri shortcuts and the notification scheduler.
+- `Shared/Briefing`: the only app code the widget also gets. It reads the calendar and the outside-the-lock settings file; it can't reach the vault.
+- `Widget`: the home screen briefing widget (iPhone and iPad).
 - `UITests`: Apple's accessibility audit on every tab.
 
 ## Later
 
 - Android: Gemini Nano now runs on recent Android flagships through ML Kit's Prompt API, so an Android app could keep the same on-device-first design.
-- Siri App Shortcuts, a morning notification and a widget.
 - Family, Gmail, Photos and Home Assistant connectors.
 
 ## Licence

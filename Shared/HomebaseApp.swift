@@ -57,17 +57,27 @@ struct RootView: View {
     }
 }
 
+enum AppTab: Hashable {
+    case today, board, ask, skills, settings
+}
+
 struct MainTabs: View {
+    @State private var selection = AppTab.today
+
     var body: some View {
         // A tab bar on iPhone; a sidebar on iPad and Mac.
-        TabView {
-            Tab("Today", systemImage: "calendar") { TodayView() }
-            Tab("Board", systemImage: "rectangle.grid.2x2") { BoardView() }
-            Tab("Ask", systemImage: "sparkles") { AskView() }
-            Tab("Skills", systemImage: "list.bullet.rectangle") { SkillsView() }
-            Tab("Settings", systemImage: "gearshape") { SettingsView() }
+        TabView(selection: $selection) {
+            Tab("Today", systemImage: "calendar", value: AppTab.today) { TodayView() }
+            Tab("Board", systemImage: "rectangle.grid.2x2", value: AppTab.board) { BoardView() }
+            Tab("Ask", systemImage: "sparkles", value: AppTab.ask) { AskView() }
+            Tab("Skills", systemImage: "list.bullet.rectangle", value: AppTab.skills) { SkillsView() }
+            Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
+        // Siri handed over an event to add: show Ask, which picks it up.
+        .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
+            if phrase != nil { selection = .ask }
+        }
     }
 }
 
