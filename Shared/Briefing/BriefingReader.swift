@@ -79,3 +79,30 @@ enum BriefingReader {
         return BriefingBuilder.build(for: now, events: events, level: settings.level, calendar: calendar)
     }
 }
+
+/// What the widget needs for one refresh: today's and tomorrow's events, read once.
+struct WidgetSnapshot {
+    let events: [FamilyEvent]
+    /// Calendar identifier to the colour the user gave that calendar in Apple's Calendar app.
+    /// Empty at counts only, where no event is drawn.
+    let colours: [String: CGColor]
+}
+
+extension BriefingReader {
+    /// Nil when the briefing is off or iOS hasn't given calendar access.
+    static func widgetSnapshot(settings: LockScreenSettings, now: Date = Date()) -> WidgetSnapshot? {
+        guard settings.level != .off, CalendarReader.allowed else { return nil }
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: now)
+        let end = calendar.date(byAdding: .day, value: 2, to: start) ?? now
+        let store = EKEventStore()
+        let events = CalendarReader.events(store: store, from: start, to: end, personTags: settings.personTags)
+        var colours: [String: CGColor] = [:]
+        if settings.level == .details {
+            for source in store.calendars(for: .event) {
+                colours[source.calendarIdentifier] = source.cgColor
+            }
+        }
+        return WidgetSnapshot(events: events, colours: colours)
+    }
+}

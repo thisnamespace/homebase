@@ -60,10 +60,10 @@ Homebase's own data sits behind Face ID. A notification, a widget and Siri all w
 | Level | Notification, widget and Siri show | Kept outside the encrypted vault |
 | --- | --- | --- |
 | Off | Nothing | Nothing |
-| Counts only | "4 events, the first at 09:05", "1 clash" | The level and time. Calendars are numbered, not named |
+| Counts only | "4 events, the first at 09:05", "1 clash". The widget words the time as "Next at 09:05" | The level and time. Calendars are numbered, not named |
 | Titles, times and names | Each event, who it's for, and clashes | The level, the time, and which calendar belongs to whom. iOS holds the next 7 mornings' notification text until each is due |
 
-The notifications are local. Homebase works them out for the next 7 mornings each time you open it, so a briefing can be out of date if the calendar changed since. The widget reads the calendar live and hides its lines when the phone is locked.
+The notifications are local. Homebase works them out for the next 7 mornings each time you open it, so a briefing can be out of date if the calendar changed since. The widget reads the calendar live and hides its events and counts when the phone is locked. It shows today's date and all-day events, then the rest of today, or tomorrow once today's events are over. At Titles, times and names it also reads each calendar's colour to draw the bar beside an event, and marks clashing events. At Counts only it shows the number of events, the next start time and the number of clashes.
 
 "Add a family event" never adds anything from the lock screen. Siri passes what you said to Homebase, which unlocks with Face ID, works out the event with the brain you chose, and shows it for you to confirm.
 
