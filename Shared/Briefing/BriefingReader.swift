@@ -28,6 +28,62 @@ enum CalendarReader {
     }
 }
 
+/// Reads reminders live from the device's Reminders. Never stored.
+enum ReminderReader {
+    static var allowed: Bool { EKEventStore.authorizationStatus(for: .reminder) == .fullAccess }
+
+    /// Open reminders, and those ticked off since the start of today.
+    static func current(store: EKEventStore, personTags: [String: String], now: Date = Date()) async -> [FamilyReminder] {
+        guard allowed else { return [] }
+        let today = Calendar.current.startOfDay(for: now)
+        let open = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
+        let done = store.predicateForCompletedReminders(withCompletionDateStarting: today, ending: nil, calendars: nil)
+        async let first = fetch(open, store: store, personTags: personTags)
+        async let second = fetch(done, store: store, personTags: personTags)
+        return await first + second
+    }
+
+    private static func fetch(_ predicate: NSPredicate, store: EKEventStore, personTags: [String: String]) async -> [FamilyReminder] {
+        await withCheckedContinuation { continuation in
+            store.fetchReminders(matching: predicate) { found in
+                // Copied to plain values here, so no EventKit object crosses to another thread.
+                let reminders = (found ?? []).prefix(500).map { reminder(from: $0, personTags: personTags) }
+                continuation.resume(returning: Array(reminders))
+            }
+        }
+    }
+
+    static func reminder(from item: EKReminder, personTags: [String: String]) -> FamilyReminder {
+        let parts = item.dueDateComponents
+        return FamilyReminder(
+            id: item.calendarItemIdentifier,
+            title: item.title ?? "Untitled",
+            due: parts.flatMap { Calendar.current.date(from: $0) },
+            dueHasTime: parts?.hour != nil,
+            listID: item.calendar.calendarIdentifier,
+            listTitle: item.calendar.title,
+            person: personTags[item.calendar.calendarIdentifier],
+            repeats: repeatKind(of: item.recurrenceRules?.first),
+            isDone: item.isCompleted,
+            completed: item.completionDate)
+    }
+
+    static func repeatKind(of rule: EKRecurrenceRule?) -> ReminderRepeat {
+        guard let rule else { return .never }
+        // Anything narrower than "every N" is shown as "Repeats" and left as it is.
+        let plain = (rule.daysOfTheWeek?.count ?? 0) <= 1 && (rule.daysOfTheMonth?.count ?? 0) <= 1
+            && rule.setPositions == nil && rule.monthsOfTheYear == nil && rule.weeksOfTheYear == nil
+        switch (rule.frequency, rule.interval) {
+        case (.daily, 1): return .daily
+        case (.weekly, 1) where plain: return .weekly
+        case (.weekly, 2) where plain: return .fortnightly
+        case (.monthly, 1) where plain: return .monthly
+        case (.yearly, 1) where plain: return .yearly
+        default: return .other
+        }
+    }
+}
+
 /// The one small file Homebase keeps outside its encrypted vault, so the widget and Siri know
 /// what they may show while Homebase is locked. It never holds events, and it is deleted
 /// whenever the briefing is off.
@@ -77,6 +133,16 @@ enum BriefingReader {
         let end = calendar.date(byAdding: .day, value: 1, to: start) ?? now
         let events = CalendarReader.events(store: EKEventStore(), from: start, to: end, personTags: settings.personTags)
         return BriefingBuilder.build(for: now, events: events, level: settings.level, calendar: calendar)
+    }
+}
+
+extension BriefingReader {
+    /// What's left to do, at the level the user allowed outside the lock. Nil when the briefing
+    /// is off, Reminders are off in Homebase, or iOS hasn't given access.
+    static func leftToDo(settings: LockScreenSettings, now: Date = Date()) async -> Briefing? {
+        guard settings.level != .off, settings.remindersReadable, ReminderReader.allowed else { return nil }
+        let reminders = await ReminderReader.current(store: EKEventStore(), personTags: settings.personTags, now: now)
+        return ToDoBriefingBuilder.build(now: now, reminders: reminders, level: settings.level, calendar: .current)
     }
 }
 

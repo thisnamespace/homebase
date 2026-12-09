@@ -8,6 +8,9 @@ struct ReminderSeed: Identifiable {
     var existing: FamilyReminder?
     /// For a new reminder: whose list to offer first.
     var person: String?
+    /// For a new reminder from Siri: what was said, and how often it repeats.
+    var title: String?
+    var repeats: ReminderRepeat?
 }
 
 /// Reminders and chores, read from the device's Reminders and sorted by when they are due.
@@ -89,6 +92,16 @@ struct ToDoView: View {
                 ReminderEditorView(seed: seed)
             }
             .refreshable { await model.refreshReminders() }
+            // From Siri's "Add a chore". The form opens filled in; nothing is saved until you tap Add.
+            .onChange(of: IntentInbox.shared.pendingChore, initial: true) { _, chore in
+                guard let chore else { return }
+                IntentInbox.shared.pendingChore = nil
+                if model.canWriteReminders {
+                    seed = ReminderSeed(title: chore, repeats: .weekly)
+                } else {
+                    error = "Homebase can't add reminders. Set Reminders to Read and write in Settings, Connections."
+                }
+            }
             .alert("That didn't work", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK") { error = nil }
             } message: {
@@ -181,11 +194,11 @@ struct ReminderEditorView: View {
     init(seed: ReminderSeed) {
         existing = seed.existing
         person = seed.person
-        _title = State(initialValue: seed.existing?.title ?? "")
+        _title = State(initialValue: seed.existing?.title ?? seed.title ?? "")
         _hasDue = State(initialValue: seed.existing?.due != nil)
         _hasTime = State(initialValue: seed.existing?.dueHasTime ?? false)
         _due = State(initialValue: seed.existing?.due ?? QuickEntry.nextHour(after: Date(), calendar: .current))
-        _repeats = State(initialValue: seed.existing?.repeats ?? .never)
+        _repeats = State(initialValue: seed.existing?.repeats ?? seed.repeats ?? .never)
         _listID = State(initialValue: seed.existing?.listID ?? "")
     }
 

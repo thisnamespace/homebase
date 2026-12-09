@@ -14,8 +14,13 @@ struct AskView: View {
             Form {
                 if model.brainAvailable {
                     Section {
-                        TextField("For example: what's on this week, and does anything clash?", text: $question, axis: .vertical)
-                            .lineLimit(2...6)
+                        HStack(alignment: .top) {
+                            TextField("For example: what's on this week, and does anything clash?", text: $question, axis: .vertical)
+                                .lineLimit(2...6)
+                            #if os(iOS)
+                            MicButton(text: $question)
+                            #endif
+                        }
                         Button {
                             Task { await send() }
                         } label: {
@@ -28,8 +33,13 @@ struct AskView: View {
                 } else {
                     // No AI model on this phone: a typed line still becomes an event, read by plain code.
                     Section {
-                        TextField("For example: Swimming Tuesday 5pm for Ella", text: $question, axis: .vertical)
-                            .lineLimit(2...6)
+                        HStack(alignment: .top) {
+                            TextField("For example: Swimming Tuesday 5pm for Ella", text: $question, axis: .vertical)
+                                .lineLimit(2...6)
+                            #if os(iOS)
+                            MicButton(text: $question)
+                            #endif
+                        }
                         Button("Add to calendar") { quickAdd(question) }
                             .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
                     } header: {
@@ -108,9 +118,77 @@ struct AskView: View {
         error = nil
         defer { working = false }
         do {
-            result = try await model.ask(question)
+            let answer = try await model.ask(question)
+            result = answer
+            if model.vault.readAnswersAloud { AnswerSpeaker.shared.speak(answer.reply) }
         } catch {
             self.error = error.localizedDescription
         }
     }
 }
+
+#if os(iOS)
+/// Tap to speak, tap again to stop. What's heard fills the question for you to check and send.
+struct MicButton: View {
+    @Binding var text: String
+    @State private var speech = SpeechInput()
+
+    private var title: String {
+        switch speech.phase {
+        case .listening: "Stop listening"
+        case .downloading: "Downloading the speech model…"
+        default: "Speak"
+        }
+    }
+
+    private var icon: String {
+        switch speech.phase {
+        case .listening: "stop.circle.fill"
+        case .downloading: "arrow.down.circle"
+        default: "mic"
+        }
+    }
+
+    var body: some View {
+        Button {
+            Task {
+                if speech.phase == .listening {
+                    await speech.stop()
+                } else {
+                    AnswerSpeaker.shared.stop()
+                    await speech.start()
+                }
+            }
+        } label: {
+            // Full-contrast text, wrapping at large sizes: the accent colour on its own falls just under the threshold.
+            Image(systemName: icon)
+                .imageScale(.large)
+                .accessibilityLabel(title)
+        }
+        .buttonStyle(.borderless)
+        .tint(.primary)
+        .disabled(speech.phase == .downloading)
+        .onChange(of: speech.text) { _, heard in
+            if speech.phase == .listening || !heard.isEmpty { text = heard }
+        }
+        .onDisappear { Task { await speech.stop() } }
+        .alert("Download Apple's speech model?", isPresented: Binding(
+            get: { speech.phase == .needsModel },
+            set: { if !$0 { speech.dismissProblem() } }
+        )) {
+            Button("Download") { Task { await speech.downloadModel(); await speech.start() } }
+            Button("Not now", role: .cancel) { speech.dismissProblem() }
+        } message: {
+            Text("To turn speech into text on this iPhone, iOS needs Apple's speech model for your language. iOS downloads it from Apple once. No audio or text is sent, and after that it works offline.")
+        }
+        .alert("Can't listen", isPresented: Binding(
+            get: { if case .unavailable = speech.phase { true } else { false } },
+            set: { if !$0 { speech.dismissProblem() } }
+        )) {
+            Button("OK") { speech.dismissProblem() }
+        } message: {
+            if case .unavailable(let message) = speech.phase { Text(message) }
+        }
+    }
+}
+#endif
