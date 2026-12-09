@@ -106,8 +106,9 @@ struct ConversationThread: View {
                             Text(result.reply.isEmpty ? "No answer." : result.reply)
                                 .textSelection(.enabled)
                                 .accessibilityLabel("Homebase: \(result.reply.isEmpty ? "No answer." : result.reply)")
-                            ForEach(result.done, id: \.self) { Label($0, systemImage: "checkmark.circle") }
-                            ForEach(result.refused, id: \.self) { Label("Not allowed: \($0)", systemImage: "nosign") }
+                            // By position: the same message can come back twice, such as two unusable facts.
+                            ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
+                            ForEach(Array(result.refused.enumerated()), id: \.offset) { Label("Not allowed: \($0.element)", systemImage: "nosign") }
                             if result.proposedSkills > 0 {
                                 Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Settings, Skills.")
                             }
@@ -122,7 +123,7 @@ struct ConversationThread: View {
 
                 if !model.pending.isEmpty || !confirmed.isEmpty {
                     Section("Waiting for you") {
-                        ForEach(confirmed, id: \.self) { Label($0, systemImage: "checkmark.circle") }
+                        ForEach(Array(confirmed.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
                         ForEach(model.pending) { item in
                             PendingRow(item: item) { message in confirmed.append(message) }
                         }
@@ -144,7 +145,13 @@ struct ConversationThread: View {
                         .lineLimit(1...5)
                         .focused($typing)
                         .submitLabel(.send)
-                        .onSubmit(send)
+                        // A box that grows to several lines turns Return into a new line instead of
+                        // submitting, so a new line at the end is taken as Send.
+                        .onChange(of: question) { _, text in
+                            guard text.hasSuffix("\n") else { return }
+                            question = String(text.dropLast())
+                            send()
+                        }
                         .textFieldStyle(.roundedBorder)
                     Button(action: send) {
                         if thinking {
