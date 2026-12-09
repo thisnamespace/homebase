@@ -23,6 +23,16 @@ struct SettingsView: View {
                          : "Runs on this device. Nothing is sent anywhere.")
                 }
 
+                Section {
+                    NavigationLink {
+                        SkillsView()
+                    } label: {
+                        ValueRow("Skills", value: skillsSummary)
+                    }
+                } footer: {
+                    FooterText("Routines the brain proposed. None runs until you approve it.")
+                }
+
                 Section("Connections") {
                     ForEach(ConnectorManifest.all) { manifest in
                         NavigationLink {
@@ -86,6 +96,14 @@ struct SettingsView: View {
         return model.connectorRunning ? "On: AI apps on this Mac can connect now" : "Starting"
     }
     #endif
+
+    private var skillsSummary: String {
+        let skills = model.vault.skills
+        let waiting = skills.filter { $0.status == .proposed }.count
+        if waiting > 0 { return "\(waiting) waiting for approval" }
+        let running = skills.filter { $0.status == .approved }.count
+        return running == 0 ? "None running" : "\(running) running"
+    }
 
     private func status(for manifest: ConnectorManifest) -> String {
         if manifest.status == .planned { return "Coming later" }

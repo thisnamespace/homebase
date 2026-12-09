@@ -58,7 +58,7 @@ struct RootView: View {
 }
 
 enum AppTab: Hashable {
-    case today, board, ask, skills, settings
+    case today, toDo, board, ask, settings
 }
 
 struct MainTabs: View {
@@ -67,10 +67,11 @@ struct MainTabs: View {
     var body: some View {
         // A tab bar on iPhone; a sidebar on iPad and Mac.
         TabView(selection: $selection) {
+            // Five tabs is the most an iPhone shows without a "More" tab. Skills live under Settings.
             Tab("Today", systemImage: "calendar", value: AppTab.today) { TodayView() }
+            Tab("To do", systemImage: "checklist", value: AppTab.toDo) { ToDoView() }
             Tab("Board", systemImage: "rectangle.grid.2x2", value: AppTab.board) { BoardView() }
             Tab("Ask", systemImage: "sparkles", value: AppTab.ask) { AskView() }
-            Tab("Skills", systemImage: "list.bullet.rectangle", value: AppTab.skills) { SkillsView() }
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
