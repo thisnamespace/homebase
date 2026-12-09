@@ -131,6 +131,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.homebase.uitests
         TEST_TARGET_NAME: Homebase
+        # Without this, a signed build of the tests fails: the target has no Info.plist.
+        GENERATE_INFOPLIST_FILE: YES
 
 schemes:
   Homebase:
