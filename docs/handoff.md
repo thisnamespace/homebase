@@ -1,86 +1,97 @@
-# Homebase: handoff to the session on the MacBook
+# Handoff to Claude in Xcode
 
-Written 8 Dec 2026, 23:45 UTC, by the cloud session that built the repo so far. It is a snapshot of that moment: tell the new session to read it, and delete it once its first jobs are done.
+Written 9 Dec 2026, 01:00 UTC, by the Claude session in the cloud that built most of this repo. It is a snapshot. Check `git log`, open pull requests and the GitHub Actions runs before trusting anything here about state.
 
-## Who and what
+You are on Michael's MacBook, next to Xcode and his iPhone 17 Pro. Unlike the cloud session, you can build, test and run on the phone. Use that: build and test before you push.
 
-Michael Day (GitHub: thisnamespace) is building Homebase, a family assistant for iPhone, iPad and Mac, with Android planned. It is a personal tool and a public showcase build.
+## Read first
 
-- Repo: https://github.com/thisnamespace/homebase (public). Work from `main`, currently at `7cdcbba` (merge of pull request #9).
-- Read first, in this order: `AGENTS.md` (12 rules that do not bend), `README.md`, `docs/first-run-iphone.md`.
-- The idea in one line: an on-device orchestrator. No Homebase server, no own APIs. Data leaves the device only through a channel the user switches on.
-
-## State on 8 Dec 2026
-
-- Merged to `main`: #1 core and first iPhone app, #5 iPad and Mac and the Claude Desktop connector, #6 briefing, widget and Siri, #8 older iPhones with no AI model, #9 iPhone 17 Pro readiness.
-- Open: Dependabot #3 (`actions/checkout` 4 to 7) and #4 (`swift-crypto` 4.5.2 to 5.2.0). Issue #2: accessibility audit findings; the iPad audit is report only until that is fixed.
-- CI on pull request #9, run 48172123015, attempt 2: macOS 27.0.1, Xcode 27.2 (27B52), Swift 6.4.2; 82 core tests pass on Linux and macOS; `scripts/setup-mac.sh --no-open` creates the project; the Mac app builds; the iPhone app builds and `testFreshInstallAllowsNoServers` passes on an iPhone 17 Pro simulator on iOS 27.2; the iPad audit reports 30 findings.
-- CI on `main` after the merge, run 48181527634 on `7cdcbba`: passed, Linux and macOS jobs both.
-- Michael says he connected his iPhone 17 Pro to the MacBook and ran Homebase on it. That is the first run on a real device. What he saw has not been recorded yet.
-
-## What changes now that there is a Mac
-
-The cloud session had no Swift toolchain and no Xcode, so every build happened in CI, 30 to 40 minutes a run. On the Mac you can build and test before pushing:
-
-```sh
-swift test                      # core tests, 82 expected
-scripts/setup-mac.sh --no-open  # recreate Homebase.xcodeproj after changing project.yml
-xcodebuild build -project Homebase.xcodeproj -scheme HomebaseMac CODE_SIGNING_ALLOWED=NO
-```
-
-`.github/workflows/ci.yml` has the exact simulator commands CI uses for the iPhone tests and the iPad audit. Copy them from there.
-
-Things that exist only on this Mac and must stay out of git:
-
-- `Config/Local.xcconfig` holds Michael's Apple team ID. It is ignored by git. Don't print it in pull requests or logs.
-- `Homebase.xcodeproj` is generated. Change `project.yml`, never the project file.
-- Anything from Michael's real calendars. Rule 7: no real family data in the repo, tests, screenshots or issues. If a screenshot from the phone is needed, use invented events.
-
-## First jobs, in order
-
-1. **Record the first run.** Go through the 13 checks in `docs/first-run-iphone.md` with Michael. For each: passed, failed, or not tried, and what he saw. Ask which Apple Account type signed the build (free or paid), and note the iOS and Xcode versions. Then update the "Tried on a real phone?" column and the sentences in that file and in `README.md` that say nothing has run on a real phone. One pull request.
-2. **Fix what failed.** The cloud session rated checks 9, 10 and 11 the least certain: the widget reading the calendar under the app's permission, the app group shared by the app and widget on a signed build, and Siri's follow-up question for "Add a family event in Homebase". Also unproven until now: Face ID with the Keychain key, `scripts/setup-mac.sh` copying the team out of the project, and how the larger on-device model on the 17 Pro answers Homebase's prompt (`OnDeviceBudget` reads the model's context size at run time).
-3. **Check light and dark on the phone** (check 12). The app sets no colour scheme of its own, so it should follow the phone. Michael wants it to look native and polished in both.
-4. **Rebuild the widget. Michael asked for this on 8 Dec after seeing it on his phone.** His words: Apple's Calendar widget "is better than our current widget". He is right: ours is a headline and up to 4 plain text lines (`Widget/BriefingWidget.swift`, 98 lines). His reference is Apple's medium Calendar widget in dark mode:
-   - Left column: the weekday in small red capitals, the date as a large number, then all-day events as rounded chips.
-   - Right column: a grey "TOMORROW" label when today is done, an event count, then each event with a vertical bar in its calendar's colour, the title in that colour, and the time range in grey underneath.
-   - What Homebase should add that Apple's widget lacks: an orange dot on clashing events and the person each event belongs to.
-   - At the "Counts only" level the right column shows numbers only (events, first start time, clashes), never titles or names. Keep `.privacySensitive()` on anything from the calendar.
-   - The widget needs structured items, not strings: time range, title, person, calendar colour, all-day flag, clash flag. Add them to `BriefingBuilder` in `HomebaseCore` with tests, and keep `Briefing.lines` for the notification and Siri. Rules 10 and 11 still apply: nothing beyond the briefing level, and no vault, keys, brain or network in `Shared/Briefing/`.
-   - Do small, medium and large. Build it with Xcode previews using invented events, then check it on the phone in light and dark and in a widget stack. One pull request.
-   - Michael's screenshot of his own Calendar widget shows real names and appointments. Don't put it, or anything copied from it, in the repo or a pull request.
-5. **Offered, not yet agreed:** two things from the mockups that the app lacks. Mail-style event rows (round initials, time and chevron on the right, an orange dot on clashing events) and a capsule Confirm / Skip control. Ask before building. One pull request.
-6. **Later:** issue #2, then make the audit blocking again; try the Mac connector with Claude Desktop (never run end to end); Android phase 1 when Michael says "build phase 1".
+1. `AGENTS.md`: 12 rules that do not bend. The short version: no Homebase server, ever; every network request goes through `NetworkGuard`; the AI brain proposes and `ActionValidator` decides; calendar, reminder, email and photo contents are never stored; the app stays useful with no AI model and still launches on iOS 18.
+2. `README.md`, including "What it reads, writes and sends".
+3. `docs/first-run-iphone.md`: the 13 checks for a real phone.
+4. `docs/plans/`: research plans for photos and clean-up, email, and family connecting, written 9 Dec 2026. Each lists decisions Michael hasn't made yet. Don't build from them until he has.
 
 ## How Michael wants work done
 
-- Name the leadership habit a change shows before writing code. For the repo as a whole: decide the data boundary before code and prove it in CI.
-- Agents write on a branch; Michael reviews and merges. One pull request per piece of work, always against `main`. Never stack one branch on another: it went wrong once (#7).
-- Only claims that can be measured. Every pull request says what was run, with the command or CI run and its result, and what was not run.
-- Every pull request states what the change reads, writes and sends.
-- Conventional Commits with a capital subject, for example `Feat: Add the morning briefing`.
-- Prose in commits, pull requests, README and docs: British English, no em dashes, no filler words such as "robust" or "seamless". Short paragraphs. Say what the thing does.
-- The app must stay useful with no AI model, and must still launch on iOS 18 (rule 12).
-- Keep his employer and team sizes out of anything public.
+- Before code, say which leadership habit the change shows. For the repo as a whole: decide the data boundary before code, and prove it in CI.
+- One branch and one pull request per piece of work, always against `main`. Never stack one branch on another; it went wrong once (#7). Michael reviews and merges.
+- Conventional Commits with a capital subject, for example `Feat: Add a To do tab`.
+- Every pull request says what it reads, writes and sends, what was run (the command or CI run and its result) and what wasn't. Only claims you can measure.
+- Prose in commits, pull requests and docs: British English, no em dashes, no filler such as "robust" or "seamless". Short paragraphs.
+- No real family data anywhere in the repo, tests, screenshots or issues. Invent names and dates.
+- Keep Michael's employer and team sizes out of anything public. The repo is public.
 
-## Decisions already made (don't reopen without asking)
+## The Mac setup
 
-- Brain: Apple's on-device model by default. Other routes are Homebase as a connector for Claude Desktop on the Mac, and API keys (Claude, OpenAI, Gemini, Ollama) as an option.
-- A "decisions brief v2" from another session was compared and not adopted. The original plan stands.
-- Skills are data the user approves; no downloaded or generated code.
-- The briefing level (off, counts only, details) is one setting covering the notification, the widget and Siri. Only `LockScreenSettings` lives outside the encrypted vault.
-- Look: native to each platform, light and dark, following the phone's setting. No theme switch.
-- Android: version 1 is the no-AI core with no `INTERNET` permission, in `android/` in the same repo, four phases, not started.
+- `Homebase.xcodeproj` is generated by XcodeGen from `project.yml` and isn't committed. Run `xcodegen generate` (or `scripts/setup-mac.sh`) whenever a branch adds or removes a Swift file in `Shared/`, `Widget/` or `UITests/`. Files in `Sources/` and `Tests/` belong to the Swift package and need nothing.
+- `Config/Local.xcconfig` holds Michael's Apple team ID. Git ignores it. Never commit it or paste the ID into a pull request.
+- Core tests: `swift test` (91 tests on 9 Dec, 94 once #12 is in). CI runs them on Linux too.
+- Schemes: `Homebase` (iPhone and iPad) and `HomebaseMac`.
+- CI takes 30 to 40 minutes for the macOS job. If GitHub cancels it before it starts ("not acquired by Runner"), re-run the failed job.
 
-## Links
+## State on 9 Dec 2026
 
-- Brief, the plan in force: https://claude.ai/artifact/8jKnNUjf5p5fd2NBPLKono
-- Android build plan: https://claude.ai/artifact/PEAHs5P1pmoHGvr24jLp4c
-- Screen mockups, light and dark for both platforms: https://claude.ai/artifact/1p8yr8eFwztzctTYrTVQ9w
-- Running notes, kept in Michael's Claude project as `claude/homebase.md`. Update them after each merged pull request if the session can reach the project.
+The local branch `try/widget-and-reminders` is a scratch merge of pull requests #12 and #13 and this handoff, made so Michael can try them on his phone together. Don't push it and don't build on it. Start new work from `main`.
 
-## Known gaps in this handoff
+| Pull request | What | State |
+| --- | --- | --- |
+| #12 | Widget laid out like Apple's Calendar widget | CI passed. Not yet looked at on the phone |
+| #13 | Reminders and chores on a To do tab; Skills moved into Settings | CI: Linux tests, Mac build and iPhone build pass. Not yet seen on the phone |
+| #3, #4 | Dependabot: `actions/checkout` 7, `swift-crypto` 5.2.0 | Open, untouched |
 
-- The first-run results are unknown. Don't assume any of the 13 checks passed.
-- Whether a free Apple Account can sign the app group and data protection entitlements was not confirmed from Apple's capability table. Michael's build answers it: ask which account he used.
-- The 8,192-token context figure for the 17 Pro came from a developer forum thread, not Apple's documentation. The code reads the value at run time.
+First run on the phone, 8 Dec: checks 1, 2 and 4 of `docs/first-run-iphone.md` passed. The other 10 are not reported, which isn't the same as failed.
+
+On 9 Dec you regenerated the project to fix "Cannot find 'ToDoView' in scope", and the Mac app ran. The toolbar also showed one issue that the cloud session couldn't open. Look at it.
+
+## Jobs, in the order Michael agreed
+
+### 1. Try #12 and #13 on the phone
+
+Run the `Homebase` scheme on Michael's iPhone from `try/widget-and-reminders`. Check with him:
+
+- The widget at small, medium and large, in light and dark, with Briefing set to "Titles, times and names" and to "Counts only". At Counts only no title or name may appear, and nothing shows on the lock screen.
+- The To do tab: add a reminder, add a chore that repeats weekly, tick one off, filter by person, delete one. Check that ticking off a repeating reminder moves it to its next date, as Apple's Reminders app does. That is untested.
+- The remaining checks in `docs/first-run-iphone.md`, and tick them off there in a pull request.
+
+Add what you find to the "What was and wasn't run" section of #12 and #13, then tell Michael they're ready to merge, or fix what's wrong on those branches.
+
+### 2. Test the Mac connector with Claude Desktop
+
+Built in #5 and never run end to end. The steps are on the "Connect Claude Desktop" screen in Homebase's Settings on the Mac:
+
+1. Run `HomebaseMac`.
+2. `swift build -c release --product homebase-mcp`, then copy `.build/release/homebase-mcp` to `/usr/local/bin/`. Michael types his password.
+3. Add the config from that screen to Claude Desktop's config, then restart Claude Desktop. Restarting it briefly drops the cloud session's link to the Mac.
+4. In Homebase on the Mac, switch on "Let AI apps on this Mac use Homebase". Set Calendars and Reminders to read, and give cloud brains at least titles and times.
+5. In Claude Desktop, ask "What's on this week?", then "Add dentist Thursday at 9 for Sam". The second must appear in Homebase under "Waiting for you" and must not reach the calendar until confirmed. Check the Sent log lists each read.
+
+Write the results into the README's connector section, with what failed.
+
+### 3. Voice and nudges
+
+Michael wants Homebase to feel like an assistant, not a calendar. Plan this as two pull requests and check the design with him first.
+
+Voice:
+- A mic button in Ask. Speech recognition must run on the device: no audio leaves the phone. Check which API does that on iOS 18 and on iOS 26 and later, and refuse rather than fall back to Apple's servers.
+- Read answers aloud on the device, behind a switch.
+- More Siri phrases, such as "Add a chore in Homebase" and "What's left to do in Homebase". Rule 10 applies: nothing beyond the briefing level from the lock screen, and anything that changes data opens the app and goes through Face ID.
+
+Nudges:
+- Local notifications for a clash that wasn't there before, chores overdue, and birthdays with nothing planned.
+- The catch: the vault's key needs Face ID, so a background task can't open the vault, run skills or ask the brain. Work that needs the vault has to happen while the app is unlocked, with notifications scheduled ahead, the way `BriefingScheduler` schedules the next 7 mornings. A background task can still read EventKit and `LockScreenSettings`, as the widget does. Notification text follows the briefing level.
+
+### 4. Then, in this order
+
+Photos and clean-up, email, family connecting, each from its plan in `docs/plans/` once Michael has answered its decisions. Family connecting needs the paid Apple Developer Program.
+
+## Two agents, one repo
+
+The cloud Claude session also works on this repo, through branches and pull requests, and can read and edit this folder on the Mac. Before starting anything, run `git status`, `git branch -a` and check open pull requests, so the two of you don't build the same thing. Leave a note in the pull request description when you take a job.
+
+## Facts found that affect later work
+
+- Apps can't read or set who a reminder is assigned to in Apple's Reminders.
+- `calendarIdentifier` differs between phones for the same shared calendar, so person tags can't be copied between phones as they are.
+- Apps can't read the members of an Apple Family Sharing group, and EventKit can't share a calendar.
+- No app can read Apple's Duplicates album, People or Places, or add to iCloud Shared Albums or the Shared Library.
+- iOS gives apps no access to Apple Mail.
