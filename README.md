@@ -15,6 +15,7 @@ Working title. Status: builds in CI for all three with Xcode 27, and its tests r
 - Locks behind Face ID, Touch ID or your passcode, and locks again whenever it goes to the background.
 - Reads your calendars and reminders on the device, iCloud and Google accounts included, and shows the next 7 days with clashes per family member.
 - Answers questions with a brain you pick: Apple's on-device model (the default), Claude, ChatGPT, Gemini with your own key, or Ollama on your home network.
+- Holds a conversation in Ask, so you can follow up ("And Saturday?"). The conversation stays in memory and is cleared when Homebase locks; it is never saved, because the replies are made of calendar and reminder contents. If you change the brain or what it may read, the next question starts a fresh conversation, so nothing one brain saw reaches another.
 - Lets the brain propose changes (add an event, add or tick off a reminder, remember a fact). You confirm each one unless you switch that off per source.
 - Learns skills: routines the brain proposes, such as "every Sunday at 6pm, check next week for clashes". They are data, not code, and nothing runs until you approve it.
 - Keeps a memory of facts you or the brain add, which you can read and delete.
@@ -49,8 +50,8 @@ Every source starts switched off. For each one you choose what Homebase may do (
 | Reminders | Open reminders, those ticked off today, and lists | Reminders you add, change, tick off or delete on the To do tab, and those the brain proposes and you confirm | Nothing. A list you share in Apple's Reminders app reaches the family through iCloud, as it does today |
 | Memory | Facts saved in Homebase | Facts you or the brain add | Nothing |
 | Microphone (iPhone and iPad) | Your voice, only after you tap the mic in Ask and until you tap it again | Nothing: the text goes into the question box for you to check | Nothing. On iOS 26 and later, iOS may first need Apple's speech model for your language. Homebase asks before iOS downloads it; no audio or text is sent |
-| On-device brain | Your question and what Homebase can read | Nothing | Nothing |
-| Cloud brain (Claude, ChatGPT, Gemini) | Your question and only the sources you share with it | Nothing | To that provider's API, with your key. Each send is listed in Settings, Sent log, without its contents |
+| On-device brain | Your question, the conversation so far, and what Homebase can read | Nothing | Nothing |
+| Cloud brain (Claude, ChatGPT, Gemini) | Your question, the conversation so far, and only the sources you share with it | Nothing | To that provider's API, with your key. Each send is listed in Settings, Sent log, without its contents |
 | Ollama | As above | Nothing | To the address you type, on your home network |
 | AI apps on your Mac (connector) | Only the sources you share with cloud brains, at the same level | Nothing directly: every proposal waits for you | To the AI app on your Mac, which may send it to its provider. Each read is listed in the Sent log |
 
