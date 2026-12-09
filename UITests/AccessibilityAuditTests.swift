@@ -15,7 +15,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
         // Collects every finding on every tab, so one run shows the whole list.
         var findings: [String] = []
-        for tab in ["Today", "Board", "Ask", "Skills", "Settings"] {
+        for tab in ["Today", "To do", "Board", "Ask", "Settings"] {
             open(tab, in: app)
             try app.performAccessibilityAudit { issue in
                 // WCAG 1.4.3 exempts inactive controls from contrast, such as Ask while the question is empty.

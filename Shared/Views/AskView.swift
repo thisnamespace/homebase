@@ -65,7 +65,7 @@ struct AskView: View {
                     }
                     if result.proposedSkills > 0 {
                         Section {
-                            Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Skills.")
+                            Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Settings, Skills.")
                         }
                     }
                 }

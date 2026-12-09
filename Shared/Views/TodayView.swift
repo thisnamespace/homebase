@@ -32,6 +32,17 @@ struct TodayView: View {
                     }
                 }
 
+                if !toDoNow.isEmpty {
+                    Section("To do") {
+                        ForEach(toDoNow.prefix(maxToDo)) { reminder in
+                            ReminderRow(reminder: reminder, onError: { message = $0 })
+                        }
+                        if toDoNow.count > maxToDo {
+                            Text("\(toDoNow.count - maxToDo) more in To do")
+                        }
+                    }
+                }
+
                 if calendarOn {
                     ForEach(days, id: \.self) { day in
                         Section(day.formatted(.dateTime.weekday(.wide).day().month(.wide))) {
@@ -71,6 +82,14 @@ struct TodayView: View {
                 Text(message ?? "")
             }
         }
+    }
+
+    private let maxToDo = 5
+
+    /// Overdue and due today, for everyone.
+    private var toDoNow: [FamilyReminder] {
+        let board = model.toDoBoard()
+        return board.items(.overdue) + board.items(.today)
     }
 
     private var days: [Date] {

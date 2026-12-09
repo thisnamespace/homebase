@@ -2,11 +2,11 @@
 
 A family assistant for iPhone, iPad and Mac that orchestrates your calendars, reminders and the AI you choose. It lives on the device. There is no Homebase server.
 
-Working title. Status: builds in CI for all three with Xcode 27, and its tests run on an iPhone 17 Pro simulator. It has not run on a real device yet, and is not on TestFlight.
+Working title. Status: builds in CI for all three with Xcode 27, and its tests run on an iPhone 17 Pro simulator. It first ran on a real phone, an iPhone 17 Pro, on 8 Dec 2026; [First run on an iPhone](docs/first-run-iphone.md) lists what has been checked there. It is not on TestFlight.
 
 | Build | Scheme | For |
 | --- | --- | --- |
-| iPhone | `Homebase` | Your phone: Today, Ask, Skills, Settings, with a tab bar |
+| iPhone | `Homebase` | Your phone: Today, To do, Board, Ask and Settings, with a tab bar |
 | iPad | `Homebase` (same app) | A sidebar layout and the Board, made for a kitchen wall |
 | Mac | `HomebaseMac` | The same app on the Mac, plus a connector so Claude Desktop can use Homebase on your normal plan |
 
@@ -19,6 +19,7 @@ Working title. Status: builds in CI for all three with Xcode 27, and its tests r
 - Learns skills: routines the brain proposes, such as "every Sunday at 6pm, check next week for clashes". They are data, not code, and nothing runs until you approve it.
 - Keeps a memory of facts you or the brain add, which you can read and delete.
 - Adds events by hand with a plain form (the plus button on Today), on any phone, with no AI.
+- Keeps reminders and chores on a To do tab: overdue, today, the next 7 days, later and no date, with a filter per family member. You add, change, tick off and delete them by hand, with no AI. A chore is a reminder that repeats.
 - Shows a Board: today and tomorrow in large type, one card per family member, clashes and reminders. On iPad it can keep the screen on.
 - On the Mac, lets AI apps such as Claude Desktop use Homebase as a connector (off by default, see below).
 - Gives a morning briefing as a notification and a home screen widget, worked out by plain code on the device. No AI and no push server.
@@ -30,7 +31,7 @@ Homebase runs on iOS 18 and later, which covers iPhones back to the XS and XR, a
 
 | Phone | What works |
 | --- | --- |
-| Any iPhone on iOS 18 or later | Today, the Board, clash checks, the briefing, the widget, "What's on today" through Siri, and adding events by hand or from a typed or spoken line |
+| Any iPhone on iOS 18 or later | Today, To do, the Board, clash checks, the briefing, the widget, "What's on today" through Siri, and adding events by hand or from a typed or spoken line |
 | iPhone 15 Pro or newer on iOS 26, with Apple Intelligence on | All of that, plus Ask and skills answered by Apple's on-device model |
 | iPhone 17 Pro, 17 Pro Max or iPhone Air on iOS 27 | The same, with Apple's larger on-device model. Homebase asks the model how much it can read and sends up to 80 events, reminders and facts per question, where other phones get 40 |
 | Any of them with a cloud brain or the Mac connector | Ask and skills through the brain you chose |
@@ -44,7 +45,7 @@ Every source starts switched off. For each one you choose what Homebase may do (
 | Source | Reads | Writes | Sends |
 | --- | --- | --- | --- |
 | Calendars | Events from every account on the device | Events you confirm | Nothing. iOS syncs your calendars as it does today |
-| Reminders | Open reminders and lists | Reminders you confirm | Nothing |
+| Reminders | Open reminders, those ticked off today, and lists | Reminders you add, change, tick off or delete on the To do tab, and those the brain proposes and you confirm | Nothing. A list you share in Apple's Reminders app reaches the family through iCloud, as it does today |
 | Memory | Facts saved in Homebase | Facts you or the brain add | Nothing |
 | On-device brain | Your question and what Homebase can read | Nothing | Nothing |
 | Cloud brain (Claude, ChatGPT, Gemini) | Your question and only the sources you share with it | Nothing | To that provider's API, with your key. Each send is listed in Settings, Sent log, without its contents |
