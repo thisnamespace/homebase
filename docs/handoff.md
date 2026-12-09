@@ -31,12 +31,13 @@ You are on Michael's MacBook, next to Xcode and his iPhone 17 Pro. Unlike the cl
 
 ## State on 9 Dec 2026
 
-The local branch `try/widget-and-reminders` is a scratch merge of pull requests #12 and #13 and this handoff, made so Michael can try them on his phone together. Don't push it and don't build on it. Start new work from `main`.
+Start new work from `main`.
 
 | Pull request | What | State |
 | --- | --- | --- |
-| #12 | Widget laid out like Apple's Calendar widget | CI passed. Not yet looked at on the phone |
-| #13 | Reminders and chores on a To do tab; Skills moved into Settings | CI: Linux tests, Mac build and iPhone build pass. Not yet seen on the phone |
+| #12 | Widget laid out like Apple's Calendar widget | Merged 9 Dec. CI passed. Not yet looked at on the phone |
+| #13 | Reminders and chores on a To do tab; Skills moved into Settings | Merged 9 Dec. CI: Linux tests, Mac build and iPhone build pass. Not yet seen on the phone |
+| #14 | This handoff and the plans | Open when written |
 | #3, #4 | Dependabot: `actions/checkout` 7, `swift-crypto` 5.2.0 | Open, untouched |
 
 First run on the phone, 8 Dec: checks 1, 2 and 4 of `docs/first-run-iphone.md` passed. The other 10 are not reported, which isn't the same as failed.
@@ -45,15 +46,15 @@ On 9 Dec you regenerated the project to fix "Cannot find 'ToDoView' in scope", a
 
 ## Jobs, in the order Michael agreed
 
-### 1. Try #12 and #13 on the phone
+### 1. Try the widget and To do on the phone
 
-Run the `Homebase` scheme on Michael's iPhone from `try/widget-and-reminders`. Check with him:
+Both are on `main`. Run the `Homebase` scheme on Michael's iPhone. Check with him:
 
 - The widget at small, medium and large, in light and dark, with Briefing set to "Titles, times and names" and to "Counts only". At Counts only no title or name may appear, and nothing shows on the lock screen.
 - The To do tab: add a reminder, add a chore that repeats weekly, tick one off, filter by person, delete one. Check that ticking off a repeating reminder moves it to its next date, as Apple's Reminders app does. That is untested.
 - The remaining checks in `docs/first-run-iphone.md`, and tick them off there in a pull request.
 
-Add what you find to the "What was and wasn't run" section of #12 and #13, then tell Michael they're ready to merge, or fix what's wrong on those branches.
+Record what you find in `docs/first-run-iphone.md` in a pull request, and fix anything wrong in its own pull request.
 
 ### 2. Test the Mac connector with Claude Desktop
 
