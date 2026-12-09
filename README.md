@@ -23,7 +23,8 @@ Working title. Status: builds in CI for all three with Xcode 27, and its tests r
 - Shows a Board: today and tomorrow in large type, one card per family member, clashes and reminders. On iPad it can keep the screen on.
 - On the Mac, lets AI apps such as Claude Desktop use Homebase as a connector (off by default, see below).
 - Gives a morning briefing as a notification and a home screen widget, worked out by plain code on the device. No AI and no push server.
-- Works with Siri: "What's on today in Homebase" and "Add a family event in Homebase". The app's name has to be in the phrase.
+- Works with Siri: "What's on today in Homebase", "What's left to do in Homebase", "Add a family event in Homebase" and "Add a chore in Homebase". The app's name has to be in the phrase.
+- Listens in Ask: tap the mic and speak. Speech is turned into text on the device, and Homebase refuses rather than send your voice to Apple's servers. It can read answers aloud with the device's own voice (Settings, Brain).
 
 ## Which phones
 
@@ -47,6 +48,7 @@ Every source starts switched off. For each one you choose what Homebase may do (
 | Calendars | Events from every account on the device | Events you confirm | Nothing. iOS syncs your calendars as it does today |
 | Reminders | Open reminders, those ticked off today, and lists | Reminders you add, change, tick off or delete on the To do tab, and those the brain proposes and you confirm | Nothing. A list you share in Apple's Reminders app reaches the family through iCloud, as it does today |
 | Memory | Facts saved in Homebase | Facts you or the brain add | Nothing |
+| Microphone (iPhone and iPad) | Your voice, only after you tap the mic in Ask and until you tap it again | Nothing: the text goes into the question box for you to check | Nothing. On iOS 26 and later, iOS may first need Apple's speech model for your language. Homebase asks before iOS downloads it; no audio or text is sent |
 | On-device brain | Your question and what Homebase can read | Nothing | Nothing |
 | Cloud brain (Claude, ChatGPT, Gemini) | Your question and only the sources you share with it | Nothing | To that provider's API, with your key. Each send is listed in Settings, Sent log, without its contents |
 | Ollama | As above | Nothing | To the address you type, on your home network |
@@ -66,7 +68,11 @@ Homebase's own data sits behind Face ID. A notification, a widget and Siri all w
 
 The notifications are local. Homebase works them out for the next 7 mornings each time you open it, so a briefing can be out of date if the calendar changed since. The widget reads the calendar live and hides its events and counts when the phone is locked. It shows today's date and all-day events, then the rest of today, or tomorrow once today's events are over. At Titles, times and names it also reads each calendar's colour to draw the bar beside an event, and marks clashing events. At Counts only it shows the number of events, the next start time and the number of clashes.
 
-"Add a family event" never adds anything from the lock screen. Siri passes what you said to Homebase, which unlocks with Face ID, works out the event with the brain you chose, and shows it for you to confirm.
+Siri's "What's left to do" follows the same level: at Counts only it says how many reminders are due today and overdue, with no titles or names. It says nothing about reminders unless Reminders are switched on in Homebase.
+
+"Add a family event" and "Add a chore" never add anything from the lock screen. "Add a chore" opens To do with the chore filled in, for you to check and add.
+
+For "Add a family event", Siri passes what you said to Homebase, which unlocks with Face ID, works out the event with the brain you chose, and shows it for you to confirm.
 
 ## How the privacy claims are checked
 
@@ -133,7 +139,8 @@ swift test
 - `Sources/HomebaseSocket`: the local socket the Mac connector uses.
 - `Sources/homebase-mcp`: the helper Claude Desktop launches.
 - `Shared`: the SwiftUI app for iPhone, iPad and Mac. Face ID lock, the vault on disk, EventKit, the screens, the Siri shortcuts and the notification scheduler.
-- `Shared/Briefing`: the only app code the widget also gets. It reads the calendar and the outside-the-lock settings file; it can't reach the vault.
+- `Shared/Briefing`: the only app code the widget also gets. It reads the calendar, reminders and the outside-the-lock settings file; it can't reach the vault.
+- `Shared/Voice`: speech to text on the device for Ask, and reading answers aloud.
 - `Widget`: the home screen briefing widget (iPhone and iPad).
 - `UITests`: Apple's accessibility audit on every tab.
 - `Assets/iOS`: the app icon. `scripts/make-icon.py` draws it.
