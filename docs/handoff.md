@@ -9,7 +9,8 @@ You are on Michael's MacBook, next to Xcode and his iPhone 17 Pro. Unlike the cl
 1. `AGENTS.md`: 12 rules that do not bend. The short version: no Homebase server, ever; every network request goes through `NetworkGuard`; the AI brain proposes and `ActionValidator` decides; calendar, reminder, email and photo contents are never stored; the app stays useful with no AI model and still launches on iOS 18.
 2. `README.md`, including "What it reads, writes and sends".
 3. `docs/first-run-iphone.md`: the 13 checks for a real phone.
-4. `docs/plans/`: research plans for photos and clean-up, email, and family connecting, written 9 Dec 2026. Each lists decisions Michael hasn't made yet. Don't build from them until he has.
+4. `docs/roadmap.md`: what to do next.
+5. `docs/plans/`: research plans for photos and clean-up, email, and family connecting, written 9 Dec 2026. Each lists decisions Michael hasn't made yet. Don't build from them until he has.
 
 ## How Michael wants work done
 
@@ -29,61 +30,9 @@ You are on Michael's MacBook, next to Xcode and his iPhone 17 Pro. Unlike the cl
 - Schemes: `Homebase` (iPhone and iPad) and `HomebaseMac`.
 - CI takes 30 to 40 minutes for the macOS job. If GitHub cancels it before it starts ("not acquired by Runner"), re-run the failed job.
 
-## State on 9 Dec 2026
+## What to work on
 
-Start new work from `main`.
-
-| Pull request | What | State |
-| --- | --- | --- |
-| #12 | Widget laid out like Apple's Calendar widget | Merged 9 Dec. CI passed. Not yet looked at on the phone |
-| #13 | Reminders and chores on a To do tab; Skills moved into Settings | Merged 9 Dec. CI: Linux tests, Mac build and iPhone build pass. Not yet seen on the phone |
-| #14 | This handoff and the plans | Open when written |
-| #3, #4 | Dependabot: `actions/checkout` 7, `swift-crypto` 5.2.0 | Open, untouched |
-
-First run on the phone, 8 Dec: checks 1, 2 and 4 of `docs/first-run-iphone.md` passed. The other 10 are not reported, which isn't the same as failed.
-
-On 9 Dec you regenerated the project to fix "Cannot find 'ToDoView' in scope", and the Mac app ran. The toolbar also showed one issue that the cloud session couldn't open. Look at it.
-
-## Jobs, in the order Michael agreed
-
-### 1. Try the widget and To do on the phone
-
-Both are on `main`. Run the `Homebase` scheme on Michael's iPhone. Check with him:
-
-- The widget at small, medium and large, in light and dark, with Briefing set to "Titles, times and names" and to "Counts only". At Counts only no title or name may appear, and nothing shows on the lock screen.
-- The To do tab: add a reminder, add a chore that repeats weekly, tick one off, filter by person, delete one. Check that ticking off a repeating reminder moves it to its next date, as Apple's Reminders app does. That is untested.
-- The remaining checks in `docs/first-run-iphone.md`, and tick them off there in a pull request.
-
-Record what you find in `docs/first-run-iphone.md` in a pull request, and fix anything wrong in its own pull request.
-
-### 2. Test the Mac connector with Claude Desktop
-
-Built in #5 and never run end to end. The steps are on the "Connect Claude Desktop" screen in Homebase's Settings on the Mac:
-
-1. Run `HomebaseMac`.
-2. `swift build -c release --product homebase-mcp`, then copy `.build/release/homebase-mcp` to `/usr/local/bin/`. Michael types his password.
-3. Add the config from that screen to Claude Desktop's config, then restart Claude Desktop. Restarting it briefly drops the cloud session's link to the Mac.
-4. In Homebase on the Mac, switch on "Let AI apps on this Mac use Homebase". Set Calendars and Reminders to read, and give cloud brains at least titles and times.
-5. In Claude Desktop, ask "What's on this week?", then "Add dentist Thursday at 9 for Sam". The second must appear in Homebase under "Waiting for you" and must not reach the calendar until confirmed. Check the Sent log lists each read.
-
-Write the results into the README's connector section, with what failed.
-
-### 3. Voice and nudges
-
-Michael wants Homebase to feel like an assistant, not a calendar. Plan this as two pull requests and check the design with him first.
-
-Voice:
-- A mic button in Ask. Speech recognition must run on the device: no audio leaves the phone. Check which API does that on iOS 18 and on iOS 26 and later, and refuse rather than fall back to Apple's servers.
-- Read answers aloud on the device, behind a switch.
-- More Siri phrases, such as "Add a chore in Homebase" and "What's left to do in Homebase". Rule 10 applies: nothing beyond the briefing level from the lock screen, and anything that changes data opens the app and goes through Face ID.
-
-Nudges:
-- Local notifications for a clash that wasn't there before, chores overdue, and birthdays with nothing planned.
-- The catch: the vault's key needs Face ID, so a background task can't open the vault, run skills or ask the brain. Work that needs the vault has to happen while the app is unlocked, with notifications scheduled ahead, the way `BriefingScheduler` schedules the next 7 mornings. A background task can still read EventKit and `LockScreenSettings`, as the widget does. Notification text follows the briefing level.
-
-### 4. Then, in this order
-
-Photos and clean-up, email, family connecting, each from its plan in `docs/plans/` once Michael has answered its decisions. Family connecting needs the paid Apple Developer Program.
+`docs/roadmap.md` is the one list of work, in order, with what each item needs and when it counts as done. Work through it from the top.
 
 ## Two agents, one repo
 
