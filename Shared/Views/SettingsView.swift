@@ -33,7 +33,7 @@ struct SettingsView: View {
                     FooterText("Routines the brain proposed. None runs until you approve it.")
                 }
 
-                Section("Connections") {
+                Section {
                     ForEach(ConnectorManifest.all) { manifest in
                         NavigationLink {
                             ConnectorView(manifest: manifest)
@@ -41,6 +41,8 @@ struct SettingsView: View {
                             ValueRow(manifest.name, value: status(for: manifest))
                         }
                     }
+                } header: {
+                    Text("Connections").foregroundStyle(Color.primary)
                 }
 
                 #if os(macOS)
