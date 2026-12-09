@@ -290,6 +290,7 @@ final class AppModel {
             guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].result = result
             conversation.record(question: text, reply: result.reply, brain: brain, policy: policy)
+            if vault.readAnswersAloud { AnswerSpeaker.shared.speak(result.reply) }
         } catch {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].error = error.localizedDescription

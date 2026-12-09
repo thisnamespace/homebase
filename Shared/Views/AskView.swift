@@ -153,6 +153,9 @@ struct ConversationThread: View {
                             send()
                         }
                         .textFieldStyle(.roundedBorder)
+                    #if os(iOS)
+                    MicButton(text: $question)
+                    #endif
                     Button(action: send) {
                         if thinking {
                             ProgressView()
@@ -185,3 +188,69 @@ struct ConversationThread: View {
         Task { await model.say(text) }
     }
 }
+
+#if os(iOS)
+/// Tap to speak, tap again to stop. What's heard fills the question for you to check and send.
+struct MicButton: View {
+    @Binding var text: String
+    @State private var speech = SpeechInput()
+
+    private var title: String {
+        switch speech.phase {
+        case .listening: "Stop listening"
+        case .downloading: "Downloading the speech model…"
+        default: "Speak"
+        }
+    }
+
+    private var icon: String {
+        switch speech.phase {
+        case .listening: "stop.circle.fill"
+        case .downloading: "arrow.down.circle"
+        default: "mic"
+        }
+    }
+
+    var body: some View {
+        Button {
+            Task {
+                if speech.phase == .listening {
+                    await speech.stop()
+                } else {
+                    AnswerSpeaker.shared.stop()
+                    await speech.start()
+                }
+            }
+        } label: {
+            // Full-contrast text, wrapping at large sizes: the accent colour on its own falls just under the threshold.
+            Image(systemName: icon)
+                .imageScale(.large)
+                .accessibilityLabel(title)
+        }
+        .buttonStyle(.borderless)
+        .tint(.primary)
+        .disabled(speech.phase == .downloading)
+        .onChange(of: speech.text) { _, heard in
+            if speech.phase == .listening || !heard.isEmpty { text = heard }
+        }
+        .onDisappear { Task { await speech.stop() } }
+        .alert("Download Apple's speech model?", isPresented: Binding(
+            get: { speech.phase == .needsModel },
+            set: { if !$0 { speech.dismissProblem() } }
+        )) {
+            Button("Download") { Task { await speech.downloadModel(); await speech.start() } }
+            Button("Not now", role: .cancel) { speech.dismissProblem() }
+        } message: {
+            Text("To turn speech into text on this iPhone, iOS needs Apple's speech model for your language. iOS downloads it from Apple once. No audio or text is sent, and after that it works offline.")
+        }
+        .alert("Can't listen", isPresented: Binding(
+            get: { if case .unavailable = speech.phase { true } else { false } },
+            set: { if !$0 { speech.dismissProblem() } }
+        )) {
+            Button("OK") { speech.dismissProblem() }
+        } message: {
+            if case .unavailable(let message) = speech.phase { Text(message) }
+        }
+    }
+}
+#endif

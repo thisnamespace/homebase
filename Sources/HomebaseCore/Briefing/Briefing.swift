@@ -43,19 +43,34 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// Calendar identifier to person. Real names at `.details`; opaque numbers at `.summary`,
     /// which is enough to count clashes without saying whose they are.
     public var personTags: [String: String]
+    /// Whether Reminders are switched on in Homebase, so Siri may say what's left to do.
+    public var remindersReadable: Bool
 
-    public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:]) {
+    public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:],
+                remindersReadable: Bool = false) {
         self.level = level
         self.hour = hour
         self.minute = minute
         self.personTags = personTags
+        self.remindersReadable = remindersReadable
+    }
+
+    // A file saved before `remindersReadable` existed still loads, with reminders kept private.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        level = try c.decode(BriefingLevel.self, forKey: .level)
+        hour = try c.decode(Int.self, forKey: .hour)
+        minute = try c.decode(Int.self, forKey: .minute)
+        personTags = try c.decode([String: String].self, forKey: .personTags)
+        remindersReadable = try c.decodeIfPresent(Bool.self, forKey: .remindersReadable) ?? false
     }
 
     public static let off = LockScreenSettings()
 
     /// Cuts the vault's settings down to what this level allows outside the lock.
     /// With Calendars switched off in Homebase, the result is always off.
-    public static func make(briefing: BriefingSettings, calendarReadable: Bool, personTags: [String: String]) -> LockScreenSettings {
+    public static func make(briefing: BriefingSettings, calendarReadable: Bool, personTags: [String: String],
+                            remindersReadable: Bool = false) -> LockScreenSettings {
         guard calendarReadable else { return .off }
         let tags: [String: String]
         switch briefing.level {
@@ -69,7 +84,8 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         case .details:
             tags = personTags
         }
-        return LockScreenSettings(level: briefing.level, hour: briefing.hour, minute: briefing.minute, personTags: tags)
+        return LockScreenSettings(level: briefing.level, hour: briefing.hour, minute: briefing.minute, personTags: tags,
+                                  remindersReadable: remindersReadable)
     }
 }
 

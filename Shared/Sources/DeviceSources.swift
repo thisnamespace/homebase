@@ -183,52 +183,7 @@ final class DeviceSources {
     /// Open reminders, and those ticked off since the start of today. Read live, never stored.
     func reminders(personTags: [String: String], now: Date = Date()) async -> [FamilyReminder] {
         guard remindersAllowed else { return [] }
-        let today = Calendar.current.startOfDay(for: now)
-        let open = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
-        let done = store.predicateForCompletedReminders(withCompletionDateStarting: today, ending: nil, calendars: nil)
-        async let first = fetch(open, personTags: personTags)
-        async let second = fetch(done, personTags: personTags)
-        return await first + second
-    }
-
-    private func fetch(_ predicate: NSPredicate, personTags: [String: String]) async -> [FamilyReminder] {
-        await withCheckedContinuation { continuation in
-            store.fetchReminders(matching: predicate) { found in
-                // Copied to plain values here, so no EventKit object crosses to another thread.
-                let reminders = (found ?? []).prefix(500).map { Self.reminder(from: $0, personTags: personTags) }
-                continuation.resume(returning: Array(reminders))
-            }
-        }
-    }
-
-    nonisolated private static func reminder(from item: EKReminder, personTags: [String: String]) -> FamilyReminder {
-        let parts = item.dueDateComponents
-        return FamilyReminder(
-            id: item.calendarItemIdentifier,
-            title: item.title ?? "Untitled",
-            due: parts.flatMap { Calendar.current.date(from: $0) },
-            dueHasTime: parts?.hour != nil,
-            listID: item.calendar.calendarIdentifier,
-            listTitle: item.calendar.title,
-            person: personTags[item.calendar.calendarIdentifier],
-            repeats: repeatKind(of: item.recurrenceRules?.first),
-            isDone: item.isCompleted,
-            completed: item.completionDate)
-    }
-
-    nonisolated private static func repeatKind(of rule: EKRecurrenceRule?) -> ReminderRepeat {
-        guard let rule else { return .never }
-        // Anything narrower than "every N" is shown as "Repeats" and left as it is.
-        let plain = (rule.daysOfTheWeek?.count ?? 0) <= 1 && (rule.daysOfTheMonth?.count ?? 0) <= 1
-            && rule.setPositions == nil && rule.monthsOfTheYear == nil && rule.weeksOfTheYear == nil
-        switch (rule.frequency, rule.interval) {
-        case (.daily, 1): return .daily
-        case (.weekly, 1) where plain: return .weekly
-        case (.weekly, 2) where plain: return .fortnightly
-        case (.monthly, 1) where plain: return .monthly
-        case (.yearly, 1) where plain: return .yearly
-        default: return .other
-        }
+        return await ReminderReader.current(store: store, personTags: personTags, now: now)
     }
 
     private static func rule(for kind: ReminderRepeat) -> EKRecurrenceRule? {

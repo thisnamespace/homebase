@@ -176,6 +176,16 @@ struct BrainSettingsView: View {
                     FooterText("Kept in this device's Keychain only. It's sent to \(brain.hosts.joined(separator: ", ")) with each question, and nowhere else.")
                 }
             }
+
+            Section {
+                Toggle("Read answers aloud", isOn: Binding(
+                    get: { model.vault.readAnswersAloud },
+                    set: { value in model.update { $0.readAnswersAloud = value } }))
+            } header: {
+                Text("Voice")
+            } footer: {
+                FooterText("Spoken with the voice on this device. Speaking to Ask is transcribed on this device too: no audio leaves it.")
+            }
         }
         .navigationTitle("Brain")
         .onAppear { saved = model.apiKeys.key(for: brain.kind.rawValue) != nil }
@@ -331,6 +341,8 @@ struct BriefingSettingsView: View {
             Section("Siri") {
                 Text("\u{201C}What's on today in Homebase\u{201D} reads the briefing at the level above.")
                 Text("\u{201C}Add a family event in Homebase\u{201D} opens Homebase, which works the event out and asks you to confirm it.")
+                Text("\u{201C}What's left to do in Homebase\u{201D} reads what's due today and overdue, at the level above, when Reminders are on.")
+                Text("\u{201C}Add a chore in Homebase\u{201D} opens To do with the chore filled in, for you to check and add.")
             }
         }
         .navigationTitle("Briefing")

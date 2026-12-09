@@ -51,6 +51,8 @@ targets:
         NSCalendarsFullAccessUsageDescription: Homebase reads your calendars on this device to build your briefing and spot clashes, and adds events you confirm.
         NSRemindersFullAccessUsageDescription: Homebase reads your reminders on this device and adds or ticks off the ones you confirm.
         NSLocalNetworkUsageDescription: Homebase talks to Ollama or Home Assistant on your home network, only if you turn them on.
+        NSMicrophoneUsageDescription: Homebase listens only after you tap the mic in Ask, until you tap it again. Your voice is turned into text on this device and never leaves it.
+        NSSpeechRecognitionUsageDescription: Homebase turns what you say into text on this device only. It never sends your voice to Apple's servers.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     settings:
@@ -131,6 +133,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.homebase.uitests
         TEST_TARGET_NAME: Homebase
+        # Without this, a signed build of the tests fails: the target has no Info.plist.
+        GENERATE_INFOPLIST_FILE: YES
 
 schemes:
   Homebase:
