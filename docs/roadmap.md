@@ -142,7 +142,7 @@ Since then, To do and voice have shipped on iPhone, so version 1 on Android is s
 
 ## Maintenance (any time, small)
 
-- [x] **M1 Accessibility audit (issue #2).** **In review**, #PR. Homebase's own findings are fixed (#19 and later changes); the audit now blocks CI and allows only the 5 Dynamic Type findings iPadOS draws in its tab bar. Branch `fix/accessibility-audit`. 30 to 37 findings on iPad on Xcode 27, mostly Dynamic Type on unlabelled elements, and a few contrast findings in footers iOS draws. Fix what is Homebase's own, then make the audit blocking again in `ci.yml`. If what's left is drawn by iOS, list it in the issue and say so.
+- [x] **M1 Accessibility audit (issue #2).** **In review**, #47. Homebase's own findings are fixed (#19 and later changes); the audit now blocks CI and allows only the 5 Dynamic Type findings iPadOS draws in its tab bar. Branch `fix/accessibility-audit`. 30 to 37 findings on iPad on Xcode 27, mostly Dynamic Type on unlabelled elements, and a few contrast findings in footers iOS draws. Fix what is Homebase's own, then make the audit blocking again in `ci.yml`. If what's left is drawn by iOS, list it in the issue and say so.
 - [ ] **M2 Dependabot #3 and #4.** **Ready**. `actions/checkout` 4 to 7, and `swift-crypto` 4.5.2 to 5.2.0. Merge `main` into each, run the tests, and note in the pull request anything the major version changes. Michael merges.
 - [ ] **M3 Retire the handoff.** **Later**. When 1.1 to 2.1 are done, fold what's still useful from `docs/handoff.md` into `AGENTS.md` or the README, and delete it.
 
