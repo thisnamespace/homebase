@@ -7,22 +7,6 @@ import SwiftUI
 // visibility, and the user sees all of it before anything leaves. On the Mac the route is the
 // connector instead.
 
-/// Says which side of the device boundary something sits on. System colours only for now.
-struct BoundaryBadge: View {
-    /// Where it goes, or nil for "On this device".
-    let destination: String?
-
-    var body: some View {
-        Label(destination.map { "Leaves this device: \($0)" } ?? "On this device",
-              systemImage: destination == nil ? "lock" : "arrow.up.right")
-            .font(.caption.weight(.medium))
-            .foregroundStyle(Color.primary)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(.fill.tertiary, in: RoundedRectangle(cornerRadius: 8))
-    }
-}
-
 #if os(iOS)
 /// The two buttons under the conversation: hand it over, and bring Claude's answer back.
 struct ContinueInClaudeSection: View {
@@ -78,7 +62,7 @@ struct HandoverPreview: View {
         NavigationStack {
             List {
                 Section {
-                    BoundaryBadge(destination: "Claude app")
+                    BoundaryBadge(leavesTo: "Claude app")
                     Text(shared)
                     if !handover.includesAnswers {
                         Text("Homebase's answers are left out: they were worked out on this device and may use more than you share with cloud brains.")
@@ -104,7 +88,7 @@ struct HandoverPreview: View {
                 }
             }
             .sheet(isPresented: $sharing) {
-                ShareSheet(text: handover.text) { destination in
+                HandoverShareSheet(text: handover.text) { destination in
                     sharing = false
                     guard let destination else { return }
                     model.recordHandover(handover, to: destination)
@@ -117,7 +101,7 @@ struct HandoverPreview: View {
 }
 
 /// The system share sheet. Reports where the text went, or nil if the user cancelled.
-struct ShareSheet: UIViewControllerRepresentable {
+struct HandoverShareSheet: UIViewControllerRepresentable {
     let text: String
     let onFinish: (String?) -> Void
 
