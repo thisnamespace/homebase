@@ -8,13 +8,16 @@ import Foundation
 public enum MailSenderCheck: Sendable, Hashable {
     /// DMARC passed: the From address is the sender's own.
     case passed
-    /// DMARC failed, or the header says nothing about it.
+    /// The header says nothing about DMARC, or it passed for a different domain.
     case notVerified
+    /// DMARC failed: the From address may well be forged.
+    case failed
 
     public var label: String {
         switch self {
         case .passed: "Sender checked by Gmail"
         case .notVerified: "Sender not verified"
+        case .failed: "Sender failed Gmail's check"
         }
     }
 }
@@ -34,9 +37,15 @@ public struct MailSummary: Sendable, Hashable, Identifiable {
     /// The plain-text body, when Homebase fetched it.
     public var body: String?
     public var senderCheck: MailSenderCheck
+    /// The address in Reply-To, when there is one.
+    public var replyTo: String?
+    /// The HTML body, read only for the schema.org data some senders put in it, and only when
+    /// Gmail checked the sender.
+    public var html: String?
 
     public init(id: String, fromAddress: String, fromName: String? = nil, subject: String, date: Date,
-                snippet: String, body: String? = nil, senderCheck: MailSenderCheck = .notVerified) {
+                snippet: String, body: String? = nil, senderCheck: MailSenderCheck = .notVerified,
+                replyTo: String? = nil, html: String? = nil) {
         self.id = id
         self.fromAddress = fromAddress
         self.fromName = fromName
@@ -45,6 +54,8 @@ public struct MailSummary: Sendable, Hashable, Identifiable {
         self.snippet = snippet
         self.body = body
         self.senderCheck = senderCheck
+        self.replyTo = replyTo
+        self.html = html
     }
 
     /// "Name <address>", or just the address, so a forged display name can't hide where it came from.
@@ -69,28 +80,45 @@ public struct MailProvenance: Sendable, Hashable {
     public var fromAddress: String
     public var senderCheck: MailSenderCheck
     public var snippet: String
+    /// What the sender checks found, shown on the card above everything else.
+    public var warnings: [SenderWarning]
 
-    public init(messageID: String, fromAddress: String, senderCheck: MailSenderCheck, snippet: String) {
+    public init(messageID: String, fromAddress: String, senderCheck: MailSenderCheck, snippet: String,
+                warnings: [SenderWarning] = []) {
         self.messageID = messageID
         self.fromAddress = fromAddress
         self.senderCheck = senderCheck
         self.snippet = snippet
+        self.warnings = warnings
     }
 
-    public init(_ message: MailSummary) {
+    public init(_ message: MailSummary, warnings: [SenderWarning] = []) {
         self.init(messageID: message.id, fromAddress: message.fromAddress, senderCheck: message.senderCheck,
-                  snippet: message.snippet)
+                  snippet: message.snippet, warnings: warnings)
+    }
+
+    /// The card's warning line, or nil when the checks found nothing.
+    public var warning: String? {
+        warnings.isEmpty ? nil : warnings.map(\.text).joined(separator: " ")
     }
 }
 
-/// An event Homebase found in an email. It is only ever a proposal: the user taps Add, checks the
+/// An event or reminder Homebase found in an email. It is only ever a proposal: the user taps Add, checks the
 /// prefilled form and saves it. Suggestions are not kept between launches.
 public struct MailSuggestion: Sendable, Equatable, Identifiable {
+    /// An event for the calendar, or a reminder for something due by a date ("return the form by Friday").
+    public enum Kind: Sendable, Equatable {
+        case event
+        case reminder
+    }
+
     public var id: String { provenance.messageID }
+    public var kind: Kind
     public var draft: EventDraft
     public var provenance: MailProvenance
 
-    public init(draft: EventDraft, provenance: MailProvenance) {
+    public init(kind: Kind = .event, draft: EventDraft, provenance: MailProvenance) {
+        self.kind = kind
         self.draft = draft
         self.provenance = provenance
     }
@@ -99,11 +127,21 @@ public struct MailSuggestion: Sendable, Equatable, Identifiable {
     /// always asks first. No links or attachments are carried over.
     public var action: ProposedAction {
         let iso = ISO8601DateFormatter()
-        return ProposedAction(tool: "calendar.create",
-                              arguments: ["title": draft.cleanTitle, "start": iso.string(from: draft.start),
-                                          "end": iso.string(from: draft.end)],
-                              fromMail: true)
+        switch kind {
+        case .event:
+            return ProposedAction(tool: "calendar.create",
+                                  arguments: ["title": draft.cleanTitle, "start": iso.string(from: draft.start),
+                                              "end": iso.string(from: draft.end)],
+                                  fromMail: true)
+        case .reminder:
+            return ProposedAction(tool: "reminders.create",
+                                  arguments: ["title": draft.cleanTitle, "due": iso.string(from: draft.start)],
+                                  fromMail: true)
+        }
     }
+
+    /// The warning line for the card, or nil when the sender checks found nothing.
+    public var warning: String? { provenance.warning }
 }
 
 public enum MailRule {

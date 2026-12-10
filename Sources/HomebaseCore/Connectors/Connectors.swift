@@ -5,6 +5,10 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case reminders
     case memory
     case photos
+    case messages
+    case mail
+    case invites
+    case shortcuts
     case gmail
     case homeAssistant
     case family
@@ -28,9 +32,13 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
     /// `AccessPolicy` holds every grant to it, whatever the user picks. Gmail is Nothing: no mail
     /// leaves the device for a brain.
     public let maxCloudVisibility: CloudVisibility
+    /// Where its actions go when they leave the device, for a source that hands them to iOS
+    /// rather than using the network itself: "Messages", "Mail", "Shortcuts". Nil when nothing leaves.
+    public let leavesDeviceThrough: String?
 
     init(id: ConnectorID, name: String, reads: String, writes: String, hosts: [String],
-         userSuppliedHost: Bool, status: Status, maxCloudVisibility: CloudVisibility = .full) {
+         userSuppliedHost: Bool, status: Status, maxCloudVisibility: CloudVisibility = .full,
+         leavesDeviceThrough: String? = nil) {
         self.id = id
         self.name = name
         self.reads = reads
@@ -39,6 +47,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         self.userSuppliedHost = userSuppliedHost
         self.status = status
         self.maxCloudVisibility = maxCloudVisibility
+        self.leavesDeviceThrough = leavesDeviceThrough
     }
 
     public static let all: [ConnectorManifest] = [
@@ -64,6 +73,33 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // Read on the device with PhotoKit and Vision, so no host. A cloud brain gets dates, counts
             // and labels at most: never pixels, places or text found in a photo. No Private Cloud Compute.
             hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary),
+        // The four below only hand a draft to iOS. They read nothing, so a cloud brain sees nothing of them,
+        // and they have no hosts: iOS sends the message, the email or the invite, or runs the Shortcut, itself,
+        // and only after the user taps Confirm in Homebase and then Send (rule 4).
+        ConnectorManifest(
+            id: .messages, name: "Messages",
+            reads: "Nothing",
+            writes: "Fills in a message for you to check in Messages. It goes only when you tap Send. iPhone and iPad only",
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none,
+            leavesDeviceThrough: "Messages"),
+        ConnectorManifest(
+            id: .mail, name: "Mail",
+            reads: "Nothing",
+            writes: "Fills in an email for you to check in your mail app. It goes only when you tap Send",
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none,
+            leavesDeviceThrough: "Mail"),
+        ConnectorManifest(
+            id: .invites, name: "Event invites",
+            reads: "Nothing of its own. It shares an event from Calendars, so Calendars must be on",
+            writes: "Shares an event as an invite file through the share sheet, to the people and app you pick",
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none,
+            leavesDeviceThrough: "the app you pick"),
+        ConnectorManifest(
+            id: .shortcuts, name: "Shortcuts",
+            reads: "Nothing",
+            writes: "Opens a Shortcut by name, only one on the list you make here",
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none,
+            leavesDeviceThrough: "Shortcuts"),
         ConnectorManifest(
             id: .gmail, name: "Gmail",
             reads: "Messages matching a search over the last 30 days",
@@ -77,12 +113,26 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: true, status: .planned),
         ConnectorManifest(
             id: .family, name: "Family",
-            reads: "Chores, skills and memory other family members chose to share with you",
-            writes: "The items you choose to share, sent to the people you pick",
-            // Nearby mode goes device to device with no server. The iCloud mode is a separate switch,
-            // end-to-end encrypted, and its traffic is iOS's, so it is listed here when it is built.
+            reads: "What your family shares with you: members, person tags, who does each chore, shared facts and \"please add this\" requests",
+            writes: "The items you choose to share, sealed on this device with your family's own keys. Your personal memory is never shared.",
+            // Sent through iCloud (CloudKit), which iOS runs itself, so there is no host for NetworkGuard.
+            // Only sealed items go: Apple sees sizes and times, never the contents. No Homebase server.
             hosts: [], userSuppliedHost: false, status: .planned)
     ]
+
+    /// True for a source that only acts and reads nothing, such as Messages.
+    public var actsOnly: Bool { leavesDeviceThrough != nil }
+
+    /// What the access picker offers. A source that reads nothing is only off or on.
+    public var accessChoices: [AccessLevel] {
+        actsOnly ? [.off, .readWrite] : AccessLevel.allCases
+    }
+
+    /// The access picker's wording for this source.
+    public func label(for access: AccessLevel) -> String {
+        guard actsOnly else { return access.label }
+        return access == .off ? "Off" : "On"
+    }
 
     /// What the cloud brain picker offers: nothing above this source's cap.
     public var cloudVisibilityChoices: [CloudVisibility] {

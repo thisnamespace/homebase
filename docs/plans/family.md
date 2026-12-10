@@ -132,6 +132,8 @@ Each step is one pull request. Checks use two phones on two Apple Accounts. Ever
 7. Sign each item per device? **Not yet.**
 8. The family ends if the organiser stops it: acceptable? **Yes, with a warning.**
 
+Recommended answers used for 5.1 to 5.3; Michael to confirm. Decisions 2 to 8 had no answer on 10 Dec 2026, when Michael asked for the rest of the roadmap to be built, so 5.1 to 5.3 follow the recommended answer to each. They are plain Swift in `HomebaseCore` and need no CloudKit or paid membership.
+
 ## 7. Sources
 
 Apple documentation:

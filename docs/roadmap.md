@@ -73,7 +73,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
   - Fixed limits, now part of rule 4 in `AGENTS.md`: deletes, anything that leaves the house (messages, emails, invites, Shortcuts), anything from an email, and anything from an AI app on the Mac always wait for a tap. "Allow and tell me" applies to Apple's on-device brain; cloud brains get their own choice.
   - An older vault's switch carries over: on becomes Ask each time, off becomes Allow and tell me for the on-device brain only.
   - Done when tests cover each fixed limit, the carry-over, and that no brain can lift a limit.
-- [ ] **2.7 Act for me with a tap.** **Ready** once 2.6 is merged. Agreed with Michael on 10 Dec 2026. Branch `feat/act-for-me`.
+- [x] **2.7 Act for me with a tap.** **In review**, #33. Agreed with Michael on 10 Dec 2026. Branch `feat/act-for-me`.
   - New sources, each off by default: Messages and Mail (iOS's compose sheets, filled in by Homebase, sent only when the user taps Send), event invites (share the event), and Shortcuts (opens a Shortcut from a list the user approved in Homebase). No new hosts: iOS sends messages and email as it does now.
   - Every one of these always waits for a tap (rule 4).
 - [ ] **2.8 Continue in Claude.** **Waiting on Michael** to confirm. Branch `feat/continue-in-claude`.
@@ -97,7 +97,7 @@ Plan: `docs/plans/email.md`. Its 7 decisions were agreed on 10 Dec 2026: all the
 
 - [x] 4.1 Core: mail types, and the rule that anything from an email always waits for a tap. #22, **In review**.
 - [x] 4.2 Core: PKCE and Google OAuth requests, all through `NetworkGuard`. #25, **Done**.
-- [ ] 4.3 Core: finding dates, sender checks, the forged-sender test.
+- [x] 4.3 Core: finding dates, sender checks, the forged-sender test. #35, **In review**.
 - [ ] 4.4 On-device extraction with Apple's model behind `#available`. The model gets no tools.
 - [ ] 4.5 Clean-up: newsletter groups, archive in approved batches, one-click unsubscribe.
 - [ ] 4.6 Outlook through Microsoft Graph, if Michael chooses it.
@@ -107,7 +107,7 @@ Plan: `docs/plans/email.md`. Its 7 decisions were agreed on 10 Dec 2026: all the
 
 Plan: `docs/plans/family.md`. **Waiting on Michael** for its 8 decisions and for the paid Apple Developer Program: iCloud for this doesn't work with a free account. Branches `feat/family-1-model` and so on.
 
-- [ ] 5.1 Family model (core).
+- [x] 5.1 Family model (core). #34, **In review**. Uses the plan's recommended answers; Michael to confirm.
 - [ ] 5.2 Family encryption (core), with test vectors.
 - [ ] 5.3 Rules (core).
 - [ ] 5.4 Join a family, with the safety code. Needs two phones.
