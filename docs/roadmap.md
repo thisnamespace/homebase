@@ -97,7 +97,7 @@ Plan: `docs/plans/email.md`. Its 7 decisions were agreed on 10 Dec 2026: all the
 
 - [x] 4.1 Core: mail types, and the rule that anything from an email always waits for a tap. #22, **In review**.
 - [x] 4.2 Core: PKCE and Google OAuth requests, all through `NetworkGuard`. #25, **Done**.
-- [ ] 4.3 Core: finding dates, sender checks, the forged-sender test.
+- [x] 4.3 Core: finding dates, sender checks, the forged-sender test. #35, **In review**.
 - [ ] 4.4 On-device extraction with Apple's model behind `#available`. The model gets no tools.
 - [ ] 4.5 Clean-up: newsletter groups, archive in approved batches, one-click unsubscribe.
 - [ ] 4.6 Outlook through Microsoft Graph, if Michael chooses it.
