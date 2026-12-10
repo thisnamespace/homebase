@@ -7,9 +7,20 @@ import Speech
 
 /// Reads answers aloud with a voice installed on the device. Nothing is sent anywhere.
 @MainActor
-final class AnswerSpeaker {
+final class AnswerSpeaker: NSObject, AVSpeechSynthesizerDelegate {
     static let shared = AnswerSpeaker()
     private let synthesizer = AVSpeechSynthesizer()
+    /// Called when an answer has been read out in full, so a hands-free conversation can listen again.
+    var onFinish: (() -> Void)?
+
+    override init() {
+        super.init()
+        synthesizer.delegate = self
+    }
+
+    nonisolated func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        Task { @MainActor in self.onFinish?() }
+    }
 
     func speak(_ text: String) {
         stop()
@@ -47,6 +58,37 @@ final class SpeechInput {
     /// What's been heard so far in this session.
     private(set) var text = ""
 
+    /// How long a pause after speaking ends your turn.
+    static let pauseToSend = Duration.milliseconds(1500)
+    /// How long Homebase waits for you to start before it stops listening.
+    static let silenceToEnd = Duration.seconds(8)
+    /// You paused after saying something: your turn is over.
+    var onPause: (() -> Void)?
+    /// Nothing was said after listening began.
+    var onSilence: (() -> Void)?
+    private var timer: Task<Void, Never>?
+
+    private func heard(_ words: String) {
+        text = words
+        guard !words.isEmpty else { return }
+        timer?.cancel()
+        timer = Task { [weak self] in
+            try? await Task.sleep(for: Self.pauseToSend)
+            guard let self, !Task.isCancelled, self.phase == .listening, !self.text.isEmpty else { return }
+            self.onPause?()
+        }
+    }
+
+    private func startedListening() {
+        phase = .listening
+        timer?.cancel()
+        timer = Task { [weak self] in
+            try? await Task.sleep(for: Self.silenceToEnd)
+            guard let self, !Task.isCancelled, self.phase == .listening, self.text.isEmpty else { return }
+            self.onSilence?()
+        }
+    }
+
     private let engine = AVAudioEngine()
     private var finish: (() async -> Void)?
 
@@ -73,6 +115,8 @@ final class SpeechInput {
     }
 
     func stop() async {
+        timer?.cancel()
+        timer = nil
         let finishing = finish
         finish = nil
         await finishing?()
@@ -149,7 +193,7 @@ final class SpeechInput {
             if let converted = converter.convert(buffer) { feed.yield(AnalyzerInput(buffer: converted)) }
         }
         try await analyzer.start(inputSequence: inputs)
-        phase = .listening
+        startedListening()
 
         let results = Task { [weak self] in
             var settled = ""
@@ -158,9 +202,9 @@ final class SpeechInput {
                     let words = String(result.text.characters)
                     if result.isFinal {
                         settled += words
-                        self?.text = settled
+                        self?.heard(settled)
                     } else {
-                        self?.text = settled + words
+                        self?.heard(settled + words)
                     }
                 }
             } catch {}
@@ -192,10 +236,10 @@ final class SpeechInput {
         request.shouldReportPartialResults = true
         let task = recognizer.recognitionTask(with: request) { [weak self] result, _ in
             guard let words = result?.bestTranscription.formattedString else { return }
-            Task { @MainActor in self?.text = words }
+            Task { @MainActor in self?.heard(words) }
         }
         try startAudio { buffer in request.append(buffer) }
-        phase = .listening
+        startedListening()
         finish = {
             request.endAudio()
             // Gives the recogniser a moment to deliver its last words before the task ends.

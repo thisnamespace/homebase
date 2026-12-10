@@ -125,6 +125,8 @@ One pull request each, on a branch.
 
 ## 6. Decisions for Michael
 
+Michael agreed all 9 recommendations on 10 Dec 2026.
+
 1. Keep a photo index between runs? **No.** Measure first; it would need rule 6 changed.
 2. How much may a cloud brain see of Photos? **Dates, counts and labels at most.**
 3. May the brain propose photo deletes? **Yes, always confirmed, plus iOS's alert.**

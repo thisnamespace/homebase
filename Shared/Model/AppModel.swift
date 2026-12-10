@@ -314,7 +314,8 @@ final class AppModel {
 
     /// One turn of the conversation in Ask: the earlier turns go with the question, if the brain
     /// and access haven't changed since they were said.
-    func say(_ question: String) async {
+    /// - Parameter spoken: you said it rather than typed it, so the answer is read out whatever the switch says.
+    func say(_ question: String, spoken: Bool = false) async {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         let exchange = Exchange(question: text)
@@ -326,10 +327,12 @@ final class AppModel {
             guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].result = result
             conversation.record(question: text, reply: result.reply, brain: brain, policy: policy)
-            if vault.readAnswersAloud { AnswerSpeaker.shared.speak(result.reply) }
+            // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and listens again.
+            if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(result.reply.isEmpty ? "No answer." : result.reply) }
         } catch {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].error = error.localizedDescription
+            if spoken { AnswerSpeaker.shared.speak("That didn't work. \(error.localizedDescription)") }
         }
     }
 

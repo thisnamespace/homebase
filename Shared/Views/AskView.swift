@@ -39,6 +39,15 @@ struct AskView: View {
                     quickAdd(phrase)
                 }
             }
+            // "Talk to Homebase" with no AI model, or on a Mac with no mic button: nothing to start.
+            .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in
+                #if os(iOS)
+                let canTalk = model.brainAvailable
+                #else
+                let canTalk = false
+                #endif
+                if talk && !canTalk { IntentInbox.shared.startTalking = false }
+            }
         }
     }
 
@@ -154,7 +163,9 @@ struct ConversationThread: View {
                         }
                         .textFieldStyle(.roundedBorder)
                     #if os(iOS)
-                    MicButton(text: $question)
+                    MicButton(text: $question) { words in
+                        Task { await model.say(words, spoken: true) }
+                    }
                     #endif
                     Button(action: send) {
                         if thinking {
@@ -193,11 +204,17 @@ struct ConversationThread: View {
 /// Tap to speak, tap again to stop. What's heard fills the question for you to check and send.
 struct MicButton: View {
     @Binding var text: String
+    /// Hands-free: called with what you said once you pause. Without it, the words wait in the box.
+    var onSpoken: ((String) -> Void)?
+    @Environment(\.scenePhase) private var scenePhase
     @State private var speech = SpeechInput()
+    /// A hands-free conversation is going: Homebase listens again after each spoken answer.
+    @State private var handsFree = false
 
     private var title: String {
         switch speech.phase {
         case .listening: "Stop listening"
+        case _ where handsFree: "End conversation"
         case .downloading: "Downloading the speech model…"
         default: "Speak"
         }
@@ -206,6 +223,7 @@ struct MicButton: View {
     private var icon: String {
         switch speech.phase {
         case .listening: "stop.circle.fill"
+        case _ where handsFree: "waveform.circle.fill"
         case .downloading: "arrow.down.circle"
         default: "mic"
         }
@@ -214,11 +232,10 @@ struct MicButton: View {
     var body: some View {
         Button {
             Task {
-                if speech.phase == .listening {
-                    await speech.stop()
+                if speech.phase == .listening || handsFree {
+                    await end()
                 } else {
-                    AnswerSpeaker.shared.stop()
-                    await speech.start()
+                    await begin()
                 }
             }
         } label: {
@@ -231,9 +248,20 @@ struct MicButton: View {
         .tint(.primary)
         .disabled(speech.phase == .downloading)
         .onChange(of: speech.text) { _, heard in
-            if speech.phase == .listening || !heard.isEmpty { text = heard }
+            if speech.phase == .listening { text = heard }
         }
-        .onDisappear { Task { await speech.stop() } }
+        .onDisappear { Task { await end() } }
+        // Only while Homebase is in front: a call, Control Centre or the app switcher ends it.
+        // Locking ends it too, as the lock screen replaces this view.
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { Task { await end() } }
+        }
+        // From Siri's "Talk to Homebase": start listening once Homebase is unlocked and in front.
+        .onChange(of: IntentInbox.shared.startTalking && scenePhase == .active, initial: true) { _, go in
+            guard go else { return }
+            IntentInbox.shared.startTalking = false
+            Task { await begin() }
+        }
         .alert("Download Apple's speech model?", isPresented: Binding(
             get: { speech.phase == .needsModel },
             set: { if !$0 { speech.dismissProblem() } }
@@ -251,6 +279,43 @@ struct MicButton: View {
         } message: {
             if case .unavailable(let message) = speech.phase { Text(message) }
         }
+    }
+
+    private func begin() async {
+        AnswerSpeaker.shared.stop()
+        handsFree = onSpoken != nil
+        await listen()
+    }
+
+    private func listen() async {
+        guard let onSpoken else {
+            await speech.start()
+            return
+        }
+        // You paused: send what you said. Homebase answers aloud, then listens again.
+        speech.onPause = {
+            Task {
+                let words = speech.text
+                await speech.stop()
+                text = ""
+                onSpoken(words)
+            }
+        }
+        // Nothing said: the conversation is over.
+        speech.onSilence = { Task { await end() } }
+        AnswerSpeaker.shared.onFinish = {
+            guard handsFree else { return }
+            Task { await speech.start() }
+        }
+        await speech.start()
+        if speech.phase != .listening { handsFree = false }
+    }
+
+    private func end() async {
+        handsFree = false
+        AnswerSpeaker.shared.onFinish = nil
+        AnswerSpeaker.shared.stop()
+        await speech.stop()
     }
 }
 #endif

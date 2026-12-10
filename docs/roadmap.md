@@ -36,8 +36,8 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 
 ## 1. Finish what's in flight
 
-- [ ] **1.1 Conversation in Ask.** #17, **In review**. It conflicts with #16 in `AskView.swift`, which is now on `main`: merge `main` into `feat/conversation`, keep the mic and read-aloud in the thread layout, and re-run the checks.
-- [ ] **1.2 Hands-free voice.** **Ready** once 1.1 is merged. Branch `feat/hands-free-voice` from `main`. Commit 2d981fe on the Mac's `try/conversation-voice` is the starting point.
+- [x] **1.1 Conversation in Ask.** #17, **Done**. It conflicts with #16 in `AskView.swift`, which is now on `main`: merge `main` into `feat/conversation`, keep the mic and read-aloud in the thread layout, and re-run the checks.
+- [x] **1.2 Hands-free voice.** #20, **Done**. Includes "Talk to Homebase" in Siri, which Michael chose on 10 Dec: it opens Homebase, unlocks with Face ID and starts listening. Branch `feat/hands-free-voice` from `main`. Commit 2d981fe on the Mac's `try/conversation-voice` is the starting point.
   - A pause sends the question, the answer is read aloud, then it listens again. A tap stops it.
   - It never listens while Homebase is locked or in the background, and stops on lock.
   - Done when Michael has held a three-turn spoken conversation on his phone, and the pull request says on which brain.
@@ -65,13 +65,14 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 - [ ] **2.4 Capture from anywhere.** **Waiting on Michael**, design first. Branch `docs/plan-capture`, then `feat/capture`.
   - The idea: share a screenshot, a photo of a school letter, some text or a link to Homebase, and it proposes events and reminders for you to confirm.
   - The hard part: a share extension can't open the vault, and rule 10 allows nothing else outside it. Write `docs/plans/capture.md` first. It should answer how the item reaches the app (held in memory and handed over as the app opens, or a rule change for one short-lived encrypted file), and read text from images on the device with Vision. Ask Michael before building.
+  - Plan in review: `docs/plans/capture.md`, pull request #23. It has 7 decisions for Michael.
 - [ ] **2.5 Mail-style event rows and the Confirm / Skip control from the mockups.** **Waiting on Michael**: offered on 8 Dec, not agreed. Branch `feat/mail-style-rows`.
 
 ## 3. Photos and clean-up
 
-Plan: `docs/plans/photos-and-cleanup.md`. **Waiting on Michael** for its 9 decisions. If he says "go with the recommendations", that answers all of them. Each step below is one pull request, in order. Branch names `feat/photos-1-rules` and so on.
+Plan: `docs/plans/photos-and-cleanup.md`. **Agreed**: Michael accepted all 9 recommendations on 10 Dec 2026. Each step below is one pull request, in order. Branch names `feat/photos-1-rules` and so on.
 
-- [ ] 3.1 Core rules: manifest text, deletes always confirmed, Photos capped at summary for cloud brains, `photos.find` and `photos.delete` tools.
+- [x] 3.1 Core rules: manifest text, deletes always confirmed, Photos capped at summary for cloud brains, `photos.find` and `photos.delete` tools. #21, **Done**.
 - [ ] 3.2 Screenshots and bursts.
 - [ ] 3.3 Near-duplicates and blur. Measure scan time on Michael's phone and put the number in the pull request.
 - [ ] 3.4 Look up by date, place, type, text and labels.
@@ -83,7 +84,7 @@ Plan: `docs/plans/photos-and-cleanup.md`. **Waiting on Michael** for its 9 decis
 Plan: `docs/plans/email.md`. **Waiting on Michael** for its 7 decisions, and for him to create a Google Cloud project with an iOS OAuth client and the "Personal" audience. Steps 4.1 to 4.3 need no Google setup and can start once he has agreed the design. Branches `feat/mail-1-rules` and so on.
 
 - [ ] 4.1 Core: mail types, and the rule that anything from an email always waits for a tap.
-- [ ] 4.2 Core: PKCE and Google OAuth requests, all through `NetworkGuard`.
+- [x] 4.2 Core: PKCE and Google OAuth requests, all through `NetworkGuard`. #25, **In review**.
 - [ ] 4.3 Core: finding dates, sender checks, the forged-sender test.
 - [ ] 4.4 On-device extraction with Apple's model behind `#available`. The model gets no tools.
 - [ ] 4.5 Clean-up: newsletter groups, archive in approved batches, one-click unsubscribe.
