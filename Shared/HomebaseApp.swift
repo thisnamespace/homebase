@@ -9,6 +9,8 @@ struct HomebaseApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                // A confirmed message, email or invite opens in iOS's own sheet, from any tab.
+                .outboundSheet()
                 .environment(model)
                 #if os(iOS)
                 // Hides content from the app switcher snapshot.
@@ -22,9 +24,20 @@ struct HomebaseApp: App {
         #if os(macOS)
         .defaultSize(width: 1100, height: 760)
         #endif
+        #if os(iOS)
+        // A new clash added while Homebase is closed. Reads only the calendar and the small
+        // file outside the vault, never the vault itself.
+        .backgroundTask(.appRefresh(BackgroundNudges.identifier)) {
+            await BackgroundNudges.run()
+        }
+        #endif
         .onChange(of: scenePhase) { _, phase in
             switch phase {
-            case .background: model.lock()
+            case .background:
+                model.lock()
+                #if os(iOS)
+                BackgroundNudges.schedule()
+                #endif
             case .active: Task { await model.refresh() }
             default: break
             }

@@ -78,6 +78,14 @@ public struct NudgeHistory: Codable, Sendable, Equatable {
         self.scheduled = scheduled
     }
 
+    // Stored as "clashKeys" since clash keys stopped including the person, so that the
+    // background check, which knows people only as numbers at Counts only, makes the same keys.
+    // A history saved with the older keys loads with none known, and quietly starts again.
+    enum CodingKeys: String, CodingKey {
+        case knownClashes = "clashKeys"
+        case scheduled
+    }
+
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         knownClashes = try c.decodeIfPresent([String].self, forKey: .knownClashes)
@@ -85,6 +93,23 @@ public struct NudgeHistory: Codable, Sendable, Equatable {
     }
 
     public static let empty = NudgeHistory()
+
+    /// The part the background check may keep outside the vault: the keys of the clashes
+    /// already seen. Opaque hashes only, and nothing about chores or birthdays.
+    public var lockScreenCopy: NudgeHistory {
+        NudgeHistory(knownClashes: knownClashes, scheduled: [:])
+    }
+
+    /// Adds the nudges the background check scheduled while Homebase was locked, so the
+    /// foreground counts them as sent, or reschedules them if they haven't fired yet.
+    public func absorbing(_ outside: NudgeHistory?) -> NudgeHistory {
+        guard let outside else { return self }
+        var merged = self
+        for (key, fire) in outside.scheduled where merged.scheduled[key] == nil {
+            merged.scheduled[key] = fire
+        }
+        return merged
+    }
 }
 
 /// One nudge, worded at the briefing level, ready to hand to the notification centre.
@@ -164,6 +189,21 @@ public enum NudgeBuilder {
         return NudgePlan(nudges: nudges, history: NudgeHistory(knownClashes: knownClashes, scheduled: scheduled))
     }
 
+    /// The check run in the background while Homebase is locked. It has only what the lock
+    /// screen may hold: the briefing level and time, the person tags at that level, and the
+    /// opaque keys of clashes already seen. It returns only clashes not seen before, worded at
+    /// the briefing level, and the keys to keep. Nil when the briefing or new-clash nudges are off.
+    public static func background(now: Date, lockScreen: LockScreenSettings, events: [FamilyEvent],
+                                  calendar: Calendar) -> NudgePlan? {
+        guard lockScreen.level != .off, let history = lockScreen.clashNudges else { return nil }
+        let result = plan(now: now, settings: NudgeSettings(newClash: true),
+                          briefing: BriefingSettings(level: lockScreen.level, hour: lockScreen.hour, minute: lockScreen.minute),
+                          events: events, reminders: [], history: history, calendar: calendar)
+        // A nudge this check scheduled on an earlier run is already with iOS.
+        let fresh = result.nudges.filter { history.scheduled[$0.key] == nil }
+        return NudgePlan(nudges: fresh, history: result.history)
+    }
+
     /// Today at the briefing time if that's still ahead, otherwise tomorrow.
     static func nextMorning(after now: Date, hour: Int, minute: Int, calendar: Calendar) -> Date? {
         let today = calendar.startOfDay(for: now)
@@ -177,8 +217,10 @@ public enum NudgeBuilder {
 
     // MARK: Clashes
 
+    /// Leaves out the person: each event belongs to one calendar, so to one person, and the
+    /// background check knows people only as numbers at Counts only.
     static func clashKey(_ clash: Clash) -> String {
-        key("clash", clash.person, clash.first.id, clash.second.id,
+        key("clash", clash.first.id, clash.second.id,
             String(Int(clash.first.start.timeIntervalSince1970)), String(Int(clash.second.start.timeIntervalSince1970)))
     }
 

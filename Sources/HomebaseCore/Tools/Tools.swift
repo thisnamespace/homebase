@@ -18,6 +18,12 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
     /// brain or AI app proposed it. Rule 4: deletes, and anything that leaves the house.
     public let alwaysConfirm: Bool
 
+    /// Where the action goes when it leaves the device ("Messages", "Mail", "Shortcuts"), for the
+    /// "Leaves this device" badge. Nil for an action that stays on the device.
+    public var leavesDeviceTo: String? {
+        effect == .write ? ConnectorManifest.manifest(for: connector).leavesDeviceThrough : nil
+    }
+
     /// True when the user may choose "Allow and tell me" for this action.
     public var mayRunWithoutAsking: Bool { effect == .write && !alwaysConfirm }
 
@@ -54,6 +60,26 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
         ToolDescriptor(id: "photos.delete", connector: .photos, effect: .write,
                        summary: "Move photos to Recently Deleted",
                        arguments: ["photoIDs": "comma-separated photo ids from photos.find"],
+                       alwaysConfirm: true),
+        // Anything that leaves the house always waits for a tap (rule 4). Each only fills in iOS's own
+        // sheet or opens Shortcuts: the message, email or invite goes when the user taps Send there.
+        ToolDescriptor(id: "messages.draft", connector: .messages, effect: .write,
+                       summary: "Write a message for you to send",
+                       arguments: ["to": "family member's name, or a phone number from the context; comma-separated for more than one",
+                                   "body": "the message"],
+                       alwaysConfirm: true),
+        ToolDescriptor(id: "mail.draft", connector: .mail, effect: .write,
+                       summary: "Write an email for you to send",
+                       arguments: ["to": "email address from the context; comma-separated for more than one",
+                                   "subject": "text", "body": "the email"],
+                       alwaysConfirm: true),
+        ToolDescriptor(id: "calendar.invite", connector: .invites, effect: .write,
+                       summary: "Share an event as an invite",
+                       arguments: ["eventID": "id from the context"],
+                       alwaysConfirm: true),
+        ToolDescriptor(id: "shortcuts.run", connector: .shortcuts, effect: .write,
+                       summary: "Run one of your Shortcuts",
+                       arguments: ["name": "a Shortcut name from the list you were given"],
                        alwaysConfirm: true)
     ]
 
@@ -107,6 +133,9 @@ public enum Proposer: Sendable, Equatable {
     case skill
     /// An AI app using Homebase as a connector on the Mac. Always waits (rule 8).
     case macApp
+    /// An answer the user pasted into Ask, such as Claude's from the Claude app. Always waits,
+    /// reads included. Homebase sets the proposer, so nothing in the pasted text can change it.
+    case pastedAnswer
 }
 
 public enum ActionDecision: Sendable, Equatable {
@@ -133,14 +162,20 @@ public enum ActionValidator {
         if tool.effect == .write && grant.approval(for: tool.id) == .never {
             return .denied("\(name) is set to never allow this")
         }
+        // Homebase only opens a Shortcut the user named in Settings (rule 5: data, not code).
+        if tool.id == ShortcutLink.tool && policy.allowedShortcut(named: action.arguments["name"] ?? "") == nil {
+            return .denied("Shortcuts may only run the Shortcuts on your list in Settings")
+        }
         // The fixed limits (rule 4). Anything from an email waits for a tap, reads included.
         if action.fromMail { return .needsConfirmation }
+        // Anything from a pasted answer waits too, reads included: no grant or choice lifts it.
+        if proposer == .pastedAnswer { return .needsConfirmation }
         guard tool.effect == .write else { return .run }
         // Deletes and anything that leaves the house, and anything from a skill or an AI app
         // on the Mac, wait for a tap whatever the choice says.
         if !tool.mayRunWithoutAsking { return .needsConfirmation }
         switch proposer {
-        case .skill, .macApp: return .needsConfirmation
+        case .skill, .macApp, .pastedAnswer: return .needsConfirmation
         case .cloudBrain where !grant.cloudMayAct: return .needsConfirmation
         case .onDeviceBrain, .cloudBrain: break
         }

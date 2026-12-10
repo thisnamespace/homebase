@@ -115,7 +115,8 @@ public struct Vault: Codable, Sendable, Equatable {
             briefing: briefing,
             calendarReadable: policy.grant(for: .calendar).access >= .read,
             personTags: personTags,
-            remindersReadable: policy.grant(for: .reminders).access >= .read)
+            remindersReadable: policy.grant(for: .reminders).access >= .read,
+            clashNudges: nudges.newClash ? nudgeHistory.lockScreenCopy : nil)
     }
 
     public var networkGuard: NetworkGuard {
