@@ -142,27 +142,6 @@ public enum PhotoCleanupRules {
         "Moved \(count) \(count == 1 ? "photo" : "photos") to Recently Deleted. You can get them back from there in Photos."
     }
 
-    /// The answer to `photos.find`: ids, dates and labels only. Never pixels, places or text from a photo.
-    /// Until look-up arrives (roadmap 3.4), it searches what clean-up finds: "screenshot" or "burst" narrows it.
-    public static func findReply(_ findings: PhotoCleanupFindings, query: String, limit: Int = 50) -> String {
-        let words = query.lowercased()
-        let wantsScreenshots = words.contains("screenshot")
-        let wantsBursts = words.contains("burst")
-        var photos: [PhotoFacts] = []
-        if wantsScreenshots || !wantsBursts { photos += findings.oldScreenshots }
-        if wantsBursts || !wantsScreenshots { photos += findings.burstExtras }
-        guard !photos.isEmpty else { return "Found no old screenshots or burst extras." }
-
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withFullDate]
-        let lines = photos.prefix(limit).map { photo in
-            let label = photo.burstID == nil ? "old screenshot" : "burst extra"
-            return "\(photo.id), \(photo.created.map { formatter.string(from: $0) } ?? "no date"), \(label)"
-        }
-        let more = photos.count > limit ? "\n…and \(photos.count - limit) more" : ""
-        return "Found \(photos.count) \(photos.count == 1 ? "photo" : "photos"):\n" + lines.joined(separator: "\n") + more
-    }
-
     private static func unique(_ photos: [PhotoFacts]) -> [PhotoFacts] {
         var seen = Set<String>()
         return photos.filter { seen.insert($0.id).inserted }

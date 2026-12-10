@@ -193,21 +193,6 @@ struct PhotoCleanupTests {
         }
     }
 
-    @Test func findGivesIdsDatesAndLabelsOnly() {
-        let result = findings([
-            Self.shot("s-old", daysAgo: 45),
-            Self.burst("b1", "burst-L", second: 0, userPick: true),
-            Self.burst("b2", "burst-L", second: 0.1)
-        ])
-        let both = PhotoCleanupRules.findReply(result, query: "anything I can clear out")
-        #expect(both == "Found 2 photos:\ns-old, 2027-01-29, old screenshot\nb2, 2027-03-12, burst extra")
-        #expect(PhotoCleanupRules.findReply(result, query: "old screenshots") == "Found 1 photo:\ns-old, 2027-01-29, old screenshot")
-        #expect(PhotoCleanupRules.findReply(result, query: "burst extras") == "Found 1 photo:\nb2, 2027-03-12, burst extra")
-        #expect(PhotoCleanupRules.findReply(PhotoCleanupFindings(), query: "") == "Found no old screenshots or burst extras.")
-    }
-
-    // MARK: The connection
-
     @Test func photosCanNowBeSwitchedOnButStillStartOff() {
         let manifest = ConnectorManifest.manifest(for: .photos)
         #expect(manifest.status == .ready)

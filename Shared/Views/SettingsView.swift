@@ -278,8 +278,9 @@ struct ConnectorView: View {
             if manifest.id == .photos && grant.access > .off {
                 Section {
                     NavigationLink("Clean up") { PhotoCleanupView() }
+                    NavigationLink("Find") { PhotoFindView() }
                 } footer: {
-                    FooterText("Old screenshots and the extra shots in bursts. You choose what goes.")
+                    FooterText("Clean up finds old screenshots, extra burst shots, near-duplicates and blurry shots. Find looks photos up by date, type, things in them and words. You choose what goes.")
                 }
             }
 
