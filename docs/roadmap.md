@@ -88,7 +88,7 @@ Plan: `docs/plans/photos-and-cleanup.md`. **Agreed**: Michael accepted all 9 rec
 - [x] 3.2 Screenshots and bursts. #27, **In review**.
 - [x] 3.3 Near-duplicates and blur. Measure scan time on Michael's phone and put the number in the pull request. #31, **In review**.
 - [x] 3.4 Look up by date, place, type, text and labels. #42, **In review**.
-- [ ] 3.5 Share, with location removed by default.
+- [x] 3.5 Share, with location removed by default. #43, **In review**.
 - [x] 3.6 Calendar and reminder clean-up: duplicate events, stale calendars, old completed reminders, empty lists. Find out on the phone whether iOS lets an app delete a subscribed calendar. #40, **In review**.
 
 ## 4. Email
@@ -109,7 +109,7 @@ Plan: `docs/plans/family.md`. **Waiting on Michael** for its 8 decisions and for
 
 - [x] 5.1 Family model (core). #34, **In review**. Uses the plan's recommended answers; Michael to confirm.
 - [x] 5.2 Family encryption (core), with test vectors. #36, **In review**. Uses the plan's recommended answers; Michael to confirm.
-- [ ] 5.3 Rules (core).
+- [x] 5.3 Rules (core). #38, **In review**. Uses the plan's recommended answers; Michael to confirm.
 - [ ] 5.4 Join a family, with the safety code. Needs two phones.
 - [ ] 5.5 Share person tags, chores and facts.
 - [ ] 5.6 "Please add this" requests between parents.
