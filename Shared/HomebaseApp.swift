@@ -22,9 +22,20 @@ struct HomebaseApp: App {
         #if os(macOS)
         .defaultSize(width: 1100, height: 760)
         #endif
+        #if os(iOS)
+        // A new clash added while Homebase is closed. Reads only the calendar and the small
+        // file outside the vault, never the vault itself.
+        .backgroundTask(.appRefresh(BackgroundNudges.identifier)) {
+            await BackgroundNudges.run()
+        }
+        #endif
         .onChange(of: scenePhase) { _, phase in
             switch phase {
-            case .background: model.lock()
+            case .background:
+                model.lock()
+                #if os(iOS)
+                BackgroundNudges.schedule()
+                #endif
             case .active: Task { await model.refresh() }
             default: break
             }

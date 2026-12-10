@@ -263,6 +263,7 @@ final class AppModel {
     /// the widget, and the next 7 mornings' notifications. With the briefing off, all three are cleared.
     private func syncBriefing() async {
         guard state == .unlocked, !isUITest else { return }
+        absorbBackgroundNudges()
         let outside = vault.lockScreenSettings
         LockScreenStore.save(outside)
         #if os(iOS)
@@ -288,6 +289,7 @@ final class AppModel {
     /// outside the lock: with the briefing off, or Calendars off, no nudge is sent.
     private func syncNudges() async {
         guard state == .unlocked, !isUITest else { return }
+        absorbBackgroundNudges()
         let now = Date()
         let plan = NudgeBuilder.plan(
             now: now, settings: vault.nudges,
@@ -299,8 +301,18 @@ final class AppModel {
         var history = plan.history
         // A nudge iOS didn't take, such as with notifications off, isn't remembered as sent.
         history.scheduled = history.scheduled.filter { $0.value <= now || added.contains($0.key) }
-        guard state == .unlocked, history != vault.nudgeHistory else { return }
-        update { $0.nudgeHistory = history }
+        guard state == .unlocked else { return }
+        if history != vault.nudgeHistory { update { $0.nudgeHistory = history } }
+        // The clashes now known go outside the vault too, so the background check doesn't repeat them.
+        let outside = vault.lockScreenSettings
+        if outside != LockScreenStore.load() { LockScreenStore.save(outside) }
+    }
+
+    /// Takes in the nudges the background check scheduled while Homebase was locked, before the
+    /// small file outside the vault is written again, so none is sent twice.
+    private func absorbBackgroundNudges() {
+        let merged = vault.nudgeHistory.absorbing(LockScreenStore.load().clashNudges)
+        if merged != vault.nudgeHistory { update { $0.nudgeHistory = merged } }
     }
 
     // MARK: Data

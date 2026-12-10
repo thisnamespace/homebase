@@ -56,6 +56,9 @@ targets:
         NSPhotoLibraryUsageDescription: Homebase looks through your photos on this device to find duplicates and blurry shots, and deletes only the ones you confirm.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # Background app refresh for new-clash nudges (2.3). Needs both keys; no entitlement.
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.thisnamespace.homebase.nudges]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.homebase
