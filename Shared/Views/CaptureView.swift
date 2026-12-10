@@ -94,6 +94,12 @@ struct CaptureView: View {
                 take(items)
                 return !items.isEmpty
             }
+            // From "Read this in Homebase", once unlocked.
+            .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
+                guard pending, let handover = IntentInbox.shared.pendingCapture else { return }
+                IntentInbox.shared.pendingCapture = nil
+                Task { await readHandover(handover) }
+            }
             .onChange(of: photo) { _, item in
                 guard let item else { return }
                 photo = nil
@@ -157,6 +163,24 @@ struct CaptureView: View {
         } catch {
             hasRead = true
             note = error.localizedDescription
+        }
+    }
+
+    private func readHandover(_ handover: CaptureHandover) async {
+        if let text = handover.text { read(text) }
+        guard let file = handover.file else { return }
+        switch handover.fileKind {
+        case .image: await readImage(file)
+        case .pdf:
+            reading = true
+            defer { reading = false }
+            do {
+                read(try await CapturePDFText.text(in: file))
+            } catch {
+                hasRead = true
+                note = error.localizedDescription
+            }
+        case nil: break
         }
     }
 

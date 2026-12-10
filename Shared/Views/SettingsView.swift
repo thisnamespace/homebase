@@ -284,6 +284,22 @@ struct ConnectorView: View {
                 }
             }
 
+            if manifest.id == .capture {
+                Section {
+                    Text("1. In Shortcuts, make a new shortcut and add the action Read this in Homebase.")
+                    #if os(macOS)
+                    Text("2. Open the shortcut's details, turn on Use as Quick Action, then Share Menu. Let it receive images, PDFs and text.")
+                    #else
+                    Text("2. Open the shortcut's details and turn on Show in Share Sheet. Let it receive images, PDFs and text.")
+                    #endif
+                    Text("3. Check that the action's File is set to Shortcut Input.")
+                } header: {
+                    Text("Share to Homebase")
+                } footer: {
+                    FooterText("Then, in Photos, Safari or Files, share and choose your shortcut. Homebase opens, and once you unlock it, Capture shows what it found. Nothing is read before you unlock, and nothing is kept.")
+                }
+            }
+
             if manifest.id == .shortcuts && grant.access > .off {
                 shortcutList
             }

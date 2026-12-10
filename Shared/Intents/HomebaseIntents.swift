@@ -2,6 +2,7 @@ import AppIntents
 import Foundation
 import HomebaseCore
 import Observation
+import UniformTypeIdentifiers
 
 /// Holds what Siri heard until Homebase is unlocked. In memory only: never written to disk.
 @MainActor
@@ -13,6 +14,9 @@ final class IntentInbox {
     var pendingChore: String?
     /// From "Talk to Homebase": Ask starts a hands-free conversation once Homebase is unlocked.
     var startTalking = false
+    /// From "Read this in Homebase": text, a picture or a PDF for the Capture sheet. Read only once
+    /// Homebase is unlocked; dropped unread if Capture is off.
+    var pendingCapture: CaptureHandover?
 }
 
 /// "Add a family event in Homebase". Siri asks for the event, then opens Homebase. The app
@@ -108,6 +112,60 @@ struct LeftToDoIntent: AppIntent {
         }
         return .result(dialog: "\(briefing.spoken)")
     }
+}
+
+/// "Read this in Homebase". A Shortcuts action, which you can put in the share sheet by turning on
+/// Show in Share Sheet for a shortcut that runs it. It hands the text, picture or PDF to Homebase in
+/// memory and opens the app. Nothing is read until Homebase is unlocked with Face ID: then the Capture
+/// sheet finds the dates and proposes events and reminders, each waiting for your tap (rules 4, 6 and 10).
+struct ReadInHomebaseIntent: AppIntent {
+    static let title: LocalizedStringResource = "Read this in Homebase"
+    static let description = IntentDescription(
+        "Hands text, a picture or a PDF to Homebase, which finds the dates in it once unlocked and proposes events and reminders for you to add.")
+    static let openAppWhenRun = true
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @available(iOS 26, macOS 26, *)
+    static var supportedModes: IntentModes { .foreground(.immediate) }
+
+    @Parameter(title: "File", description: "A picture, a screenshot or a PDF.",
+               supportedContentTypes: [.image, .pdf, .plainText],
+               inputConnectionBehavior: .connectToPreviousIntentResult)
+    var file: IntentFile?
+
+    @Parameter(title: "Text", description: "Some text, such as a message or a letter.")
+    var text: String?
+
+    static var parameterSummary: some ParameterSummary {
+        Summary("Read \(\.$file) in Homebase") {
+            \.$text
+        }
+    }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        var data = file?.data
+        var texts = [text].compactMap { $0 }
+        // Shared text can arrive as a plain text file. Read it as text.
+        if let file, let bytes = data, CaptureHandover.fileKind(of: bytes) == nil,
+           file.type?.conforms(to: .plainText) == true, let words = String(data: bytes, encoding: .utf8) {
+            texts.append(words)
+            data = nil
+        }
+        let joined = texts.isEmpty ? nil : texts.joined(separator: "\n")
+        switch CaptureHandover.make(text: joined, file: data) {
+        case .success(let handover):
+            IntentInbox.shared.pendingCapture = handover
+            return .result()
+        case .failure(let problem):
+            throw CaptureHandoverError(problem: problem)
+        }
+    }
+}
+
+struct CaptureHandoverError: LocalizedError {
+    let problem: CaptureHandover.Problem
+    var errorDescription: String? { problem.message }
 }
 
 /// The phrases work as soon as the app is installed. The app's name has to be in each one.
