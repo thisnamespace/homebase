@@ -297,6 +297,14 @@ struct ConnectorView: View {
                 }
             }
 
+            if (manifest.id == .calendar || manifest.id == .reminders) && grant.access > .off {
+                Section {
+                    NavigationLink("Tidy") { TidyView() }
+                } footer: {
+                    FooterText("Duplicate events, unused calendars, reminders ticked off over a year ago and empty lists. You choose what goes.")
+                }
+            }
+
             // A source that only acts reads nothing, so there's nothing for a cloud brain to see.
             if !manifest.actsOnly {
                 Section {

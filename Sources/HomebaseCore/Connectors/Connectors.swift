@@ -59,12 +59,12 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         ConnectorManifest(
             id: .calendar, name: "Calendars",
             reads: "Events from every calendar account on this device, iCloud and Google included",
-            writes: "New events and deletes",
+            writes: "New events, and deletes you confirm: events, duplicates and unused calendars",
             hosts: [], userSuppliedHost: false, status: .ready),
         ConnectorManifest(
             id: .reminders, name: "Reminders",
             reads: "Reminders and lists, shared lists included",
-            writes: "New reminders and completing them",
+            writes: "New reminders, completing them, and deletes you confirm: old completed reminders and empty lists",
             hosts: [], userSuppliedHost: false, status: .ready),
         ConnectorManifest(
             id: .memory, name: "Memory",
