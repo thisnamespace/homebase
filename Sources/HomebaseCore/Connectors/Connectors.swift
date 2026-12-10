@@ -127,9 +127,9 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             id: .capture, name: "Capture",
             reads: "Only the text, photo or link you paste, pick or drop on the Capture sheet. Text in a photo is read on this device. Nothing is kept: it is dropped when you close the sheet.",
             writes: "Nothing itself. Events and reminders you add from it go through Calendars and Reminders.",
-            // Links are never fetched, so no host. Until a brain can read captures (build step 3),
-            // no cloud brain sees any of it.
-            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read)
+            // Links are never fetched, so no host. A cloud brain sees a capture only after you tap Ask
+            // on it, and then at most the lines with a date in them. It starts at Nothing, like every source.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary, maxAccess: .read)
     ]
 
     /// True for a source that only acts and reads nothing, such as Messages.
@@ -155,6 +155,8 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
     /// The picker's wording for this source. A photo has no title or time, so its summary is named for what it holds.
     public func label(for visibility: CloudVisibility) -> String {
         if id == .photos && visibility == .summary { return "Dates, counts and labels" }
+        // A capture has no titles of its own: it's the lines of the text that hold a date.
+        if id == .capture && visibility == .summary { return "Only lines with a date" }
         return visibility.label
     }
 

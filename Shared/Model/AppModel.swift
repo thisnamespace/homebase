@@ -240,6 +240,50 @@ final class AppModel {
         do { return (try await perform(action).message, true) } catch { return (error.localizedDescription, false) }
     }
 
+    /// True when Apple's model is the chosen brain and ready, so it reads each capture too.
+    var captureReadsOnDevice: Bool { vault.brain.kind == .onDevice && OnDeviceBrain.isAvailable }
+
+    /// Apple's model reads the capture on this device. Its drafts are checked by plain code and,
+    /// like every capture draft, each waits for your Add tap (rule 4). Nothing leaves the device.
+    func captureDraftsOnDevice(from text: String) async throws -> [CaptureDraft] {
+        let now = Date(), people = vault.people
+        let fitted = CaptureBrain.onDeviceText(text, characterLimit: CaptureOnDevice.characterLimit, now: now,
+                                               calendar: .current, detect: CaptureDetector.dates)
+        let found = try await CaptureOnDevice.found(in: fitted, people: people, now: now)
+        return CaptureBrain.drafts(from: found, people: people, now: now, calendar: .current,
+                                   readBy: "Apple's model on this device")
+    }
+
+    /// Exactly what the chosen cloud brain would get for this capture, or why it gets nothing.
+    func captureShare(for text: String) -> Result<CaptureBrain.Share, CaptureBrain.Refusal> {
+        do {
+            return .success(try CaptureBrain.share(text, policy: vault.policy, brain: vault.brain.kind, people: vault.people,
+                                                   now: Date(), calendar: .current, detect: CaptureDetector.dates))
+        } catch {
+            return .failure(error)
+        }
+    }
+
+    /// Sends what the Ask sheet showed, after your Send tap. It is worked out again first, so a
+    /// setting changed while the sheet was open can't send more than you saw. The Sent log gets
+    /// the host and the sources, never the text.
+    func askCloud(aboutCapture text: String, shown: CaptureBrain.Share) async throws -> [CaptureDraft] {
+        let share = try captureShare(for: text).get()
+        guard share == shown else { throw CaptureBrain.Refusal.changed }
+        let now = Date(), settings = vault.brain
+        let request = try CaptureBrain.request(share, settings: settings, apiKey: apiKeys.key(for: settings.kind.rawValue),
+                                               now: now, timeZone: .current)
+        let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
+        if state == .unlocked {
+            update { $0.record(EgressRecord(host: sent.host, purpose: "Capture", sources: share.sources, bytesSent: sent.bytesSent)) }
+        } else {
+            unloggedHandovers.append(EgressRecord(host: sent.host, purpose: "Capture", sources: share.sources,
+                                                  bytesSent: sent.bytesSent))
+        }
+        let reply = try BrainRequest.text(from: sent.data, kind: settings.kind)
+        return CaptureBrain.parse(reply, people: vault.people, now: now, calendar: .current, readBy: settings.kind.name)
+    }
+
     // MARK: Reminders and chores by hand, with no brain
 
     var remindersOn: Bool { vault.policy.allows(.read, on: .reminders) }
@@ -510,7 +554,7 @@ final class AppModel {
         update { $0.record(record) }
     }
 
-    /// Sent log lines for hand-overs that finished while Homebase was locked. No contents.
+    /// Sent log lines for hand-overs and capture sends that finished while Homebase was locked. No contents.
     @ObservationIgnored private var unloggedHandovers: [EgressRecord] = []
 
     private func logUnloggedHandovers() {

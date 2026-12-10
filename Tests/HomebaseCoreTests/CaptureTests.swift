@@ -49,13 +49,23 @@ struct CaptureTests {
     }
 
     @Test(arguments: AccessLevel.allCases, CloudVisibility.allCases)
-    func captureOnlyReadsAndNoCloudBrainSeesIt(access: AccessLevel, visibility: CloudVisibility) {
+    func captureOnlyReadsAndCloudBrainsSeeAtMostDatedLines(access: AccessLevel, visibility: CloudVisibility) {
         var policy = AccessPolicy()
         policy.set(Grant(access: access, cloudVisibility: visibility), for: .capture)
         #expect(policy.grant(for: .capture).access <= .read)
+        #expect(policy.grant(for: .capture).cloudVisibility <= .summary)
+        if access == .off { #expect(policy.grant(for: .capture).cloudVisibility == .none) }
+        #expect(ConnectorManifest.manifest(for: .capture).accessChoices == [.off, .read])
+        #expect(ConnectorManifest.manifest(for: .capture).cloudVisibilityChoices == [.none, .summary])
+    }
+
+    @Test func captureStartsSharingNothingWithCloudBrains() {
+        var policy = AccessPolicy()
+        policy.set(Grant(access: .read), for: .capture)
         #expect(policy.grant(for: .capture).cloudVisibility == .none)
         #expect(MCPHandler.visibility(.capture, policy) == .none)
-        #expect(ConnectorManifest.manifest(for: .capture).accessChoices == [.off, .read])
+        let manifest = ConnectorManifest.manifest(for: .capture)
+        #expect(manifest.cloudVisibilityChoices.map(manifest.label(for:)) == ["Nothing", "Only lines with a date"])
     }
 
     /// Everything allowed, every action set to "Allow and tell me", cloud brains allowed to act:
