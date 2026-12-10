@@ -278,6 +278,12 @@ struct ConnectorView: View {
                 }
             }
 
+            if manifest.id == .capture {
+                Section {
+                    FooterText("When it's on, Capture is a button at the top of Today. Paste text, choose a photo or drop something on it, and Homebase proposes the events and reminders it finds. Each waits for your tap, and adding them needs Calendars or Reminders set to read and write.")
+                }
+            }
+
             if manifest.id == .shortcuts && grant.access > .off {
                 shortcutList
             }

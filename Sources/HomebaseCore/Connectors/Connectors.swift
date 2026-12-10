@@ -12,6 +12,7 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case gmail
     case homeAssistant
     case family
+    case capture
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -35,10 +36,13 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
     /// Where its actions go when they leave the device, for a source that hands them to iOS
     /// rather than using the network itself: "Messages", "Mail", "Shortcuts". Nil when nothing leaves.
     public let leavesDeviceThrough: String?
+    /// The most Homebase itself may do with this source. Capture only reads what you hand it:
+    /// what it adds goes through Calendars and Reminders, under their own grants.
+    public let maxAccess: AccessLevel
 
     init(id: ConnectorID, name: String, reads: String, writes: String, hosts: [String],
          userSuppliedHost: Bool, status: Status, maxCloudVisibility: CloudVisibility = .full,
-         leavesDeviceThrough: String? = nil) {
+         leavesDeviceThrough: String? = nil, maxAccess: AccessLevel = .readWrite) {
         self.id = id
         self.name = name
         self.reads = reads
@@ -48,6 +52,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         self.status = status
         self.maxCloudVisibility = maxCloudVisibility
         self.leavesDeviceThrough = leavesDeviceThrough
+        self.maxAccess = maxAccess
     }
 
     public static let all: [ConnectorManifest] = [
@@ -117,15 +122,23 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             writes: "The items you choose to share, sealed on this device with your family's own keys. Your personal memory is never shared.",
             // Sent through iCloud (CloudKit), which iOS runs itself, so there is no host for NetworkGuard.
             // Only sealed items go: Apple sees sizes and times, never the contents. No Homebase server.
-            hosts: [], userSuppliedHost: false, status: .planned)
+            hosts: [], userSuppliedHost: false, status: .planned),
+        ConnectorManifest(
+            id: .capture, name: "Capture",
+            reads: "Only the text, photo or link you paste, pick or drop on the Capture sheet. Text in a photo is read on this device. Nothing is kept: it is dropped when you close the sheet.",
+            writes: "Nothing itself. Events and reminders you add from it go through Calendars and Reminders.",
+            // Links are never fetched, so no host. Until a brain can read captures (build step 3),
+            // no cloud brain sees any of it.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read)
     ]
 
     /// True for a source that only acts and reads nothing, such as Messages.
     public var actsOnly: Bool { leavesDeviceThrough != nil }
 
-    /// What the access picker offers. A source that reads nothing is only off or on.
+    /// What the access picker offers: nothing above this source's cap, and for a source that
+    /// reads nothing, only off or on.
     public var accessChoices: [AccessLevel] {
-        actsOnly ? [.off, .readWrite] : AccessLevel.allCases
+        actsOnly ? [.off, .readWrite] : AccessLevel.allCases.filter { $0 <= maxAccess }
     }
 
     /// The access picker's wording for this source.
