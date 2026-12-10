@@ -54,20 +54,83 @@ public enum CloudVisibility: String, Codable, Sendable, CaseIterable, Comparable
     }
 }
 
+/// How a change the brain proposes is approved. Set per kind of action.
+public enum Approval: String, Codable, Sendable, CaseIterable {
+    /// Waits under "Waiting for you" until the user taps Confirm. The default.
+    case ask
+    /// Runs straight away, then Homebase says what it did and offers undo.
+    case allowAndTell
+    /// The brain can't do this at all.
+    case never
+
+    public var label: String {
+        switch self {
+        case .ask: "Ask each time"
+        case .allowAndTell: "Allow and tell me"
+        case .never: "Never"
+        }
+    }
+}
+
 /// The user's decision for one source.
 public struct Grant: Codable, Sendable, Hashable {
     public var access: AccessLevel
     public var cloudVisibility: CloudVisibility
-    /// When true, every write waits for the user to tap Confirm.
-    public var confirmWrites: Bool
+    /// The choice for each write action, keyed by tool id. A missing entry is `.ask`.
+    /// "Allow and tell me" applies to Apple's on-device brain; see `cloudMayAct`.
+    public var approvals: [String: Approval]
+    /// When true, "Allow and tell me" also applies to cloud brains. Off by default.
+    public var cloudMayAct: Bool
+    /// Set when a vault saved before approvals had "Ask before every change" off.
+    /// `AccessPolicy` turns it into choices when it decodes, and it is never written back.
+    var legacyAskedNothing = false
 
-    public init(access: AccessLevel = .off, cloudVisibility: CloudVisibility = .none, confirmWrites: Bool = true) {
+    public init(access: AccessLevel = .off, cloudVisibility: CloudVisibility = .none,
+                approvals: [String: Approval] = [:], cloudMayAct: Bool = false) {
         self.access = access
         self.cloudVisibility = cloudVisibility
-        self.confirmWrites = confirmWrites
+        self.approvals = approvals
+        self.cloudMayAct = cloudMayAct
     }
 
     public static let off = Grant()
+
+    public func approval(for tool: String) -> Approval { approvals[tool] ?? .ask }
+
+    enum CodingKeys: String, CodingKey { case access, cloudVisibility, approvals, cloudMayAct, confirmWrites }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        access = try c.decodeIfPresent(AccessLevel.self, forKey: .access) ?? .off
+        cloudVisibility = try c.decodeIfPresent(CloudVisibility.self, forKey: .cloudVisibility) ?? .none
+        // A choice this version doesn't know is read as Ask each time, never as something looser.
+        let raw = try c.decodeIfPresent([String: String].self, forKey: .approvals) ?? [:]
+        approvals = raw.mapValues { Approval(rawValue: $0) ?? .ask }
+        cloudMayAct = try c.decodeIfPresent(Bool.self, forKey: .cloudMayAct) ?? false
+        if c.contains(.confirmWrites), !c.contains(.approvals) {
+            legacyAskedNothing = try c.decode(Bool.self, forKey: .confirmWrites) == false
+        }
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(access, forKey: .access)
+        try c.encode(cloudVisibility, forKey: .cloudVisibility)
+        try c.encode(approvals, forKey: .approvals)
+        try c.encode(cloudMayAct, forKey: .cloudMayAct)
+    }
+
+    public static func == (lhs: Grant, rhs: Grant) -> Bool {
+        lhs.access == rhs.access && lhs.cloudVisibility == rhs.cloudVisibility
+            && lhs.approvals == rhs.approvals && lhs.cloudMayAct == rhs.cloudMayAct
+    }
+
+    public func hash(into hasher: inout Hasher) {
+        hasher.combine(access)
+        hasher.combine(cloudVisibility)
+        hasher.combine(approvals)
+        hasher.combine(cloudMayAct)
+    }
 }
 
 /// All grants, keyed by connector. A connector with no entry is off.
@@ -75,6 +138,24 @@ public struct AccessPolicy: Codable, Sendable, Hashable {
     public private(set) var grants: [ConnectorID: Grant]
 
     public init(grants: [ConnectorID: Grant] = [:]) {
+        self.grants = grants
+    }
+
+    enum CodingKeys: String, CodingKey { case grants }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        var grants = try c.decodeIfPresent([ConnectorID: Grant].self, forKey: .grants) ?? [:]
+        // Carry over "Ask before every change" from before approvals: on stays Ask each time;
+        // off becomes Allow and tell me for the on-device brain, on the actions that may have it.
+        for (connector, grant) in grants where grant.legacyAskedNothing {
+            var next = grant
+            for tool in ToolDescriptor.all where tool.connector == connector && tool.mayRunWithoutAsking {
+                next.approvals[tool.id] = .allowAndTell
+            }
+            next.legacyAskedNothing = false
+            grants[connector] = next
+        }
         self.grants = grants
     }
 
@@ -94,6 +175,14 @@ public struct AccessPolicy: Codable, Sendable, Hashable {
         if grant.access == .off { grant.cloudVisibility = .none }
         // Some sources never reach a cloud brain in full, whatever the user picks.
         grant.cloudVisibility = min(grant.cloudVisibility, ConnectorManifest.manifest(for: connector).maxCloudVisibility)
+        // "Allow and tell me" is only kept on actions that may have it (rule 4). Unknown ids are dropped.
+        for (tool, choice) in grant.approvals {
+            guard let descriptor = ToolDescriptor.descriptor(tool), descriptor.connector == connector else {
+                grant.approvals[tool] = nil
+                continue
+            }
+            if choice == .allowAndTell && !descriptor.mayRunWithoutAsking { grant.approvals[tool] = .ask }
+        }
         return grant
     }
 

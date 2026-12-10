@@ -22,6 +22,8 @@ public struct Vault: Codable, Sendable, Equatable {
     public var skills: [Skill]
     public var memory: [MemoryItem]
     public private(set) var ledger: [EgressRecord]
+    /// Changes made without asking, newest first. No titles or names (rule 6).
+    public private(set) var actionLog: [ActionRecord]
     /// Mac only: lets AI apps on this Mac, such as Claude Desktop, use Homebase as a connector.
     /// They see each source at its cloud visibility, as a cloud brain would. Off by default.
     public var localConnectorEnabled: Bool
@@ -59,6 +61,7 @@ public struct Vault: Codable, Sendable, Equatable {
         self.skills = skills
         self.memory = memory
         self.ledger = ledger
+        self.actionLog = []
         self.localConnectorEnabled = localConnectorEnabled
         self.briefing = briefing
         self.readAnswersAloud = readAnswersAloud
@@ -69,7 +72,7 @@ public struct Vault: Codable, Sendable, Equatable {
 
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
-        case readAnswersAloud, handledMailIDs, nudges, nudgeHistory
+        case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -83,6 +86,7 @@ public struct Vault: Codable, Sendable, Equatable {
         skills = try c.decodeIfPresent([Skill].self, forKey: .skills) ?? []
         memory = try c.decodeIfPresent([MemoryItem].self, forKey: .memory) ?? []
         ledger = try c.decodeIfPresent([EgressRecord].self, forKey: .ledger) ?? []
+        actionLog = try c.decodeIfPresent([ActionRecord].self, forKey: .actionLog) ?? []
         localConnectorEnabled = try c.decodeIfPresent(Bool.self, forKey: .localConnectorEnabled) ?? false
         briefing = try c.decodeIfPresent(BriefingSettings.self, forKey: .briefing) ?? .off
         readAnswersAloud = try c.decodeIfPresent(Bool.self, forKey: .readAnswersAloud) ?? false
@@ -117,6 +121,18 @@ public struct Vault: Codable, Sendable, Equatable {
     }
 
     public mutating func clearLedger() { ledger.removeAll() }
+
+    public mutating func record(_ action: ActionRecord) {
+        actionLog.insert(action, at: 0)
+        if actionLog.count > Vault.maxLedgerRecords { actionLog.removeLast(actionLog.count - Vault.maxLedgerRecords) }
+    }
+
+    public mutating func markUndone(_ id: ActionRecord.ID) {
+        guard let index = actionLog.firstIndex(where: { $0.id == id }) else { return }
+        actionLog[index].undone = true
+    }
+
+    public mutating func clearActionLog() { actionLog.removeAll() }
 
     /// Remembers that the user dealt with this email. Takes the id alone, so nothing else from the
     /// message can be stored with it.

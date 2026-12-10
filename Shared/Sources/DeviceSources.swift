@@ -99,7 +99,8 @@ final class DeviceSources {
 
     // MARK: Actions. Only called after ActionValidator and, where set, the user's Confirm tap.
 
-    func createEvent(_ arguments: [String: String], personTags: [String: String]) throws -> String {
+    /// Returns what was done and the new event's id, so "Allow and tell me" can undo it.
+    func createEvent(_ arguments: [String: String], personTags: [String: String]) throws -> (message: String, id: String?) {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         guard let title = arguments["title"], !title.isEmpty else { throw DeviceSourceError.badArgument("title") }
         guard let start = Self.date(arguments["start"]) else { throw DeviceSourceError.badArgument("start time") }
@@ -112,7 +113,14 @@ final class DeviceSources {
         event.calendar = calendar(forPerson: arguments["person"], personTags: personTags, type: .event)
             ?? store.defaultCalendarForNewEvents
         try store.save(event, span: .thisEvent, commit: true)
-        return "Added \(title) to \(event.calendar.title)"
+        return ("Added \(title) to \(event.calendar.title)", event.eventIdentifier)
+    }
+
+    /// Undoes an event Homebase added a moment ago.
+    func removeEvent(id: String) throws {
+        guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
+        guard let event = store.event(withIdentifier: id) else { throw DeviceSourceError.notFound }
+        try store.remove(event, span: .thisEvent, commit: true)
     }
 
     func deleteEvent(_ arguments: [String: String]) throws -> String {
@@ -123,7 +131,8 @@ final class DeviceSources {
         return "Deleted \(title)"
     }
 
-    func createReminder(_ arguments: [String: String]) throws -> String {
+    /// Returns what was done and the new reminder's id, so "Allow and tell me" can undo it.
+    func createReminder(_ arguments: [String: String]) throws -> (message: String, id: String) {
         guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
         guard let title = arguments["title"], !title.isEmpty else { throw DeviceSourceError.badArgument("title") }
         let reminder = EKReminder(eventStore: store)
@@ -138,7 +147,7 @@ final class DeviceSources {
             reminder.dueDateComponents = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: due)
         }
         try store.save(reminder, commit: true)
-        return "Added reminder: \(title)"
+        return ("Added reminder: \(title)", reminder.calendarItemIdentifier)
     }
 
     func completeReminder(_ arguments: [String: String]) throws -> String {

@@ -31,7 +31,7 @@ public protocol ConnectorSource: Sendable {
 /// Answers Model Context Protocol requests (JSON-RPC 2.0, one message per line) so AI apps on
 /// the Mac can use Homebase as a connector. An AI app is treated exactly like a cloud brain:
 /// it sees each source only at its cloud visibility, and every action it proposes waits for
-/// the user in Homebase, whatever the source's "ask before every change" setting.
+/// the user in Homebase, whatever the source's approval choices (rule 8).
 public struct MCPHandler: Sendable {
     public static let supportedVersions = ["2025-06-18", "2025-03-26", "2024-11-05"]
     public static let lockedMessage = "Homebase isn't available. Open Homebase on this Mac, unlock it, and switch on \"Let AI apps on this Mac use Homebase\" in Settings."
@@ -148,7 +148,7 @@ public struct MCPHandler: Sendable {
             var strings: [String: String] = [:]
             for (key, value) in raw { strings[key] = "\(value)" }
             let action = ProposedAction(tool: arguments["tool"] as? String ?? "", arguments: strings)
-            if case .denied(let reason) = ActionValidator.decide(action, policy: policy) {
+            if case .denied(let reason) = ActionValidator.decide(action, policy: policy, from: .macApp) {
                 return ("Not allowed: \(reason).", true)
             }
             return (await source.queue(action), false)

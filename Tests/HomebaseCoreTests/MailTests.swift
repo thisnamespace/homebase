@@ -20,7 +20,7 @@ struct MailTests {
 
     func calendarPolicy(confirmWrites: Bool) -> AccessPolicy {
         var policy = AccessPolicy()
-        policy.set(Grant(access: .readWrite, confirmWrites: confirmWrites), for: .calendar)
+        policy.set(Grant(access: .readWrite, approvals: confirmWrites ? [:] : ["calendar.create": .allowAndTell]), for: .calendar)
         policy.set(Grant(access: .read), for: .gmail)
         return policy
     }
@@ -30,14 +30,14 @@ struct MailTests {
     @Test func mailActionsWaitEvenWithAskFirstOff() {
         let policy = calendarPolicy(confirmWrites: false)
         let plain = ProposedAction(tool: "calendar.create", arguments: ["title": "Swimming"])
-        #expect(ActionValidator.decide(plain, policy: policy) == .run)
-        #expect(ActionValidator.decide(Self.suggestion.action, policy: policy) == .needsConfirmation)
+        #expect(ActionValidator.decide(plain, policy: policy, from: .onDeviceBrain) == .runAndTell)
+        #expect(ActionValidator.decide(Self.suggestion.action, policy: policy, from: .onDeviceBrain) == .needsConfirmation)
     }
 
     @Test func mailActionsStillNeedTheGrant() {
         var policy = AccessPolicy()
         policy.set(Grant(access: .read), for: .calendar)
-        #expect(ActionValidator.decide(Self.suggestion.action, policy: policy) == .denied("Calendars is not set to allow this"))
+        #expect(ActionValidator.decide(Self.suggestion.action, policy: policy, from: .onDeviceBrain) == .denied("Calendars is not set to allow this"))
     }
 
     @Test func suggestionCarriesNoLinksOrBody() {
@@ -61,7 +61,10 @@ struct MailTests {
             #expect(shown.isEmpty)
         } else {
             #expect(actions.allSatisfy { $0.fromMail })
-            #expect(actions.allSatisfy { ActionValidator.decide($0, policy: policy) != .run })
+            #expect(actions.allSatisfy {
+                let decision = ActionValidator.decide($0, policy: policy, from: .onDeviceBrain)
+                return decision != .run && decision != .runAndTell
+            })
         }
     }
 

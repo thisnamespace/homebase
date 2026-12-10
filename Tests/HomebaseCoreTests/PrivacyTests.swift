@@ -72,23 +72,23 @@ struct AccessTests {
     @Test func actionsFollowTheGrant() {
         let create = ProposedAction(tool: "calendar.create", arguments: ["title": "Swimming"])
         var policy = AccessPolicy()
-        #expect(ActionValidator.decide(create, policy: policy) == .denied("Calendars is not set to allow this"))
+        #expect(ActionValidator.decide(create, policy: policy, from: .onDeviceBrain) == .denied("Calendars is not set to allow this"))
 
         policy.set(Grant(access: .read), for: .calendar)
-        #expect(ActionValidator.decide(create, policy: policy) == .denied("Calendars is not set to allow this"))
+        #expect(ActionValidator.decide(create, policy: policy, from: .onDeviceBrain) == .denied("Calendars is not set to allow this"))
 
         policy.set(Grant(access: .readWrite), for: .calendar)
-        #expect(ActionValidator.decide(create, policy: policy) == .needsConfirmation)
+        #expect(ActionValidator.decide(create, policy: policy, from: .onDeviceBrain) == .needsConfirmation)
 
-        policy.set(Grant(access: .readWrite, confirmWrites: false), for: .calendar)
-        #expect(ActionValidator.decide(create, policy: policy) == .run)
+        policy.set(Grant(access: .readWrite, approvals: ["calendar.create": .allowAndTell]), for: .calendar)
+        #expect(ActionValidator.decide(create, policy: policy, from: .onDeviceBrain) == .runAndTell)
     }
 
     @Test func unknownActionsAreRefused() {
         var policy = AccessPolicy()
         for id in ConnectorID.allCases { policy.set(Grant(access: .readWrite), for: id) }
         let action = ProposedAction(tool: "shell.run", arguments: [:])
-        #expect(ActionValidator.decide(action, policy: policy) == .denied("Unknown action shell.run"))
+        #expect(ActionValidator.decide(action, policy: policy, from: .onDeviceBrain) == .denied("Unknown action shell.run"))
     }
 
     @Test func brainIsOnlyToldAboutAllowedActions() {
