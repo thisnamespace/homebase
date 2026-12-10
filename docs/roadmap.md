@@ -107,7 +107,7 @@ Plan: `docs/plans/email.md`. Its 7 decisions were agreed on 10 Dec 2026: all the
 
 Plan: `docs/plans/family.md`. **Waiting on Michael** for its 8 decisions and for the paid Apple Developer Program: iCloud for this doesn't work with a free account. Branches `feat/family-1-model` and so on.
 
-- [ ] 5.1 Family model (core).
+- [x] 5.1 Family model (core). #34, **In review**. Uses the plan's recommended answers; Michael to confirm.
 - [ ] 5.2 Family encryption (core), with test vectors.
 - [ ] 5.3 Rules (core).
 - [ ] 5.4 Join a family, with the safety code. Needs two phones.
