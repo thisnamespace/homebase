@@ -221,6 +221,25 @@ final class AppModel {
         return EventDraft(title: "", start: start, end: start.addingTimeInterval(3600))
     }
 
+    // MARK: Capture: dates from a letter, screenshot or text you hand over
+
+    var captureOn: Bool { vault.policy.allows(.read, on: .capture) }
+
+    /// Reads dates out of captured text. Nothing is kept: the drafts live in the sheet (rule 6).
+    func captureDrafts(from text: String) -> [CaptureDraft] {
+        CaptureReader.read(text, people: vault.people, now: Date(), calendar: .current, detect: CaptureDetector.dates)
+    }
+
+    /// Your Add tap on the Capture sheet is the confirm a capture always needs (rule 4).
+    /// The grant is checked here, as `confirm` does for anything waiting.
+    func addCaptured(_ draft: CaptureDraft) async -> (message: String, added: Bool) {
+        let action = draft.action
+        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .capture) {
+            return (reason, false)
+        }
+        do { return (try await perform(action).message, true) } catch { return (error.localizedDescription, false) }
+    }
+
     // MARK: Reminders and chores by hand, with no brain
 
     var remindersOn: Bool { vault.policy.allows(.read, on: .reminders) }
@@ -566,6 +585,15 @@ final class AppModel {
         do { return try await perform(action).message } catch { return error.localizedDescription }
     }
 
+    /// The Tidy screen's buttons. The person's own tap is the confirm these deletes always need; the
+    /// grant is still checked, and EventKit then saves each batch with one commit.
+    func tidy(_ tool: String, ids: [String]) async -> String {
+        let key = ToolDescriptor.descriptor(tool)?.arguments.keys.first ?? "ids"
+        let action = ProposedAction(tool: tool, arguments: [key: ids.joined(separator: ",")])
+        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { return reason }
+        do { return try await perform(action).message } catch { return error.localizedDescription }
+    }
+
     func skip(_ item: PendingAction) {
         pending.removeAll { $0.id == item.id }
     }
@@ -623,6 +651,12 @@ final class AppModel {
             undo = .forgetMemory(id: item.id)
         case "photos.find": message = try await photos.find(action.arguments)
         case "photos.delete": message = try await photos.delete(ids: Self.photoIDs(action.arguments))
+        case "calendar.deleteMany": message = try await sources.deleteEvents(TidyRules.ids(action.arguments["eventIDs"]))
+        case "reminders.deleteMany": message = try await sources.deleteReminders(TidyRules.ids(action.arguments["reminderIDs"]))
+        case "calendar.deleteCalendars":
+            message = try await sources.removeCalendars(TidyRules.ids(action.arguments["calendarIDs"]), lists: false)
+        case "reminders.deleteLists":
+            message = try await sources.removeCalendars(TidyRules.ids(action.arguments["listIDs"]), lists: true)
         case OutgoingMessage.tool, OutgoingEmail.tool, InviteFile.tool, ShortcutLink.tool:
             message = try await handOff(action)
         default:
@@ -719,6 +753,10 @@ final class AppModel {
         case "memory.save": return "Remember: \(a["text"] ?? "?")"
         case "photos.find": return "Find photos: \(a["query"] ?? "?")"
         case "photos.delete": return PhotoCleanupRules.moveLabel(photoIDs(a).count)
+        case "calendar.deleteMany": return "Delete " + TidyRules.count(TidyRules.ids(a["eventIDs"]).count, "event", "events")
+        case "reminders.deleteMany": return "Delete " + TidyRules.count(TidyRules.ids(a["reminderIDs"]).count, "reminder", "reminders")
+        case "calendar.deleteCalendars": return "Delete " + TidyRules.count(TidyRules.ids(a["calendarIDs"]).count, "calendar", "calendars")
+        case "reminders.deleteLists": return "Delete " + TidyRules.count(TidyRules.ids(a["listIDs"]).count, "list", "lists")
         default: return action.tool
         }
     }

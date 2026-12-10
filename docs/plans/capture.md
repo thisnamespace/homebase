@@ -107,6 +107,8 @@ Each step is one pull request. Every step with UI keeps `performAccessibilityAud
 6. Never fetch shared links? *Never. The link goes in the event's notes.*
 7. Add a camera scan button (VisionKit's document camera) to the Capture sheet? *Not yet. The Camera app plus the photo picker cover it.*
 
+Recommended answers used for steps 1 and 2; Michael to confirm.
+
 ## 8. Sources
 
 Read on 10 Dec 2026 unless a date is given.

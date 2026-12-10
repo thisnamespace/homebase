@@ -278,6 +278,12 @@ struct ConnectorView: View {
                 }
             }
 
+            if manifest.id == .capture {
+                Section {
+                    FooterText("When it's on, Capture is a button at the top of Today. Paste text, choose a photo or drop something on it, and Homebase proposes the events and reminders it finds. Each waits for your tap, and adding them needs Calendars or Reminders set to read and write.")
+                }
+            }
+
             if manifest.id == .shortcuts && grant.access > .off {
                 shortcutList
             }
@@ -288,6 +294,14 @@ struct ConnectorView: View {
                     NavigationLink("Find") { PhotoFindView() }
                 } footer: {
                     FooterText("Clean up finds old screenshots, extra burst shots, near-duplicates and blurry shots. Find looks photos up by date, type, things in them and words. You choose what goes.")
+                }
+            }
+
+            if (manifest.id == .calendar || manifest.id == .reminders) && grant.access > .off {
+                Section {
+                    NavigationLink("Tidy") { TidyView() }
+                } footer: {
+                    FooterText("Duplicate events, unused calendars, reminders ticked off over a year ago and empty lists. You choose what goes.")
                 }
             }
 

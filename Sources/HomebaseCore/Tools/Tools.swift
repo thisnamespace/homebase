@@ -45,11 +45,30 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
         ToolDescriptor(id: "calendar.delete", connector: .calendar, effect: .write,
                        summary: "Delete an event", arguments: ["eventID": "id from the context"],
                        alwaysConfirm: true),
-        ToolDescriptor(id: "reminders.create", connector: .reminders, effect: .write,
+        // Tidy (roadmap 3.6). Never in a read-only, subscribed or birthday calendar, never a repeating event.
+        ToolDescriptor(id: "calendar.deleteMany", connector: .calendar, effect: .write,
+                       summary: "Delete several events",
+                       arguments: ["eventIDs": "comma-separated ids from the context"],
+                       alwaysConfirm: true),
+        // Only calendars with nothing in them 12 months either side of today.
+        ToolDescriptor(id: "calendar.deleteCalendars", connector: .calendar, effect: .write,
+                       summary: "Delete unused calendars",
+                       arguments: ["calendarIDs": "comma-separated calendar ids"],
+                       alwaysConfirm: true),
+        ToolDescriptor(id: "reminders.create",connector: .reminders, effect: .write,
                        summary: "Add a reminder",
                        arguments: ["title": "text", "due": "optional ISO 8601 date and time", "list": "optional list name"]),
         ToolDescriptor(id: "reminders.complete", connector: .reminders, effect: .write,
                        summary: "Tick off a reminder", arguments: ["reminderID": "id from the context"]),
+        ToolDescriptor(id: "reminders.deleteMany", connector: .reminders, effect: .write,
+                       summary: "Delete several reminders",
+                       arguments: ["reminderIDs": "comma-separated ids from the context"],
+                       alwaysConfirm: true),
+        // Only lists with no reminders in them, open or ticked off.
+        ToolDescriptor(id: "reminders.deleteLists", connector: .reminders, effect: .write,
+                       summary: "Delete empty reminder lists",
+                       arguments: ["listIDs": "comma-separated list ids"],
+                       alwaysConfirm: true),
         ToolDescriptor(id: "memory.save", connector: .memory, effect: .write,
                        summary: "Remember a fact or preference", arguments: ["text": "one sentence"]),
         // Answers with photo ids, dates and labels only: never pixels, places or text found in a photo.
@@ -133,6 +152,9 @@ public enum Proposer: Sendable, Equatable {
     case skill
     /// An AI app using Homebase as a connector on the Mac. Always waits (rule 8).
     case macApp
+    /// Plain code reading something you pasted, picked or dropped on the Capture sheet. The text
+    /// is someone else's words (a school letter, a screenshot), so every action waits for your tap.
+    case capture
     /// An answer the user pasted into Ask, such as Claude's from the Claude app. Always waits,
     /// reads included. Homebase sets the proposer, so nothing in the pasted text can change it.
     case pastedAnswer
@@ -166,8 +188,11 @@ public enum ActionValidator {
         if tool.id == ShortcutLink.tool && policy.allowedShortcut(named: action.arguments["name"] ?? "") == nil {
             return .denied("Shortcuts may only run the Shortcuts on your list in Settings")
         }
-        // The fixed limits (rule 4). Anything from an email waits for a tap, reads included.
-        if action.fromMail { return .needsConfirmation }
+        // The fixed limits (rule 4). Anything from an email or a capture waits for a tap, reads included.
+        if proposer == .capture && !policy.allows(.read, on: .capture) {
+            return .denied("Capture is off")
+        }
+        if action.fromMail || proposer == .capture { return .needsConfirmation }
         // Anything from a pasted answer waits too, reads included: no grant or choice lifts it.
         if proposer == .pastedAnswer { return .needsConfirmation }
         guard tool.effect == .write else { return .run }
@@ -175,7 +200,7 @@ public enum ActionValidator {
         // on the Mac, wait for a tap whatever the choice says.
         if !tool.mayRunWithoutAsking { return .needsConfirmation }
         switch proposer {
-        case .skill, .macApp, .pastedAnswer: return .needsConfirmation
+        case .skill, .macApp, .capture, .pastedAnswer: return .needsConfirmation
         case .cloudBrain where !grant.cloudMayAct: return .needsConfirmation
         case .onDeviceBrain, .cloudBrain: break
         }
