@@ -73,6 +73,17 @@ final class DeviceSources {
         CalendarReader.events(store: store, from: start, to: end, personTags: personTags)
     }
 
+    /// One event by id, read live for an invite. Nil when it's gone or Calendars aren't allowed.
+    /// Notes are left out: an invite never carries them.
+    func event(id: String, personTags: [String: String]) -> FamilyEvent? {
+        guard calendarAllowed, let event = store.event(withIdentifier: id) else { return nil }
+        return FamilyEvent(
+            id: event.eventIdentifier ?? id, title: event.title ?? "Untitled",
+            start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
+            calendarID: event.calendar.calendarIdentifier, calendarTitle: event.calendar.title,
+            location: event.location, person: personTags[event.calendar.calendarIdentifier])
+    }
+
     func openReminders(personTags: [String: String]) async -> [ContextItem] {
         guard remindersAllowed else { return [] }
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)

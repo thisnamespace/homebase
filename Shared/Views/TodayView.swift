@@ -144,6 +144,10 @@ struct PendingRow: View {
             if let from = item.from {
                 Text("From: \(from)").font(.footnote)
             }
+            // A message, an email, an invite or a Shortcut leaves the device once you send it.
+            if let destination = ToolDescriptor.descriptor(item.action.tool)?.leavesDeviceTo {
+                BoundaryBadge(leavesTo: destination)
+            }
             HStack {
                 Button("Confirm") { Task { onResult(await model.confirm(item)) } }
                     .buttonStyle(.borderedProminent)

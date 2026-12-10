@@ -94,6 +94,10 @@ public enum PromptBuilder {
                 let args = tool.arguments.keys.sorted().map { "\($0) (\(tool.arguments[$0]!))" }.joined(separator: ", ")
                 return "- \(tool.id): \(tool.summary). Arguments: \(args)"
             }.joined(separator: "\n")
+        // shortcuts.run opens only a Shortcut the family listed, so the brain is told the list and nothing else.
+        let shortcutLine = tools.contains { $0.id == ShortcutLink.tool }
+            ? "\nShortcuts you may name in shortcuts.run: " + (policy.allowedShortcuts.isEmpty ? "none yet" : policy.allowedShortcuts.joined(separator: ", "))
+            : ""
 
         let formatter = ISO8601DateFormatter()
         formatter.timeZone = timeZone
@@ -105,7 +109,7 @@ public enum PromptBuilder {
         Use British English. Be brief. Only use facts from the context; if something is missing, say so.
 
         Actions you may propose. The family confirms them before anything changes:
-        \(toolLines)
+        \(toolLines)\(shortcutLine)
 
         You may also propose a skill: a routine Homebase runs on a schedule, such as checking next week for clashes
         every Sunday. A skill is an instruction to you plus the actions it may use. The family approves it first.

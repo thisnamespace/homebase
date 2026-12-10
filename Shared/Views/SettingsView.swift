@@ -110,7 +110,7 @@ struct SettingsView: View {
 
     private func status(for manifest: ConnectorManifest) -> String {
         if manifest.status == .planned { return "Coming later" }
-        return model.vault.policy.grant(for: manifest.id).access.label
+        return manifest.label(for: model.vault.policy.grant(for: manifest.id).access)
     }
 
     private var hostsText: String {
@@ -210,6 +210,7 @@ struct BrainSettingsView: View {
 struct ConnectorView: View {
     @Environment(AppModel.self) private var model
     let manifest: ConnectorManifest
+    @State private var newShortcut = ""
 
     /// The changes the brain may propose for this source, each with its own approval choice.
     private var writeTools: [ToolDescriptor] {
@@ -223,9 +224,7 @@ struct ConnectorView: View {
             Section("What it does") {
                 ValueRow("Reads", value: manifest.reads)
                 ValueRow("Writes", value: manifest.writes)
-                ValueRow("Sends to", value: manifest.hosts.isEmpty
-                               ? (manifest.userSuppliedHost ? "Your own network only" : "Nothing. It stays on this device")
-                               : manifest.hosts.joined(separator: ", "))
+                ValueRow("Sends to", value: sendsTo)
             }
 
             Section {
@@ -236,11 +235,13 @@ struct ConnectorView: View {
                         next.access = access
                         Task { await model.setGrant(next, for: manifest.id) }
                     })) {
-                    ForEach(manifest.accessChoices, id: \.self) { Text($0.label).tag($0) }
+                    ForEach(manifest.accessChoices, id: \.self) { Text(manifest.label(for: $0)).tag($0) }
                 }
                 .disabled(!ready)
             } footer: {
-                FooterText(ready ? "Off means Homebase doesn't read it at all." : "This connection is planned for a later version.")
+                FooterText(!ready ? "This connection is planned for a later version."
+                           : manifest.actsOnly ? "On lets the brain propose this. Each one waits for your Confirm, and nothing goes until you tap Send."
+                           : "Off means Homebase doesn't read it at all.")
             }
 
             if grant.access == .readWrite && !writeTools.isEmpty {
@@ -271,7 +272,9 @@ struct ConnectorView: View {
                 } header: {
                     Text("When the brain proposes a change")
                 } footer: {
-                    FooterText("Allow and tell me makes the change, then shows it in Ask with Undo for 5 minutes. It applies to Apple's on-device model unless you let cloud brains too. Deletes, anything from an email, skills and AI apps on a Mac always wait for you.")
+                    FooterText(manifest.actsOnly
+                               ? "Anything that leaves the house always waits for you. After Confirm, it goes only when you tap Send."
+                               : "Allow and tell me makes the change, then shows it in Ask with Undo for 5 minutes. It applies to Apple's on-device model unless you let cloud brains too. Deletes, anything from an email, skills and AI apps on a Mac always wait for you.")
                 }
             }
 
@@ -279,6 +282,10 @@ struct ConnectorView: View {
                 Section {
                     FooterText("When it's on, Capture is a button at the top of Today. Paste text, choose a photo or drop something on it, and Homebase proposes the events and reminders it finds. Each waits for your tap, and adding them needs Calendars or Reminders set to read and write.")
                 }
+            }
+
+            if manifest.id == .shortcuts && grant.access > .off {
+                shortcutList
             }
 
             if manifest.id == .photos && grant.access > .off {
@@ -289,22 +296,78 @@ struct ConnectorView: View {
                 }
             }
 
-            Section {
-                Picker("A cloud brain may see", selection: Binding(
-                    get: { grant.cloudVisibility },
-                    set: { visibility in
-                        var next = grant
-                        next.cloudVisibility = visibility
-                        Task { await model.setGrant(next, for: manifest.id) }
-                    })) {
-                    ForEach(manifest.cloudVisibilityChoices, id: \.self) { Text(manifest.label(for: $0)).tag($0) }
+            // A source that only acts reads nothing, so there's nothing for a cloud brain to see.
+            if !manifest.actsOnly {
+                Section {
+                    Picker("A cloud brain may see", selection: Binding(
+                        get: { grant.cloudVisibility },
+                        set: { visibility in
+                            var next = grant
+                            next.cloudVisibility = visibility
+                            Task { await model.setGrant(next, for: manifest.id) }
+                        })) {
+                        ForEach(manifest.cloudVisibilityChoices, id: \.self) { Text(manifest.label(for: $0)).tag($0) }
+                    }
+                    .disabled(!ready || grant.access == .off)
+                } footer: {
+                    FooterText("Applies to Claude, ChatGPT, Gemini and Ollama. Apple's on-device brain sees what Homebase can read, because it never leaves the device.")
                 }
-                .disabled(!ready || grant.access == .off)
-            } footer: {
-                FooterText("Applies to Claude, ChatGPT, Gemini and Ollama. Apple's on-device brain sees what Homebase can read, because it never leaves the device.")
             }
         }
         .navigationTitle(manifest.name)
+    }
+
+    private var sendsTo: String {
+        if let through = manifest.leavesDeviceThrough { return "Only what you send yourself, through \(through)" }
+        if !manifest.hosts.isEmpty { return manifest.hosts.joined(separator: ", ") }
+        return manifest.userSuppliedHost ? "Your own network only" : "Nothing. It stays on this device"
+    }
+
+    /// The Shortcuts Homebase may open, by name. Data, never code (rule 5).
+    private var shortcutList: some View {
+        let names = model.vault.policy.allowedShortcuts
+        return Section {
+            ForEach(names, id: \.self) { name in
+                HStack {
+                    Text(name)
+                    #if os(macOS)
+                    Spacer()
+                    Button(role: .destructive) {
+                        setShortcuts(names.filter { $0 != name })
+                    } label: {
+                        Label("Remove \(name)", systemImage: "minus.circle")
+                    }
+                    .labelStyle(.iconOnly)
+                    .buttonStyle(.borderless)
+                    #endif
+                }
+            }
+            .onDelete { offsets in
+                var next = names
+                next.remove(atOffsets: offsets)
+                setShortcuts(next)
+            }
+            TextField("Name, as in the Shortcuts app", text: $newShortcut)
+                .plainInput()
+                .onSubmit(addShortcut)
+            Button("Add Shortcut", action: addShortcut)
+                .disabled(newShortcut.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } header: {
+            Text("Shortcuts it may open")
+        } footer: {
+            FooterText("Homebase opens only these, by name, and tells the brain only these names. Spell each one as it is in the Shortcuts app.")
+        }
+    }
+
+    private func addShortcut() {
+        let name = newShortcut.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        setShortcuts(model.vault.policy.allowedShortcuts + [name])
+        newShortcut = ""
+    }
+
+    private func setShortcuts(_ names: [String]) {
+        model.update { $0.policy.setAllowedShortcuts(names) }
     }
 }
 

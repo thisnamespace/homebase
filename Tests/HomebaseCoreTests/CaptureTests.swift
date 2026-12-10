@@ -61,7 +61,7 @@ struct CaptureTests {
     /// Everything allowed, every action set to "Allow and tell me", cloud brains allowed to act:
     /// a capture still waits for a tap.
     static var wideOpen: AccessPolicy {
-        var policy = AccessPolicy()
+        var policy = AccessPolicy(allowedShortcuts: ["Holiday mode"])
         policy.set(Grant(access: .read), for: .capture)
         for connector in ConnectorID.allCases where connector != .capture {
             var approvals: [String: Approval] = [:]
@@ -73,7 +73,8 @@ struct CaptureTests {
 
     @Test(arguments: ToolDescriptor.all.map(\.id))
     func captureActionsAlwaysWaitForATap(tool: String) {
-        let action = ProposedAction(tool: tool, arguments: [:])
+        // shortcuts.run only opens a listed Shortcut, so it names one that is.
+        let action = ProposedAction(tool: tool, arguments: tool == "shortcuts.run" ? ["name": "Holiday mode"] : [:])
         let decision = ActionValidator.decide(action, policy: Self.wideOpen, from: .capture)
         #expect(decision == .needsConfirmation)
         // The same action from Apple's model would run, so it is the capture mark that holds it.

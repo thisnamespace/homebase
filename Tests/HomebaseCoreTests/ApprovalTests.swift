@@ -62,11 +62,12 @@ struct ApprovalTests {
     /// Deletes, and later anything that leaves the house, can't be set to run without asking.
     @Test(arguments: ToolDescriptor.all.filter(\.alwaysConfirm))
     func fixedLimitsCannotBeLifted(tool: ToolDescriptor) {
-        var policy = AccessPolicy()
+        // shortcuts.run only opens a Shortcut on the user's list, so the test names one that is.
+        var policy = AccessPolicy(allowedShortcuts: ["Holiday mode"])
         policy.set(Grant(access: .readWrite, cloudVisibility: .summary, approvals: [tool.id: .allowAndTell], cloudMayAct: true),
                    for: tool.connector)
         #expect(policy.grant(for: tool.connector).approval(for: tool.id) == .ask)
-        let action = ProposedAction(tool: tool.id, arguments: [:])
+        let action = ProposedAction(tool: tool.id, arguments: tool.id == "shortcuts.run" ? ["name": "Holiday mode"] : [:])
         for proposer in [Proposer.onDeviceBrain, .cloudBrain, .skill, .macApp] {
             #expect(ActionValidator.decide(action, policy: policy, from: proposer) == .needsConfirmation)
         }

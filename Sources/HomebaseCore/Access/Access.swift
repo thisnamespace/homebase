@@ -136,12 +136,16 @@ public struct Grant: Codable, Sendable, Hashable {
 /// All grants, keyed by connector. A connector with no entry is off.
 public struct AccessPolicy: Codable, Sendable, Hashable {
     public private(set) var grants: [ConnectorID: Grant]
+    /// The Shortcuts the user named in Settings. `shortcuts.run` opens only these, by name.
+    public private(set) var allowedShortcuts: [String]
 
-    public init(grants: [ConnectorID: Grant] = [:]) {
+    public init(grants: [ConnectorID: Grant] = [:], allowedShortcuts: [String] = []) {
         self.grants = grants
+        self.allowedShortcuts = []
+        setAllowedShortcuts(allowedShortcuts)
     }
 
-    enum CodingKeys: String, CodingKey { case grants }
+    enum CodingKeys: String, CodingKey { case grants, allowedShortcuts }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -157,6 +161,24 @@ public struct AccessPolicy: Codable, Sendable, Hashable {
             grants[connector] = next
         }
         self.grants = grants
+        allowedShortcuts = []
+        setAllowedShortcuts(try c.decodeIfPresent([String].self, forKey: .allowedShortcuts) ?? [])
+    }
+
+    /// Keeps each name once, trimmed, in the order given. Blank names are dropped.
+    public mutating func setAllowedShortcuts(_ names: [String]) {
+        var kept: [String] = []
+        for name in names.map({ $0.trimmingCharacters(in: .whitespacesAndNewlines) }) where !name.isEmpty {
+            if !kept.contains(where: { $0.caseInsensitiveCompare(name) == .orderedSame }) { kept.append(name) }
+        }
+        allowedShortcuts = kept
+    }
+
+    /// The name as the user typed it, if it is on their list. Case doesn't matter; spelling does.
+    public func allowedShortcut(named name: String) -> String? {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return nil }
+        return allowedShortcuts.first { $0.caseInsensitiveCompare(name) == .orderedSame }
     }
 
     /// The grant as it applies. The caps are applied here as well as in `set`, so a vault
