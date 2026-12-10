@@ -81,10 +81,10 @@ Plan: `docs/plans/photos-and-cleanup.md`. **Agreed**: Michael accepted all 9 rec
 
 ## 4. Email
 
-Plan: `docs/plans/email.md`. **Waiting on Michael** for its 7 decisions, and for him to create a Google Cloud project with an iOS OAuth client and the "Personal" audience. Steps 4.1 to 4.3 need no Google setup and can start once he has agreed the design. Branches `feat/mail-1-rules` and so on.
+Plan: `docs/plans/email.md`. Its 7 decisions were agreed on 10 Dec 2026: all the recommendations. **Waiting on Michael** for him to create a Google Cloud project with an iOS OAuth client and the "Personal" audience. Steps 4.1 to 4.3 need no Google setup and can start once he has agreed the design. Branches `feat/mail-1-rules` and so on.
 
-- [ ] 4.1 Core: mail types, and the rule that anything from an email always waits for a tap.
-- [x] 4.2 Core: PKCE and Google OAuth requests, all through `NetworkGuard`. #25, **In review**.
+- [x] 4.1 Core: mail types, and the rule that anything from an email always waits for a tap. #22, **In review**.
+- [x] 4.2 Core: PKCE and Google OAuth requests, all through `NetworkGuard`. #25, **Done**.
 - [ ] 4.3 Core: finding dates, sender checks, the forged-sender test.
 - [ ] 4.4 On-device extraction with Apple's model behind `#available`. The model gets no tools.
 - [ ] 4.5 Clean-up: newsletter groups, archive in approved batches, one-click unsubscribe.

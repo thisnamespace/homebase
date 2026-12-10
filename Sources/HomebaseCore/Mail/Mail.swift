@@ -1,0 +1,122 @@
+import Foundation
+
+// Email, read live from the provider and held only in memory (rule 6).
+// None of these types is Codable, so none of them can be written into the vault by accident.
+// The vault keeps only the ids of messages the user has dealt with: see `Vault.handledMailIDs`.
+
+/// What the provider says about the sender, from the message's `Authentication-Results` header.
+public enum MailSenderCheck: Sendable, Hashable {
+    /// DMARC passed: the From address is the sender's own.
+    case passed
+    /// DMARC failed, or the header says nothing about it.
+    case notVerified
+
+    public var label: String {
+        switch self {
+        case .passed: "Sender checked by Gmail"
+        case .notVerified: "Sender not verified"
+        }
+    }
+}
+
+/// One message, as Homebase holds it in memory while it looks for dates. Never stored.
+public struct MailSummary: Sendable, Hashable, Identifiable {
+    /// The provider's message id.
+    public var id: String
+    /// The real address in From, shown on every card.
+    public var fromAddress: String
+    /// The display name in From. It can say anything, so it is never shown on its own.
+    public var fromName: String?
+    public var subject: String
+    public var date: Date
+    /// The provider's short preview of the body.
+    public var snippet: String
+    /// The plain-text body, when Homebase fetched it.
+    public var body: String?
+    public var senderCheck: MailSenderCheck
+
+    public init(id: String, fromAddress: String, fromName: String? = nil, subject: String, date: Date,
+                snippet: String, body: String? = nil, senderCheck: MailSenderCheck = .notVerified) {
+        self.id = id
+        self.fromAddress = fromAddress
+        self.fromName = fromName
+        self.subject = subject
+        self.date = date
+        self.snippet = snippet
+        self.body = body
+        self.senderCheck = senderCheck
+    }
+
+    /// "Name <address>", or just the address, so a forged display name can't hide where it came from.
+    public var sender: String {
+        guard let name = fromName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty else { return fromAddress }
+        return "\(name) <\(fromAddress)>"
+    }
+
+    /// For the brain's context. Titles and times means sender, subject and date: the snippet and
+    /// body sit in `detail`, which `ContextGate` drops at that level. Cloud brains see no mail at
+    /// all for now (the Gmail manifest's cloud ceiling is Nothing).
+    public func contextItem(when: String) -> ContextItem {
+        let text = [snippet, body ?? ""].filter { !$0.isEmpty }.joined(separator: "\n")
+        return ContextItem(id: id, source: .gmail, title: "From \(sender): \(subject)", when: when,
+                           detail: text.isEmpty ? nil : text)
+    }
+}
+
+/// Where a suggestion came from, shown on its card so the user can judge it.
+public struct MailProvenance: Sendable, Hashable {
+    public var messageID: String
+    public var fromAddress: String
+    public var senderCheck: MailSenderCheck
+    public var snippet: String
+
+    public init(messageID: String, fromAddress: String, senderCheck: MailSenderCheck, snippet: String) {
+        self.messageID = messageID
+        self.fromAddress = fromAddress
+        self.senderCheck = senderCheck
+        self.snippet = snippet
+    }
+
+    public init(_ message: MailSummary) {
+        self.init(messageID: message.id, fromAddress: message.fromAddress, senderCheck: message.senderCheck,
+                  snippet: message.snippet)
+    }
+}
+
+/// An event Homebase found in an email. It is only ever a proposal: the user taps Add, checks the
+/// prefilled form and saves it. Suggestions are not kept between launches.
+public struct MailSuggestion: Sendable, Equatable, Identifiable {
+    public var id: String { provenance.messageID }
+    public var draft: EventDraft
+    public var provenance: MailProvenance
+
+    public init(draft: EventDraft, provenance: MailProvenance) {
+        self.draft = draft
+        self.provenance = provenance
+    }
+
+    /// The action this suggestion becomes. It is marked as from mail, so `ActionValidator`
+    /// always asks first. No links or attachments are carried over.
+    public var action: ProposedAction {
+        let iso = ISO8601DateFormatter()
+        return ProposedAction(tool: "calendar.create",
+                              arguments: ["title": draft.cleanTitle, "start": iso.string(from: draft.start),
+                                          "end": iso.string(from: draft.end)],
+                              fromMail: true)
+    }
+}
+
+public enum MailRule {
+    /// Every action a reply proposes, its facts to remember included as `memory.save`. When the
+    /// brain was shown any email, all of them are marked as from mail, so each one waits for a tap
+    /// and nothing from a message reaches the calendar or the vault without the user.
+    public static func actions(in reply: BrainReply, shown context: [ContextItem]) -> [ProposedAction] {
+        let sawMail = context.contains { $0.source == .gmail }
+        let all = reply.actions + reply.memories.map { ProposedAction(tool: "memory.save", arguments: ["text": $0]) }
+        return all.map { action in
+            var action = action
+            if sawMail { action.fromMail = true }
+            return action
+        }
+    }
+}

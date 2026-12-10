@@ -63,26 +63,33 @@ public struct ProposedAction: Codable, Sendable, Hashable, Identifiable {
     public var id: UUID
     public var tool: String
     public var arguments: [String: String]
+    /// True when the action came from an email, or from a brain that was shown one.
+    /// Such actions always wait for the user, whatever the grant says.
+    public var fromMail: Bool
 
-    public init(id: UUID = UUID(), tool: String, arguments: [String: String]) {
+    public init(id: UUID = UUID(), tool: String, arguments: [String: String], fromMail: Bool = false) {
         self.id = id
         self.tool = tool
         self.arguments = arguments
+        self.fromMail = fromMail
     }
 
-    enum CodingKeys: String, CodingKey { case tool, arguments }
+    enum CodingKeys: String, CodingKey { case tool, arguments, fromMail }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = UUID()
         tool = try container.decode(String.self, forKey: .tool)
         arguments = try container.decodeIfPresent([String: String].self, forKey: .arguments) ?? [:]
+        // A brain can only set this, never clear it: `MailRule.actions` marks the reply after it is parsed.
+        fromMail = try container.decodeIfPresent(Bool.self, forKey: .fromMail) ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(tool, forKey: .tool)
         try container.encode(arguments, forKey: .arguments)
+        if fromMail { try container.encode(true, forKey: .fromMail) }
     }
 }
 
@@ -103,6 +110,8 @@ public enum ActionValidator {
             let name = ConnectorManifest.manifest(for: tool.connector).name
             return .denied("\(name) is not set to allow this")
         }
+        // Anything that came from an email waits for a tap, from every brain and the Mac connector.
+        if action.fromMail { return .needsConfirmation }
         if tool.alwaysConfirm || (tool.effect == .write && policy.grant(for: tool.connector).confirmWrites) {
             return .needsConfirmation
         }
