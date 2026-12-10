@@ -327,6 +327,19 @@ struct BriefingSettingsView: View {
                 FooterText(explanation(for: briefing.level))
             }
 
+            Section {
+                ForEach(NudgeKind.allCases, id: \.self) { kind in
+                    Toggle(kind.label, isOn: Binding(
+                        get: { model.vault.nudges.isOn(kind) },
+                        set: { on in Task { await model.setNudge(kind, on: on) } }
+                    ))
+                }
+            } header: {
+                Text("Nudges")
+            } footer: {
+                FooterText(nudgeExplanation(for: briefing.level))
+            }
+
             if model.vault.policy.grant(for: .calendar).access < .read {
                 Section {
                     Text("Calendars are off in Connections, so there's nothing to brief on yet.")
@@ -348,6 +361,19 @@ struct BriefingSettingsView: View {
             }
         }
         .navigationTitle("Briefing")
+    }
+
+    private func nudgeExplanation(for level: BriefingLevel) -> String {
+        let what = "A clash that wasn't there before, chores past their date, or a birthday in the next 3 days with nothing else planned. "
+            + "Each comes once, at the morning notification time, and is worked out when you open Homebase."
+        switch level {
+        case .off:
+            return what + " With Show set to Off, no nudge is sent."
+        case .summary:
+            return what + " At counts only, no titles or names."
+        case .details:
+            return what + " With titles and names, as in the briefing."
+        }
     }
 
     private func explanation(for level: BriefingLevel) -> String {
