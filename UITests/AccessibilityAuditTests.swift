@@ -15,11 +15,20 @@ final class AccessibilityAuditTests: XCTestCase {
 
         // Collects every finding on every tab, so one run shows the whole list.
         var findings: [String] = []
-        for tab in ["Today", "To do", "Board", "Ask", "Settings"] {
+        let tabs = ["Today", "To do", "Board", "Ask", "Settings"]
+        for tab in tabs {
             open(tab, in: app)
+            // iPadOS draws the tab bar, and the audit reports one Dynamic Type finding per tab button
+            // there, with no element attached (issue #2: removing a tab removed one per screen).
+            // Homebase can't change those, so up to one per tab is allowed; any more still fails.
+            var tabBarFindings = 0
             try app.performAccessibilityAudit { issue in
                 // WCAG 1.4.3 exempts inactive controls from contrast, such as Ask while the question is empty.
                 if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
+                if issue.auditType == .dynamicType, issue.element == nil, tabBarFindings < tabs.count {
+                    tabBarFindings += 1
+                    return true
+                }
                 findings.append("\(tab): \(issue.compactDescription) on \(self.describe(issue.element))")
                 return true
             }
