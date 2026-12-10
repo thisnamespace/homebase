@@ -88,7 +88,7 @@ Plan: `docs/plans/photos-and-cleanup.md`. **Agreed**: Michael accepted all 9 rec
 - [x] 3.2 Screenshots and bursts. #27, **In review**.
 - [x] 3.3 Near-duplicates and blur. Measure scan time on Michael's phone and put the number in the pull request. #31, **In review**.
 - [ ] 3.4 Look up by date, place, type, text and labels.
-- [x] 3.5 Share, with location removed by default. **In review**.
+- [x] 3.5 Share, with location removed by default. #43, **In review**.
 - [ ] 3.6 Calendar and reminder clean-up: duplicate events, stale calendars, old completed reminders, empty lists. Find out on the phone whether iOS lets an app delete a subscribed calendar.
 
 ## 4. Email
