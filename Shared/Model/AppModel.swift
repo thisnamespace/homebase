@@ -25,11 +25,35 @@ final class AppModel {
         let summary: String
         /// Where it came from when not your own question: a skill's name, or an AI app on the Mac.
         let from: String?
+        /// Who proposed it. The grant is checked again on Confirm, for the same proposer.
+        var proposer: Proposer = .onDeviceBrain
     }
+
+    /// How to take back a change made without asking. Held in memory only, for `undoWindow`.
+    enum UndoStep {
+        case removeEvent(id: String)
+        case removeReminder(id: String)
+        case reopenReminder(id: String)
+        case forgetMemory(id: UUID)
+    }
+
+    /// A change made under "Allow and tell me", shown in Ask with an Undo button.
+    struct DoneForYou: Identifiable {
+        let id = UUID()
+        let summary: String
+        let undo: UndoStep?
+        let record: ActionRecord.ID
+        let date = Date()
+    }
+
+    /// How long a change made without asking can be undone from Ask.
+    static let undoWindow: TimeInterval = 5 * 60
 
     struct AskResult {
         var reply: String
         var done: [String] = []
+        /// Changes made without asking, each with its Undo.
+        var doneForYou: [DoneForYou] = []
         var refused: [String] = []
         var proposedSkills = 0
         var sentTo: String?
@@ -41,6 +65,8 @@ final class AppModel {
     /// Open reminders and those ticked off today. Held in memory only while unlocked.
     private(set) var reminders: [FamilyReminder] = []
     var pending: [PendingAction] = []
+    /// Ids of changes made without asking that were undone in this session.
+    private(set) var undone: Set<DoneForYou.ID> = []
     /// The conversation in Ask. In memory only, cleared on lock: never written to the vault (rule 6).
     private(set) var conversation = Conversation()
     /// What happened on each of your turns, for the thread in Ask. Cleared with the conversation.
@@ -105,6 +131,7 @@ final class AppModel {
         events = []
         reminders = []
         pending = []
+        undone = []
         newConversation()
         state = .locked
         syncConnector()
@@ -381,12 +408,23 @@ final class AppModel {
             // A skill may only use the actions it was approved with, and its writes always wait for you.
             actions = actions.filter { skill.draft.tools.contains($0.tool) }
         }
+        let proposer: Proposer = skill != nil ? .skill : (vault.brain.kind == .onDevice ? .onDeviceBrain : .cloudBrain)
         for action in actions {
-            switch ActionValidator.decide(action, policy: vault.policy) {
+            switch ActionValidator.decide(action, policy: vault.policy, from: proposer) {
             case .run where skill == nil:
-                do { result.done.append(try await perform(action)) } catch { result.refused.append(error.localizedDescription) }
+                do { result.done.append(try await perform(action).message) } catch { result.refused.append(error.localizedDescription) }
+            case .runAndTell:
+                do {
+                    let outcome = try await perform(action)
+                    let record = ActionRecord(tool: action.tool, by: vault.brain.kind.name)
+                    update { $0.record(record) }
+                    result.doneForYou.append(DoneForYou(summary: outcome.message, undo: outcome.undo, record: record.id))
+                } catch {
+                    result.refused.append(error.localizedDescription)
+                }
             case .run, .needsConfirmation:
-                pending.append(PendingAction(action: action, summary: Self.describe(action), from: skill.map { "Skill: " + $0.draft.name }))
+                pending.append(PendingAction(action: action, summary: Self.describe(action),
+                                             from: skill.map { "Skill: " + $0.draft.name }, proposer: proposer))
             case .denied(let reason):
                 result.refused.append(reason)
             }
@@ -401,41 +439,80 @@ final class AppModel {
     func confirm(_ item: PendingAction) async -> String {
         pending.removeAll { $0.id == item.id }
         // Check again: the grant may have changed since the brain asked.
-        if case .denied(let reason) = ActionValidator.decide(item.action, policy: vault.policy) { return reason }
-        do { return try await perform(item.action) } catch { return error.localizedDescription }
+        if case .denied(let reason) = ActionValidator.decide(item.action, policy: vault.policy, from: item.proposer) { return reason }
+        do { return try await perform(item.action).message } catch { return error.localizedDescription }
     }
 
     /// The Clean up screen's button. It is the person's own tap, so it counts as the confirm that
     /// `photos.delete` always needs; the grant is still checked, and Photos then asks as well.
     func movePhotosToRecentlyDeleted(_ ids: [String]) async -> String {
         let action = ProposedAction(tool: "photos.delete", arguments: ["photoIDs": ids.joined(separator: ",")])
-        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy) { return reason }
-        do { return try await perform(action) } catch { return error.localizedDescription }
+        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { return reason }
+        do { return try await perform(action).message } catch { return error.localizedDescription }
     }
 
     func skip(_ item: PendingAction) {
         pending.removeAll { $0.id == item.id }
     }
 
-    private func perform(_ action: ProposedAction) async throws -> String {
+    /// Undoes a change made without asking, within `undoWindow`. Returns what happened.
+    func undo(_ item: DoneForYou) async -> String {
+        guard !undone.contains(item.id) else { return "Already undone." }
+        guard Date().timeIntervalSince(item.date) <= Self.undoWindow, let step = item.undo else {
+            return "This can no longer be undone here. Change it in the app it's in."
+        }
+        do {
+            switch step {
+            case .removeEvent(let id): try sources.removeEvent(id: id)
+            case .removeReminder(let id): try sources.deleteReminder(id: id)
+            case .reopenReminder(let id): try sources.setReminder(id: id, done: false)
+            case .forgetMemory(let id): update { $0.memory.removeAll { $0.id == id } }
+            }
+        } catch {
+            return error.localizedDescription
+        }
+        undone.insert(item.id)
+        update { $0.markUndone(item.record) }
+        Task { await refresh() }
+        return "Undone."
+    }
+
+    func canUndo(_ item: DoneForYou, at now: Date = Date()) -> Bool {
+        item.undo != nil && !undone.contains(item.id) && now.timeIntervalSince(item.date) <= Self.undoWindow
+    }
+
+    func clearActionLog() { update { $0.clearActionLog() } }
+
+    private func perform(_ action: ProposedAction) async throws -> (message: String, undo: UndoStep?) {
         let message: String
+        var undo: UndoStep?
         switch action.tool {
-        case "calendar.create": message = try sources.createEvent(action.arguments, personTags: vault.personTags)
+        case "calendar.create":
+            let made = try sources.createEvent(action.arguments, personTags: vault.personTags)
+            message = made.message
+            undo = made.id.map { .removeEvent(id: $0) }
         case "calendar.delete": message = try sources.deleteEvent(action.arguments)
-        case "reminders.create": message = try sources.createReminder(action.arguments)
-        case "reminders.complete": message = try sources.completeReminder(action.arguments)
+        case "reminders.create":
+            let made = try sources.createReminder(action.arguments)
+            message = made.message
+            undo = .removeReminder(id: made.id)
+        case "reminders.complete":
+            message = try sources.completeReminder(action.arguments)
+            undo = action.arguments["reminderID"].map { .reopenReminder(id: $0) }
         case "memory.save":
             let text = action.arguments["text"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             guard !text.isEmpty else { throw DeviceSourceError.badArgument("fact") }
-            update { $0.memory.append(MemoryItem(text: text, origin: .brain)) }
+            let item = MemoryItem(text: text, origin: .brain)
+            update { $0.memory.append(item) }
             message = "Remembered: \(text)"
+            undo = .forgetMemory(id: item.id)
         case "photos.find": message = try await photos.find(action.arguments)
         case "photos.delete": message = try await photos.delete(ids: Self.photoIDs(action.arguments))
         default:
             throw DeviceSourceError.badArgument("action")
         }
         Task { await refresh() }
-        return message
+        return (message, undo)
     }
 
     static func describe(_ action: ProposedAction) -> String {
@@ -514,9 +591,9 @@ final class AppModel {
         return snapshot
     }
 
-    /// An AI app's proposal always waits for you, whatever "ask before every change" says.
+    /// An AI app's proposal always waits for you, whatever the approval choices say (rule 8).
     func queueFromConnector(_ action: ProposedAction) -> String {
-        pending.append(PendingAction(action: action, summary: Self.describe(action), from: "An AI app on this Mac"))
+        pending.append(PendingAction(action: action, summary: Self.describe(action), from: "An AI app on this Mac", proposer: .macApp))
         return "Queued in Homebase. The family will see it under Waiting for you and can confirm or skip it."
     }
 

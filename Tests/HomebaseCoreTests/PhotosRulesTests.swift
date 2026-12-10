@@ -98,22 +98,22 @@ struct PhotosRulesTests {
     @Test(arguments: [true, false])
     func deleteWaitsForConfirmWhateverTheSwitch(confirmWrites: Bool) {
         var policy = AccessPolicy()
-        policy.set(Grant(access: .readWrite, cloudVisibility: .summary, confirmWrites: confirmWrites), for: .photos)
-        #expect(ActionValidator.decide(Self.delete, policy: policy) == .needsConfirmation)
+        policy.set(Grant(access: .readWrite, cloudVisibility: .summary, approvals: confirmWrites ? [:] : ["photos.delete": .allowAndTell]), for: .photos)
+        #expect(ActionValidator.decide(Self.delete, policy: policy, from: .onDeviceBrain) == .needsConfirmation)
     }
 
     @Test func deleteNeedsReadAndWrite() {
         var policy = AccessPolicy()
-        #expect(ActionValidator.decide(Self.delete, policy: policy) == .denied("Photos is not set to allow this"))
+        #expect(ActionValidator.decide(Self.delete, policy: policy, from: .onDeviceBrain) == .denied("Photos is not set to allow this"))
         policy.set(Grant(access: .read), for: .photos)
-        #expect(ActionValidator.decide(Self.delete, policy: policy) == .denied("Photos is not set to allow this"))
+        #expect(ActionValidator.decide(Self.delete, policy: policy, from: .onDeviceBrain) == .denied("Photos is not set to allow this"))
     }
 
     @Test func otherWritesStillFollowTheSwitch() {
         var policy = AccessPolicy()
-        policy.set(Grant(access: .readWrite, confirmWrites: false), for: .calendar)
+        policy.set(Grant(access: .readWrite, approvals: ["calendar.create": .allowAndTell]), for: .calendar)
         let create = ProposedAction(tool: "calendar.create", arguments: ["title": "Swimming"])
-        #expect(ActionValidator.decide(create, policy: policy) == .run)
+        #expect(ActionValidator.decide(create, policy: policy, from: .onDeviceBrain) == .runAndTell)
     }
 
     @Test func brainHearsOfPhotosToolsOnlyWhenAllowed() {
@@ -132,7 +132,7 @@ struct PhotosRulesTests {
 
     @Test func aiAppsOnTheMacCanOnlyQueueADelete() async throws {
         var policy = AccessPolicy()
-        policy.set(Grant(access: .readWrite, cloudVisibility: .summary, confirmWrites: false), for: .photos)
+        policy.set(Grant(access: .readWrite, cloudVisibility: .summary, approvals: ["photos.delete": .allowAndTell]), for: .photos)
         let source = FakeSource(ConnectorSnapshot(enabled: true, policy: policy))
         let line = #"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"homebase_propose_action","arguments":{"tool":"photos.delete","arguments":{"photoIDs":"p1,p2"}}}}"#
         let reply = try #require(await MCPHandler(source: source).handle(line))

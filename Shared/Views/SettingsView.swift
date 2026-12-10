@@ -73,6 +73,7 @@ struct SettingsView: View {
                     NavigationLink("People") { PeopleView() }
                     NavigationLink("Memory") { MemoryView() }
                     NavigationLink("Sent log") { LedgerView() }
+                    NavigationLink("Done without asking") { ActionLogView() }
                 } footer: {
                     FooterText(hostsText)
                 }
@@ -210,6 +211,11 @@ struct ConnectorView: View {
     @Environment(AppModel.self) private var model
     let manifest: ConnectorManifest
 
+    /// The changes the brain may propose for this source, each with its own approval choice.
+    private var writeTools: [ToolDescriptor] {
+        ToolDescriptor.all.filter { $0.connector == manifest.id && $0.effect == .write }
+    }
+
     var body: some View {
         let grant = model.vault.policy.grant(for: manifest.id)
         let ready = manifest.status == .ready
@@ -233,18 +239,40 @@ struct ConnectorView: View {
                     ForEach(AccessLevel.allCases, id: \.self) { Text($0.label).tag($0) }
                 }
                 .disabled(!ready)
-
-                if grant.access == .readWrite {
-                    Toggle("Ask before every change", isOn: Binding(
-                        get: { grant.confirmWrites },
-                        set: { value in
-                            var next = grant
-                            next.confirmWrites = value
-                            Task { await model.setGrant(next, for: manifest.id) }
-                        }))
-                }
             } footer: {
                 FooterText(ready ? "Off means Homebase doesn't read it at all." : "This connection is planned for a later version.")
+            }
+
+            if grant.access == .readWrite && !writeTools.isEmpty {
+                Section {
+                    ForEach(writeTools) { tool in
+                        Picker(tool.summary, selection: Binding(
+                            get: { grant.approval(for: tool.id) },
+                            set: { choice in
+                                var next = grant
+                                next.approvals[tool.id] = choice == .ask ? nil : choice
+                                Task { await model.setGrant(next, for: manifest.id) }
+                            })) {
+                            // Deletes and anything that leaves the house always ask (rule 4).
+                            ForEach(tool.mayRunWithoutAsking ? Approval.allCases : [.ask, .never], id: \.self) {
+                                Text($0.label).tag($0)
+                            }
+                        }
+                    }
+                    if writeTools.contains(where: { grant.approval(for: $0.id) == .allowAndTell }) {
+                        Toggle("Cloud brains may too", isOn: Binding(
+                            get: { grant.cloudMayAct },
+                            set: { value in
+                                var next = grant
+                                next.cloudMayAct = value
+                                Task { await model.setGrant(next, for: manifest.id) }
+                            }))
+                    }
+                } header: {
+                    Text("When the brain proposes a change")
+                } footer: {
+                    FooterText("Allow and tell me makes the change, then shows it in Ask with Undo for 5 minutes. It applies to Apple's on-device model unless you let cloud brains too. Deletes, anything from an email, skills and AI apps on a Mac always wait for you.")
+                }
             }
 
             if manifest.id == .photos && grant.access > .off {
@@ -499,3 +527,31 @@ struct ConnectorHelpView: View {
     }
 }
 #endif
+
+/// Changes made under "Allow and tell me". Like the Sent log: what happened, never what it was about.
+struct ActionLogView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        List {
+            if model.vault.actionLog.isEmpty {
+                EmptyState(title: "Nothing yet", systemImage: "checkmark.circle",
+                           message: "Every change the brain makes without asking is listed here. Choose which changes may run without asking in Settings, Connections.")
+            }
+            ForEach(model.vault.actionLog) { record in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(record.summary).font(.headline)
+                    Text(record.undone ? "\(record.by). Undone" : record.by)
+                    Text(record.date, format: .dateTime).font(.footnote)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .navigationTitle("Done without asking")
+        .toolbar {
+            if !model.vault.actionLog.isEmpty {
+                Button("Clear") { model.clearActionLog() }
+            }
+        }
+    }
+}

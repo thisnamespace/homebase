@@ -14,9 +14,12 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
     public let summary: String
     /// Argument names and what they hold, shown to the brain in its instructions.
     public let arguments: [String: String]
-    /// Always waits for the user's Confirm tap, even with "Ask before every change" off,
-    /// and whichever brain or AI app proposed it. For deletes that are hard to undo.
+    /// Always waits for the user's Confirm tap, whatever their approval choice, and whichever
+    /// brain or AI app proposed it. Rule 4: deletes, and anything that leaves the house.
     public let alwaysConfirm: Bool
+
+    /// True when the user may choose "Allow and tell me" for this action.
+    public var mayRunWithoutAsking: Bool { effect == .write && !alwaysConfirm }
 
     init(id: String, connector: ConnectorID, effect: ToolEffect, summary: String,
          arguments: [String: String], alwaysConfirm: Bool = false) {
@@ -34,7 +37,8 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
                        arguments: ["title": "text", "start": "ISO 8601 date and time", "end": "ISO 8601 date and time",
                                    "person": "optional family member's name"]),
         ToolDescriptor(id: "calendar.delete", connector: .calendar, effect: .write,
-                       summary: "Delete an event", arguments: ["eventID": "id from the context"]),
+                       summary: "Delete an event", arguments: ["eventID": "id from the context"],
+                       alwaysConfirm: true),
         ToolDescriptor(id: "reminders.create", connector: .reminders, effect: .write,
                        summary: "Add a reminder",
                        arguments: ["title": "text", "due": "optional ISO 8601 date and time", "list": "optional list name"]),
@@ -93,28 +97,53 @@ public struct ProposedAction: Codable, Sendable, Hashable, Identifiable {
     }
 }
 
+/// Who proposed an action. "Allow and tell me" depends on it.
+public enum Proposer: Sendable, Equatable {
+    /// Apple's model on this device.
+    case onDeviceBrain
+    /// Claude, ChatGPT, Gemini or Ollama, through the user's key or host.
+    case cloudBrain
+    /// A skill the user approved. Its writes always wait.
+    case skill
+    /// An AI app using Homebase as a connector on the Mac. Always waits (rule 8).
+    case macApp
+}
+
 public enum ActionDecision: Sendable, Equatable {
+    /// A read: runs, and the answer goes back to the brain.
     case run
+    /// A write the user chose to allow: runs, then Homebase says what it did and offers undo.
+    case runAndTell
     case needsConfirmation
     case denied(String)
 }
 
 public enum ActionValidator {
     /// Decides what happens to an action the brain proposed. Unknown tools and anything
-    /// above the user's grant are refused, whatever the brain says.
-    public static func decide(_ action: ProposedAction, policy: AccessPolicy) -> ActionDecision {
+    /// above the user's grant are refused, whatever the brain says. Rule 4.
+    public static func decide(_ action: ProposedAction, policy: AccessPolicy, from proposer: Proposer) -> ActionDecision {
         guard let tool = ToolDescriptor.descriptor(action.tool) else {
             return .denied("Unknown action \(action.tool)")
         }
+        let name = ConnectorManifest.manifest(for: tool.connector).name
         guard policy.allows(tool.effect, on: tool.connector) else {
-            let name = ConnectorManifest.manifest(for: tool.connector).name
             return .denied("\(name) is not set to allow this")
         }
-        // Anything that came from an email waits for a tap, from every brain and the Mac connector.
-        if action.fromMail { return .needsConfirmation }
-        if tool.alwaysConfirm || (tool.effect == .write && policy.grant(for: tool.connector).confirmWrites) {
-            return .needsConfirmation
+        let grant = policy.grant(for: tool.connector)
+        if tool.effect == .write && grant.approval(for: tool.id) == .never {
+            return .denied("\(name) is set to never allow this")
         }
-        return .run
+        // The fixed limits (rule 4). Anything from an email waits for a tap, reads included.
+        if action.fromMail { return .needsConfirmation }
+        guard tool.effect == .write else { return .run }
+        // Deletes and anything that leaves the house, and anything from a skill or an AI app
+        // on the Mac, wait for a tap whatever the choice says.
+        if !tool.mayRunWithoutAsking { return .needsConfirmation }
+        switch proposer {
+        case .skill, .macApp: return .needsConfirmation
+        case .cloudBrain where !grant.cloudMayAct: return .needsConfirmation
+        case .onDeviceBrain, .cloudBrain: break
+        }
+        return grant.approval(for: tool.id) == .allowAndTell ? .runAndTell : .needsConfirmation
     }
 }

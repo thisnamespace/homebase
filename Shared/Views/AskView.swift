@@ -117,6 +117,8 @@ struct ConversationThread: View {
                                 .accessibilityLabel("Homebase: \(result.reply.isEmpty ? "No answer." : result.reply)")
                             // By position: the same message can come back twice, such as two unusable facts.
                             ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
+                            // Made without asking, because the user chose "Allow and tell me".
+                            ForEach(result.doneForYou) { DoneForYouRow(item: $0) }
                             ForEach(Array(result.refused.enumerated()), id: \.offset) { Label("Not allowed: \($0.element)", systemImage: "nosign") }
                             if result.proposedSkills > 0 {
                                 Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Settings, Skills.")
@@ -319,3 +321,24 @@ struct MicButton: View {
     }
 }
 #endif
+
+/// A change Homebase made without asking, with Undo for `AppModel.undoWindow`.
+struct DoneForYouRow: View {
+    @Environment(AppModel.self) private var model
+    let item: AppModel.DoneForYou
+    @State private var outcome: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Done without asking: \(item.summary)", systemImage: "checkmark.circle")
+            if let outcome {
+                Text(outcome).font(.footnote)
+            } else if model.canUndo(item) {
+                Button("Undo") {
+                    Task { outcome = await model.undo(item) }
+                }
+                .buttonStyle(.bordered)
+            }
+        }
+    }
+}
