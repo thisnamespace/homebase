@@ -17,6 +17,7 @@ Working title. Status: builds in CI for all three with Xcode 27, and its tests r
 - Answers questions with a brain you pick: Apple's on-device model (the default), Claude, ChatGPT, Gemini with your own key, or Ollama on your home network.
 - Holds a conversation in Ask, so you can follow up ("And Saturday?"). The conversation stays in memory and is cleared when Homebase locks; it is never saved, because the replies are made of calendar and reminder contents. If you change the brain or what it may read, the next question starts a fresh conversation, so nothing one brain saw reaches another.
 - Lets the brain propose changes (add an event, add or tick off a reminder, remember a fact). For each kind of change you choose: Ask each time (the default), Allow and tell me, or Never. Allow and tell me makes the change, shows it in Ask with Undo for 5 minutes, and lists it in Settings, Done without asking. It applies to Apple's on-device model unless you let cloud brains too. Deletes, anything from an email, skills and AI apps on a Mac always wait for your tap.
+- Acts for you with a tap: the brain can write a message or an email, share an event as an invite, or run one of your Shortcuts. Each source is off until you switch it on in Settings, Connections, and each action waits under Waiting for you, marked "Leaves this device". Confirm fills in iOS's own Messages or Mail sheet, or the share sheet, and nothing goes until you tap Send there. On the Mac an email opens in your mail app instead. Shortcuts opens only a Shortcut on the list you make in Settings.
 - Learns skills: routines the brain proposes, such as "every Sunday at 6pm, check next week for clashes". They are data, not code, and nothing runs until you approve it.
 - Keeps a memory of facts you or the brain add, which you can read and delete.
 - Adds events by hand with a plain form (the plus button on Today), on any phone, with no AI.
@@ -52,8 +53,12 @@ Every source starts switched off. For each one you choose what Homebase may do (
 | Reminders | Open reminders, those ticked off today, and lists | Reminders you add, change, tick off or delete on the To do tab, and those the brain proposes and you confirm or allow | Nothing. A list you share in Apple's Reminders app reaches the family through iCloud, as it does today |
 | Nudges | Events, the device's birthday calendar and chores, live, only while Homebase is unlocked | In the vault: which nudges are on, and hashed keys of the clashes seen and the nudges sent, with their times. No titles or names | Nothing. They are local notifications that iOS holds until the morning time |
 | Memory | Facts saved in Homebase | Facts you or the brain add | Nothing |
-| Photos | Dates, types, burst picks, favourite, hidden and edited marks of photos on this device, to find screenshots older than 30 days and the extra shots in bursts (Settings, Photos, Clean up). Whether a photo is on the device, by asking PhotoKit for its first bytes with downloads off; photos only in iCloud are counted and skipped, never downloaded. Full access is asked for; limited access works on the photos you chose. Later: places and small previews, for duplicates, blurry shots and look-up | Moves photos you confirm to Recently Deleted, and Photos asks too. Never a favourite, a hidden photo or a whole burst. A delete always waits for your tap, whatever you choose under "When the brain proposes a change" | Nothing. A cloud brain or AI app gets photo ids, dates and labels at most ("old screenshot", "burst extra"), never the photos, places or text in them. Nothing about your photos is kept: a scan lives only while Clean up is open. iCloud Photos syncs deletes as it does today |
+| Photos | Dates, types, burst picks, favourite, hidden and edited marks of photos on this device, to find screenshots older than 30 days and the extra shots in bursts (Settings, Photos, Clean up). For near-duplicates and blurry shots, a preview about 512 pixels across of each photo taken within 10 minutes of another, from this device only, measured on the device with Vision and a sharpness score while Clean up is open. Whether a photo is on the device, by asking PhotoKit for its first bytes with downloads off; photos only in iCloud are counted and skipped, never downloaded. Full access is asked for; limited access works on the photos you chose. Later: places, for look-up | Moves photos you confirm to Recently Deleted, and Photos asks too. Never a favourite, a hidden photo or a whole burst. A delete always waits for your tap, whatever you choose under "When the brain proposes a change" | Nothing. A cloud brain or AI app gets photo ids, dates and labels at most ("old screenshot", "burst extra"), never the photos, places or text in them. Nothing about your photos is kept: a scan, its previews and measures live only while Clean up is open. iCloud Photos syncs deletes as it does today |
 | Microphone (iPhone and iPad) | Your voice, only after you tap the mic in Ask and until you tap it again | Nothing: the text goes into the question box for you to check | Nothing. On iOS 26 and later, iOS may first need Apple's speech model for your language. Homebase asks before iOS downloads it; no audio or text is sent |
+| Messages | Nothing | Nothing. It fills in Messages' own sheet with the people and words the brain proposed, after you tap Confirm. iPhone and iPad only | Only when you tap Send in Messages. Homebase doesn't keep the message |
+| Mail | Nothing | Nothing. It fills in Mail's own sheet after you tap Confirm. Where the device can't send mail, and on the Mac, it opens a `mailto:` link in your mail app instead | Only when you send it from Mail or your mail app. Homebase doesn't keep the email |
+| Event invites | One event, live from Calendars by its id, when you confirm (Calendars must be on) | An invite file (.ics) with the title, times and place, never the notes, in a temporary folder. It is deleted when the share sheet closes | Only to the people and app you pick in the share sheet |
+| Shortcuts | Nothing | In the vault: the names of the Shortcuts you list in Settings, Connections, Shortcuts. The brain is told only those names | Nothing itself. After Confirm it opens the listed Shortcut by name, and the Shortcut does what you built it to do |
 | On-device brain | Your question, the conversation so far, and what Homebase can read | Nothing | Nothing |
 | Cloud brain (Claude, ChatGPT, Gemini) | Your question, the conversation so far, and only the sources you share with it | Nothing | To that provider's API, with your key. Each send is listed in Settings, Sent log, without its contents |
 | Ollama | As above | Nothing | To the address you type, on your home network |
@@ -133,6 +138,20 @@ Run `Homebase` on an iPhone or iPad with iOS 18 or later, or `HomebaseMac` on ma
 
 CI stopped building with Xcode 26 on 8 Dec 2026, so that version is no longer checked.
 
+### Share it through TestFlight
+
+TestFlight needs a paid Apple Developer Program membership. Builds installed from TestFlight last 90 days, rather than 7 from Xcode with a free account.
+
+1. In Xcode, Settings, Accounts, sign in with the Apple Account that holds the membership. Then pick that team (not "Personal Team") for `Homebase` and `HomebaseWidget`, and run `scripts/setup-mac.sh` again.
+2. In [App Store Connect](https://appstoreconnect.apple.com), Apps, add a new iOS app with the bundle id `com.thisnamespace.homebase`. The name must be unique on the App Store; the name on the home screen stays Homebase.
+3. Run `scripts/testflight.sh`. It archives the app with a new build number and uploads it. `scripts/testflight.sh --no-upload` stops after signing, to check it.
+4. In App Store Connect, TestFlight, answer the export compliance question for the build, then add testers:
+   - Internal testers are people in your App Store Connect team. They get builds straight away.
+   - External testers, such as family, get an email or a public link. Apple reviews the first build before they can install it.
+5. Each tester installs Apple's TestFlight app and taps the invitation.
+
+Each phone keeps its own encrypted data. Installing from TestFlight over a build from Xcode starts Homebase afresh on that phone, because the signing team is different.
+
 Core tests run anywhere Swift 6 runs:
 
 ```sh
@@ -156,7 +175,7 @@ swift test
 ## Later
 
 - Android: Gemini Nano now runs on recent Android flagships through ML Kit's Prompt API, so an Android app could keep the same on-device-first design.
-- Family, Gmail and Home Assistant connectors, and the rest of Photos: duplicates, blurry shots, look-up and sharing.
+- Family, Gmail and Home Assistant connectors, and the rest of Photos: look-up and sharing.
 
 ## Licence
 
