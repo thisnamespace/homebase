@@ -24,8 +24,9 @@ Working title. Status: builds in CI for all three with Xcode 27, and its tests r
 - Shows a Board: today and tomorrow in large type, one card per family member, clashes and reminders. On iPad it can keep the screen on.
 - On the Mac, lets AI apps such as Claude Desktop use Homebase as a connector (off by default, see below).
 - Gives a morning briefing as a notification and a home screen widget, worked out by plain code on the device. No AI and no push server.
-- Works with Siri: "What's on today in Homebase", "What's left to do in Homebase", "Add a family event in Homebase" and "Add a chore in Homebase". The app's name has to be in the phrase.
+- Works with Siri: "Talk to Homebase", "What's on today in Homebase", "What's left to do in Homebase", "Add a family event in Homebase" and "Add a chore in Homebase". The app's name has to be in the phrase.
 - Listens in Ask: tap the mic and speak. Speech is turned into text on the device, and Homebase refuses rather than send your voice to Apple's servers. It can read answers aloud with the device's own voice (Settings, Brain).
+- Hands-free on iPhone: when you speak in Ask, a pause sends what you said, the answer is read aloud, and Homebase listens again. Tap the mic to stop. It stops by itself after 8 seconds of silence, when Homebase locks, and when you leave the app. "Talk to Homebase" opens Homebase, unlocks it with Face ID and starts listening.
 
 ## Which phones
 

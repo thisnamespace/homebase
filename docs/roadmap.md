@@ -36,8 +36,8 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 
 ## 1. Finish what's in flight
 
-- [ ] **1.1 Conversation in Ask.** #17, **In review**. It conflicts with #16 in `AskView.swift`, which is now on `main`: merge `main` into `feat/conversation`, keep the mic and read-aloud in the thread layout, and re-run the checks.
-- [ ] **1.2 Hands-free voice.** **Ready** once 1.1 is merged. Branch `feat/hands-free-voice` from `main`. Commit 2d981fe on the Mac's `try/conversation-voice` is the starting point.
+- [x] **1.1 Conversation in Ask.** #17, **Done**. It conflicts with #16 in `AskView.swift`, which is now on `main`: merge `main` into `feat/conversation`, keep the mic and read-aloud in the thread layout, and re-run the checks.
+- [x] **1.2 Hands-free voice.** #20, **In review**. Includes "Talk to Homebase" in Siri, which Michael chose on 10 Dec: it opens Homebase, unlocks with Face ID and starts listening. Branch `feat/hands-free-voice` from `main`. Commit 2d981fe on the Mac's `try/conversation-voice` is the starting point.
   - A pause sends the question, the answer is read aloud, then it listens again. A tap stops it.
   - It never listens while Homebase is locked or in the background, and stops on lock.
   - Done when Michael has held a three-turn spoken conversation on his phone, and the pull request says on which brain.
