@@ -76,7 +76,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 - [ ] **2.7 Act for me with a tap.** **Ready** once 2.6 is merged. Agreed with Michael on 10 Dec 2026. Branch `feat/act-for-me`.
   - New sources, each off by default: Messages and Mail (iOS's compose sheets, filled in by Homebase, sent only when the user taps Send), event invites (share the event), and Shortcuts (opens a Shortcut from a list the user approved in Homebase). No new hosts: iOS sends messages and email as it does now.
   - Every one of these always waits for a tap (rule 4).
-- [x] **2.8 Continue in Claude.** #PR, **In review**. Branch `feat/continue-in-claude`.
+- [x] **2.8 Continue in Claude.** #39, **In review**. Branch `feat/continue-in-claude`.
   - Michael wants Claude on his subscription, not an API key. Anthropic doesn't let other apps sign in with a Claude subscription, so on the iPhone the route is a hand-over: a button in Ask shares the question, the conversation and the context allowed for cloud brains into the Claude app, which answers there. On the Mac the route is the connector (2.1).
   - What Claude proposes comes back only if the user pastes it into Homebase, where it becomes a proposal like any other.
 
