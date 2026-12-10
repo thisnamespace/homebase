@@ -63,6 +63,12 @@ final class DeviceSources {
         return result.sorted { ($0.account, $0.title) < ($1.account, $1.title) }
     }
 
+    /// The device's birthday calendars, from Contacts. Only their identifiers, for birthday nudges.
+    func birthdayCalendarIDs() -> Set<String> {
+        guard calendarAllowed else { return [] }
+        return Set(store.calendars(for: .event).filter { $0.type == .birthday }.map(\.calendarIdentifier))
+    }
+
     func events(from start: Date, to end: Date, personTags: [String: String]) -> [FamilyEvent] {
         CalendarReader.events(store: store, from: start, to: end, personTags: personTags)
     }

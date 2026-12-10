@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     container: swift:6.2
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: swift test
       - name: Connector helper answers when Homebase isn't running
         run: |
@@ -39,7 +39,7 @@ jobs:
     # install on an iPhone running iOS 27.
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The image's default Xcode can be older than its newest simulator runtime. Use the newest
       # released Xcode 27 on the image, which is also what the App Store installs on a new Mac.
       - name: Select the newest released Xcode 27

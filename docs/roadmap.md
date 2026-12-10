@@ -37,7 +37,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 ## 1. Finish what's in flight
 
 - [x] **1.1 Conversation in Ask.** #17, **Done**. It conflicts with #16 in `AskView.swift`, which is now on `main`: merge `main` into `feat/conversation`, keep the mic and read-aloud in the thread layout, and re-run the checks.
-- [x] **1.2 Hands-free voice.** #20, **In review**. Includes "Talk to Homebase" in Siri, which Michael chose on 10 Dec: it opens Homebase, unlocks with Face ID and starts listening. Branch `feat/hands-free-voice` from `main`. Commit 2d981fe on the Mac's `try/conversation-voice` is the starting point.
+- [x] **1.2 Hands-free voice.** #20, **Done**. Includes "Talk to Homebase" in Siri, which Michael chose on 10 Dec: it opens Homebase, unlocks with Face ID and starts listening. Branch `feat/hands-free-voice` from `main`. Commit 2d981fe on the Mac's `try/conversation-voice` is the starting point.
   - A pause sends the question, the answer is read aloud, then it listens again. A tap stops it.
   - It never listens while Homebase is locked or in the background, and stops on lock.
   - Done when Michael has held a three-turn spoken conversation on his phone, and the pull request says on which brain.
@@ -55,7 +55,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
     3. Add the config from that screen to Claude Desktop's config, then restart Claude Desktop. This briefly drops the cloud session's link to the Mac.
     4. In Homebase on the Mac, switch on "Let AI apps on this Mac use Homebase". Set Calendars and Reminders to read, and give cloud brains at least titles and times.
   - Done when: "What's on this week?" in Claude Desktop answers from Homebase; "Add dentist Thursday at 9 for Sam" lands under "Waiting for you" and not in the calendar; the Sent log lists each read. The README's connector section records the result and the versions used.
-- [ ] **2.2 Nudges, scheduled while unlocked.** **Waiting on Michael**: which nudges, and on or off by default. Recommended: a new clash, chores overdue (one nudge each morning), and a birthday in the next 3 days with nothing else planned that day. All off by default, like every other source. Branch `feat/nudges`.
+- [x] **2.2 Nudges, scheduled while unlocked.** **In review**, #24. Agreed with Michael on 10 Dec: a new clash, chores overdue (one nudge each morning), and a birthday in the next 3 days with nothing else planned that day, each with its own switch and all off by default. Branch `feat/nudges`.
   - Rules in HomebaseCore (`NudgeBuilder`): which nudges are due, worded at the briefing level. At Counts only no title or name appears. Tests for each kind, the wording at each level, and no repeat of a nudge already sent.
   - App: schedule them at each refresh, as `BriefingScheduler` does for the morning briefing. A switch per kind in Settings.
   - The vault's key needs Face ID, so nothing here may run with the vault closed.
@@ -72,7 +72,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 
 Plan: `docs/plans/photos-and-cleanup.md`. **Agreed**: Michael accepted all 9 recommendations on 10 Dec 2026. Each step below is one pull request, in order. Branch names `feat/photos-1-rules` and so on.
 
-- [x] 3.1 Core rules: manifest text, deletes always confirmed, Photos capped at summary for cloud brains, `photos.find` and `photos.delete` tools. #21, **In review**.
+- [x] 3.1 Core rules: manifest text, deletes always confirmed, Photos capped at summary for cloud brains, `photos.find` and `photos.delete` tools. #21, **Done**.
 - [x] 3.2 Screenshots and bursts. #27, **In review**.
 - [ ] 3.3 Near-duplicates and blur. Measure scan time on Michael's phone and put the number in the pull request.
 - [ ] 3.4 Look up by date, place, type, text and labels.

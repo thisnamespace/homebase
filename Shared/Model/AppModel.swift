@@ -203,6 +203,11 @@ final class AppModel {
     }
 
     func refreshReminders() async {
+        await loadReminders()
+        await syncNudges()
+    }
+
+    private func loadReminders() async {
         guard state == .unlocked, remindersOn else {
             reminders = []
             return
@@ -238,6 +243,37 @@ final class AppModel {
         #endif
         await BriefingScheduler.reschedule(
             level: outside.level, hour: outside.hour, minute: outside.minute, events: events)
+        await syncNudges()
+    }
+
+    // MARK: Nudges: a new clash, chores overdue, a birthday with nothing planned
+
+    func setNudge(_ kind: NudgeKind, on: Bool) async {
+        if on, vault.briefing.level != .off, !isUITest {
+            notificationsDenied = !(await BriefingScheduler.requestPermission())
+        }
+        update { $0.nudges.set(kind, on) }
+        await syncNudges()
+    }
+
+    /// Works out the nudges from what was just read and hands them to iOS. Runs only while
+    /// unlocked, since the vault holds the switches and what was already sent. At the level
+    /// outside the lock: with the briefing off, or Calendars off, no nudge is sent.
+    private func syncNudges() async {
+        guard state == .unlocked, !isUITest else { return }
+        let now = Date()
+        let plan = NudgeBuilder.plan(
+            now: now, settings: vault.nudges,
+            briefing: BriefingSettings(level: vault.lockScreenSettings.level, hour: vault.briefing.hour, minute: vault.briefing.minute),
+            events: events, reminders: remindersOn ? reminders : [],
+            birthdayCalendarIDs: sources.birthdayCalendarIDs(),
+            history: vault.nudgeHistory, calendar: .current)
+        let added = await NudgeScheduler.reschedule(plan.nudges, now: now)
+        var history = plan.history
+        // A nudge iOS didn't take, such as with notifications off, isn't remembered as sent.
+        history.scheduled = history.scheduled.filter { $0.value <= now || added.contains($0.key) }
+        guard state == .unlocked, history != vault.nudgeHistory else { return }
+        update { $0.nudgeHistory = history }
     }
 
     // MARK: Data
@@ -251,7 +287,7 @@ final class AppModel {
         } else {
             events = []
         }
-        await refreshReminders()
+        await loadReminders()
         await syncBriefing()
         await runDueSkills()
     }
