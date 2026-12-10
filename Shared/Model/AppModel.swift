@@ -94,6 +94,8 @@ final class AppModel {
         let question: String
         var result: AskResult?
         var error: String?
+        /// An answer the user pasted back from the Claude app, rather than a question.
+        var pasted = false
     }
 
     private var key: Data?
@@ -132,6 +134,7 @@ final class AppModel {
             vault = try store.load(key: key)
             self.key = key
             state = .unlocked
+            logUnloggedHandovers()
             syncConnector()
             await refresh()
         } catch {
@@ -301,6 +304,7 @@ final class AppModel {
     /// the widget, and the next 7 mornings' notifications. With the briefing off, all three are cleared.
     private func syncBriefing() async {
         guard state == .unlocked, !isUITest else { return }
+        absorbBackgroundNudges()
         let outside = vault.lockScreenSettings
         LockScreenStore.save(outside)
         #if os(iOS)
@@ -326,6 +330,7 @@ final class AppModel {
     /// outside the lock: with the briefing off, or Calendars off, no nudge is sent.
     private func syncNudges() async {
         guard state == .unlocked, !isUITest else { return }
+        absorbBackgroundNudges()
         let now = Date()
         let plan = NudgeBuilder.plan(
             now: now, settings: vault.nudges,
@@ -337,8 +342,18 @@ final class AppModel {
         var history = plan.history
         // A nudge iOS didn't take, such as with notifications off, isn't remembered as sent.
         history.scheduled = history.scheduled.filter { $0.value <= now || added.contains($0.key) }
-        guard state == .unlocked, history != vault.nudgeHistory else { return }
-        update { $0.nudgeHistory = history }
+        guard state == .unlocked else { return }
+        if history != vault.nudgeHistory { update { $0.nudgeHistory = history } }
+        // The clashes now known go outside the vault too, so the background check doesn't repeat them.
+        let outside = vault.lockScreenSettings
+        if outside != LockScreenStore.load() { LockScreenStore.save(outside) }
+    }
+
+    /// Takes in the nudges the background check scheduled while Homebase was locked, before the
+    /// small file outside the vault is written again, so none is sent twice.
+    private func absorbBackgroundNudges() {
+        let merged = vault.nudgeHistory.absorbing(LockScreenStore.load().clashNudges)
+        if merged != vault.nudgeHistory { update { $0.nudgeHistory = merged } }
     }
 
     // MARK: Data
@@ -472,6 +487,87 @@ final class AppModel {
         update { SkillBook.propose(reply.skills, into: &$0.skills) }
         result.proposedSkills = vault.skills.count - before
         return result
+    }
+
+    // MARK: Continue in Claude (roadmap 2.8)
+
+    /// The latest question and the conversation, cut to what a cloud brain may see, for the user to
+    /// share into the Claude app. Nil before the first question.
+    func handover() async -> Handover? {
+        guard state == .unlocked, let question = exchanges.last(where: { !$0.pasted })?.question else { return nil }
+        return Handover.make(question: question, conversation: conversation, context: await context(), policy: vault.policy)
+    }
+
+    /// Called once the share sheet says it shared. The Sent log gets where it went and the sources, no contents.
+    /// If Homebase locked while the share sheet was open, the line waits in memory until the next unlock.
+    func recordHandover(_ handover: Handover, to destination: String) {
+        let record = EgressRecord(host: destination, purpose: "Continue in Claude", sources: handover.sources,
+                                  bytesSent: handover.text.utf8.count)
+        guard state == .unlocked else {
+            unloggedHandovers.append(record)
+            return
+        }
+        update { $0.record(record) }
+    }
+
+    /// Sent log lines for hand-overs that finished while Homebase was locked. No contents.
+    @ObservationIgnored private var unloggedHandovers: [EgressRecord] = []
+
+    private func logUnloggedHandovers() {
+        guard state == .unlocked, !unloggedHandovers.isEmpty else { return }
+        let records = unloggedHandovers
+        unloggedHandovers = []
+        update { vault in records.forEach { vault.record($0) } }
+    }
+
+    /// Who a pasted change is about, checked against what Homebase has read. A pasted answer can say
+    /// anything, so a change to an event or reminder Homebase can't find is refused, and a Confirm
+    /// always shows the title. Photos are only cleared up from Clean up.
+    private func pastedSummary(_ action: ProposedAction) -> Result<String, PastedRefusal> {
+        switch action.tool {
+        case "calendar.delete":
+            guard let event = events.first(where: { $0.id == action.arguments["eventID"] }) else {
+                return .failure(PastedRefusal("Claude's answer named an event Homebase can't find"))
+            }
+            return .success("Delete event: \(event.title)")
+        case "reminders.complete":
+            guard let reminder = reminders.first(where: { $0.id == action.arguments["reminderID"] }) else {
+                return .failure(PastedRefusal("Claude's answer named a reminder Homebase can't find"))
+            }
+            return .success("Tick off reminder: \(reminder.title)")
+        case "photos.delete", "photos.find":
+            return .failure(PastedRefusal("Photos can't be changed from a pasted answer. Use Settings, Photos, Clean up"))
+        default:
+            return .success(Self.describe(action))
+        }
+    }
+
+    struct PastedRefusal: Error {
+        let reason: String
+        init(_ reason: String) { self.reason = reason }
+    }
+
+    /// Claude's answer, pasted by the user. It becomes a turn in the thread, read by plain code, and
+    /// every change it proposes waits under "Waiting for you" (`Proposer.pastedAnswer`).
+    /// It is not added to the conversation the brain sees.
+    func addPastedAnswer(_ text: String) {
+        let answer = PastedAnswer.parse(text)
+        guard !answer.reply.isEmpty || !answer.actions.isEmpty else { return }
+        var result = AskResult(reply: answer.reply)
+        for action in answer.actions {
+            if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .pastedAnswer) {
+                result.refused.append(reason)
+                continue
+            }
+            switch pastedSummary(action) {
+            case .success(let summary):
+                pending.append(PendingAction(action: action, summary: summary,
+                                             from: "Claude's answer you pasted", proposer: .pastedAnswer))
+            case .failure(let refusal):
+                result.refused.append(refusal.reason)
+            }
+        }
+        exchanges.append(Exchange(question: "Pasted from the Claude app", result: result, pasted: true))
     }
 
     func confirm(_ item: PendingAction) async -> String {

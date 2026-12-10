@@ -59,7 +59,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
   - Rules in HomebaseCore (`NudgeBuilder`): which nudges are due, worded at the briefing level. At Counts only no title or name appears. Tests for each kind, the wording at each level, and no repeat of a nudge already sent.
   - App: schedule them at each refresh, as `BriefingScheduler` does for the morning briefing. A switch per kind in Settings.
   - The vault's key needs Face ID, so nothing here may run with the vault closed.
-- [ ] **2.3 Nudges from the background.** **Later**, after 2.2. Branch `feat/nudges-background`.
+- [x] **2.3 Nudges from the background.** **In review**, #37. Branch `feat/nudges-background`. Hashed keys of the clashes seen sit in `LockScreenSettings`, only while the briefing and new-clash nudges are on: a decision for Michael in the pull request.
   - A `BGAppRefreshTask` that reads only EventKit and `LockScreenSettings`, as the widget does, to catch a clash added while Homebase hasn't been opened. It can't open the vault, run skills or ask a brain.
   - Done when a clash added in Apple's Calendar produces a nudge without opening Homebase, at the briefing level. iOS decides when background tasks run, so the pull request says how it was tested.
 - [ ] **2.4 Capture from anywhere.** Steps 1 and 2 (core rules, in-app capture): #41, **In review**. Steps 3 to 5 to come. Built with the plan's recommended answers; Michael to confirm. Branch `docs/plan-capture`, then `feat/capture`.
@@ -76,7 +76,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 - [x] **2.7 Act for me with a tap.** **In review**, #33. Agreed with Michael on 10 Dec 2026. Branch `feat/act-for-me`.
   - New sources, each off by default: Messages and Mail (iOS's compose sheets, filled in by Homebase, sent only when the user taps Send), event invites (share the event), and Shortcuts (opens a Shortcut from a list the user approved in Homebase). No new hosts: iOS sends messages and email as it does now.
   - Every one of these always waits for a tap (rule 4).
-- [ ] **2.8 Continue in Claude.** **Waiting on Michael** to confirm. Branch `feat/continue-in-claude`.
+- [x] **2.8 Continue in Claude.** #39, **In review**. Branch `feat/continue-in-claude`.
   - Michael wants Claude on his subscription, not an API key. Anthropic doesn't let other apps sign in with a Claude subscription, so on the iPhone the route is a hand-over: a button in Ask shares the question, the conversation and the context allowed for cloud brains into the Claude app, which answers there. On the Mac the route is the connector (2.1).
   - What Claude proposes comes back only if the user pastes it into Homebase, where it becomes a proposal like any other.
 
@@ -87,7 +87,7 @@ Plan: `docs/plans/photos-and-cleanup.md`. **Agreed**: Michael accepted all 9 rec
 - [x] 3.1 Core rules: manifest text, deletes always confirmed, Photos capped at summary for cloud brains, `photos.find` and `photos.delete` tools. #21, **Done**.
 - [x] 3.2 Screenshots and bursts. #27, **In review**.
 - [x] 3.3 Near-duplicates and blur. Measure scan time on Michael's phone and put the number in the pull request. #31, **In review**.
-- [ ] 3.4 Look up by date, place, type, text and labels.
+- [x] 3.4 Look up by date, place, type, text and labels. #42, **In review**.
 - [ ] 3.5 Share, with location removed by default.
 - [ ] 3.6 Calendar and reminder clean-up: duplicate events, stale calendars, old completed reminders, empty lists. Find out on the phone whether iOS lets an app delete a subscribed calendar.
 
@@ -119,7 +119,7 @@ Plan: `docs/plans/family.md`. **Waiting on Michael** for its 8 decisions and for
 ## 6. Ship it
 
 - [ ] **6.1 TestFlight.** **In progress**. Michael has applied for the paid membership; on 10 Dec 2026 Apple was still processing it. `scripts/testflight.sh` archives and uploads; the README has the steps. Once it is active, waiting on Michael to pick the paid team in Xcode, create the app in App Store Connect, answer export compliance, and invite the family. This also ends the 7-day expiry of builds from Xcode.
-- [ ] **6.2 The public page on thisnamespace.com.** **Waiting on Michael**. That site is a different repo, so this item is the text, written here as `docs/page.md` for him to place. Cover:
+- [ ] **6.2 The public page on thisnamespace.com.** **Waiting on Michael** to place it. The draft, `docs/page.md`, is in review in #32. That site is a different repo, so this item is the text, written here as `docs/page.md` for him to place. Cover:
   - Why it was built: someone close was using a cloud assistant and couldn't tell where their data went. Don't name the person or the product.
   - How it works, and what it would do in a team.
   - The reads, writes and sends table.

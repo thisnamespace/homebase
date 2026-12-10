@@ -18,6 +18,12 @@ enum NudgeScheduler {
     /// that couldn't be scheduled isn't remembered as sent.
     static func reschedule(_ nudges: [Nudge], now: Date = Date(), calendar: Calendar = .current) async -> Set<String> {
         await cancelAll()
+        return await add(nudges, now: now, calendar: calendar)
+    }
+
+    /// Adds nudges and leaves those already scheduled alone, for the background check.
+    /// Returns the keys iOS accepted.
+    static func add(_ nudges: [Nudge], now: Date = Date(), calendar: Calendar = .current) async -> Set<String> {
         guard !nudges.isEmpty else { return [] }
         let center = UNUserNotificationCenter.current()
         let status = await center.notificationSettings().authorizationStatus

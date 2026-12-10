@@ -136,6 +136,9 @@ public enum Proposer: Sendable, Equatable {
     /// Plain code reading something you pasted, picked or dropped on the Capture sheet. The text
     /// is someone else's words (a school letter, a screenshot), so every action waits for your tap.
     case capture
+    /// An answer the user pasted into Ask, such as Claude's from the Claude app. Always waits,
+    /// reads included. Homebase sets the proposer, so nothing in the pasted text can change it.
+    case pastedAnswer
 }
 
 public enum ActionDecision: Sendable, Equatable {
@@ -171,12 +174,14 @@ public enum ActionValidator {
             return .denied("Capture is off")
         }
         if action.fromMail || proposer == .capture { return .needsConfirmation }
+        // Anything from a pasted answer waits too, reads included: no grant or choice lifts it.
+        if proposer == .pastedAnswer { return .needsConfirmation }
         guard tool.effect == .write else { return .run }
         // Deletes and anything that leaves the house, and anything from a skill or an AI app
         // on the Mac, wait for a tap whatever the choice says.
         if !tool.mayRunWithoutAsking { return .needsConfirmation }
         switch proposer {
-        case .skill, .macApp, .capture: return .needsConfirmation
+        case .skill, .macApp, .capture, .pastedAnswer: return .needsConfirmation
         case .cloudBrain where !grant.cloudMayAct: return .needsConfirmation
         case .onDeviceBrain, .cloudBrain: break
         }
