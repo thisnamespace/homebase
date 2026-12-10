@@ -77,10 +77,10 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: true, status: .planned),
         ConnectorManifest(
             id: .family, name: "Family",
-            reads: "Chores, skills and memory other family members chose to share with you",
-            writes: "The items you choose to share, sent to the people you pick",
-            // Nearby mode goes device to device with no server. The iCloud mode is a separate switch,
-            // end-to-end encrypted, and its traffic is iOS's, so it is listed here when it is built.
+            reads: "What your family shares with you: members, person tags, who does each chore, shared facts and \"please add this\" requests",
+            writes: "The items you choose to share, sealed on this device with your family's own keys. Your personal memory is never shared.",
+            // Sent through iCloud (CloudKit), which iOS runs itself, so there is no host for NetworkGuard.
+            // Only sealed items go: Apple sees sizes and times, never the contents. No Homebase server.
             hosts: [], userSuppliedHost: false, status: .planned)
     ]
 
