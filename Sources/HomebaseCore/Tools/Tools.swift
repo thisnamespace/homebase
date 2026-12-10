@@ -107,6 +107,9 @@ public enum Proposer: Sendable, Equatable {
     case skill
     /// An AI app using Homebase as a connector on the Mac. Always waits (rule 8).
     case macApp
+    /// A "please add this" request from another family member's phone. Always waits, reads
+    /// included: nothing from the family channel runs without the user's tap (rule 4).
+    case family
 }
 
 public enum ActionDecision: Sendable, Equatable {
@@ -133,14 +136,15 @@ public enum ActionValidator {
         if tool.effect == .write && grant.approval(for: tool.id) == .never {
             return .denied("\(name) is set to never allow this")
         }
-        // The fixed limits (rule 4). Anything from an email waits for a tap, reads included.
-        if action.fromMail { return .needsConfirmation }
+        // The fixed limits (rule 4). Anything from an email or another family member's phone
+        // waits for a tap, reads included.
+        if action.fromMail || proposer == .family { return .needsConfirmation }
         guard tool.effect == .write else { return .run }
         // Deletes and anything that leaves the house, and anything from a skill or an AI app
         // on the Mac, wait for a tap whatever the choice says.
         if !tool.mayRunWithoutAsking { return .needsConfirmation }
         switch proposer {
-        case .skill, .macApp: return .needsConfirmation
+        case .skill, .macApp, .family: return .needsConfirmation
         case .cloudBrain where !grant.cloudMayAct: return .needsConfirmation
         case .onDeviceBrain, .cloudBrain: break
         }
