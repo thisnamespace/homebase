@@ -283,6 +283,14 @@ struct ConnectorView: View {
                 }
             }
 
+            if (manifest.id == .calendar || manifest.id == .reminders) && grant.access > .off {
+                Section {
+                    NavigationLink("Tidy") { TidyView() }
+                } footer: {
+                    FooterText("Duplicate events, unused calendars, reminders ticked off over a year ago and empty lists. You choose what goes.")
+                }
+            }
+
             Section {
                 Picker("A cloud brain may see", selection: Binding(
                     get: { grant.cloudVisibility },
