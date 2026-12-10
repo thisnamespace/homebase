@@ -119,8 +119,11 @@ final class DeviceSources {
 
         let event = EKEvent(eventStore: store)
         event.title = title
+        // From a capture: a day with no time, and a link that was never fetched.
+        event.isAllDay = arguments["allDay"] == "true"
         event.startDate = start
-        event.endDate = max(end, start.addingTimeInterval(60))
+        event.endDate = event.isAllDay ? max(end, start) : max(end, start.addingTimeInterval(60))
+        if let notes = arguments["notes"], !notes.isEmpty { event.notes = notes }
         event.calendar = calendar(forPerson: arguments["person"], personTags: personTags, type: .event)
             ?? store.defaultCalendarForNewEvents
         try store.save(event, span: .thisEvent, commit: true)
@@ -155,7 +158,9 @@ final class DeviceSources {
             reminder.calendar = store.defaultCalendarForNewReminders()
         }
         if let due = Self.date(arguments["due"]) {
-            reminder.dueDateComponents = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: due)
+            let fields: Set<Calendar.Component> = arguments["allDay"] == "true"
+                ? [.year, .month, .day] : [.year, .month, .day, .hour, .minute]
+            reminder.dueDateComponents = Calendar.current.dateComponents(fields, from: due)
         }
         try store.save(reminder, commit: true)
         return ("Added reminder: \(title)", reminder.calendarItemIdentifier)

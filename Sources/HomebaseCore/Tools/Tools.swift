@@ -133,6 +133,9 @@ public enum Proposer: Sendable, Equatable {
     case skill
     /// An AI app using Homebase as a connector on the Mac. Always waits (rule 8).
     case macApp
+    /// Plain code reading something you pasted, picked or dropped on the Capture sheet. The text
+    /// is someone else's words (a school letter, a screenshot), so every action waits for your tap.
+    case capture
     /// An answer the user pasted into Ask, such as Claude's from the Claude app. Always waits,
     /// reads included. Homebase sets the proposer, so nothing in the pasted text can change it.
     case pastedAnswer
@@ -166,8 +169,11 @@ public enum ActionValidator {
         if tool.id == ShortcutLink.tool && policy.allowedShortcut(named: action.arguments["name"] ?? "") == nil {
             return .denied("Shortcuts may only run the Shortcuts on your list in Settings")
         }
-        // The fixed limits (rule 4). Anything from an email waits for a tap, reads included.
-        if action.fromMail { return .needsConfirmation }
+        // The fixed limits (rule 4). Anything from an email or a capture waits for a tap, reads included.
+        if proposer == .capture && !policy.allows(.read, on: .capture) {
+            return .denied("Capture is off")
+        }
+        if action.fromMail || proposer == .capture { return .needsConfirmation }
         // Anything from a pasted answer waits too, reads included: no grant or choice lifts it.
         if proposer == .pastedAnswer { return .needsConfirmation }
         guard tool.effect == .write else { return .run }
@@ -175,7 +181,7 @@ public enum ActionValidator {
         // on the Mac, wait for a tap whatever the choice says.
         if !tool.mayRunWithoutAsking { return .needsConfirmation }
         switch proposer {
-        case .skill, .macApp, .pastedAnswer: return .needsConfirmation
+        case .skill, .macApp, .capture, .pastedAnswer: return .needsConfirmation
         case .cloudBrain where !grant.cloudMayAct: return .needsConfirmation
         case .onDeviceBrain, .cloudBrain: break
         }
