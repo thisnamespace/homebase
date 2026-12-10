@@ -118,7 +118,7 @@ Plan: `docs/plans/family.md`. **Waiting on Michael** for its 8 decisions and for
 
 ## 6. Ship it
 
-- [ ] **6.1 TestFlight.** **Waiting on Michael** (paid program). Archive, upload, invite the family. Add install steps to the README. This also ends the 7-day expiry of builds from Xcode.
+- [ ] **6.1 TestFlight.** **In progress**. Michael has applied for the paid membership; on 10 Dec 2026 Apple was still processing it. `scripts/testflight.sh` archives and uploads; the README has the steps. Once it is active, waiting on Michael to pick the paid team in Xcode, create the app in App Store Connect, answer export compliance, and invite the family. This also ends the 7-day expiry of builds from Xcode.
 - [ ] **6.2 The public page on thisnamespace.com.** **Waiting on Michael** to place it. The draft, `docs/page.md`, is in review in #32. That site is a different repo, so this item is the text, written here as `docs/page.md` for him to place. Cover:
   - Why it was built: someone close was using a cloud assistant and couldn't tell where their data went. Don't name the person or the product.
   - How it works, and what it would do in a team.
