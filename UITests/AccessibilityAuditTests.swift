@@ -15,13 +15,12 @@ final class AccessibilityAuditTests: XCTestCase {
 
         // Collects every finding on every tab, so one run shows the whole list.
         var findings: [String] = []
-        for tab in ["Today", "Ask", "Skills", "Settings"] {
-            app.tabBars.buttons[tab].tap()
+        for tab in ["Today", "To do", "Board", "Ask", "Settings"] {
+            open(tab, in: app)
             try app.performAccessibilityAudit { issue in
                 // WCAG 1.4.3 exempts inactive controls from contrast, such as Ask while the question is empty.
                 if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
-                let label = issue.element?.label ?? "unknown element"
-                findings.append("\(tab): \(issue.compactDescription) on \"\(label)\"")
+                findings.append("\(tab): \(issue.compactDescription) on \(self.describe(issue.element))")
                 return true
             }
         }
@@ -33,7 +32,36 @@ final class AccessibilityAuditTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-HomebaseUITestMode"]
         app.launch()
-        app.tabBars.buttons["Settings"].tap()
-        XCTAssertTrue(app.staticTexts["Homebase may not contact any server right now."].waitForExistence(timeout: 5))
+        open("Settings", in: app)
+        // The line sits below the fold on iPhone, and list rows off screen aren't in the tree yet.
+        let line = app.staticTexts["Homebase may not contact any server right now."]
+        var swipes = 0
+        while !line.waitForExistence(timeout: 2) && swipes < 5 {
+            app.swipeUp()
+            swipes += 1
+        }
+        XCTAssertTrue(line.exists)
+    }
+
+    /// Names the element in a finding. Many have no label, so the type, identifier and position say where it is.
+    @MainActor
+    private func describe(_ element: XCUIElement?) -> String {
+        guard let element else { return "unknown element" }
+        let frame = element.frame.integral
+        var parts = ["\"\(element.label)\"", "type \(element.elementType.rawValue)"]
+        if !element.identifier.isEmpty { parts.append("id \(element.identifier)") }
+        parts.append("at \(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))x\(Int(frame.height))")
+        return parts.joined(separator: ", ")
+    }
+
+    /// iPhone shows a tab bar; iPad shows a floating tab bar or a sidebar, which isn't always a tabBars element.
+    @MainActor
+    private func open(_ tab: String, in app: XCUIApplication) {
+        let inTabBar = app.tabBars.buttons[tab]
+        if inTabBar.waitForExistence(timeout: 3) {
+            inTabBar.tap()
+        } else {
+            app.buttons[tab].firstMatch.tap()
+        }
     }
 }

@@ -11,6 +11,11 @@ Read this before changing anything.
 5. Skills are data. No downloaded or generated code, no `JavaScriptCore`, no dynamic loading. App Store guideline 2.5.2 forbids it, and it would break rule 4.
 6. Never store calendar, reminder, email or photo contents in the vault. Read them live.
 7. No real family data in the repository, tests or screenshots. Invent names and dates.
+8. AI apps using the Mac connector are treated as cloud brains: they see each source at its cloud visibility, and every action they propose is queued for the user, never run directly.
+9. Code in `Shared/` builds for iOS and macOS. Wrap platform-only APIs in `#if os(iOS)` or `#if os(macOS)`.
+10. Only `LockScreenSettings` may be stored outside the vault, and only what the user's briefing level allows. The widget, Siri intents and notifications show nothing beyond that level. Nothing is written from the lock screen: an intent that changes data opens the app and goes through Face ID and rule 4.
+11. `Shared/Briefing/` is compiled into the widget. Keep it free of the vault, keys, the brain and the network.
+12. Homebase must stay useful with no brain. Reading, the Board, the briefing and adding events by hand are plain code. The iOS app supports iOS 18, so wrap anything newer in `#available`, as `OnDeviceBrain` does.
 
 ## Before you push
 

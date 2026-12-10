@@ -1,0 +1,467 @@
+import HomebaseCore
+import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
+
+struct SettingsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var confirmErase = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    NavigationLink {
+                        BrainSettingsView()
+                    } label: {
+                        ValueRow("Brain", value: model.vault.brain.kind.name)
+                    }
+                } footer: {
+                    FooterText(model.vault.brain.kind.leavesDevice
+                         ? "This brain runs off the device. It only sees the sources you share with it below."
+                         : "Runs on this device. Nothing is sent anywhere.")
+                }
+
+                Section {
+                    NavigationLink {
+                        SkillsView()
+                    } label: {
+                        ValueRow("Skills", value: skillsSummary)
+                    }
+                } footer: {
+                    FooterText("Routines the brain proposed. None runs until you approve it.")
+                }
+
+                Section {
+                    ForEach(ConnectorManifest.all) { manifest in
+                        NavigationLink {
+                            ConnectorView(manifest: manifest)
+                        } label: {
+                            ValueRow(manifest.name, value: status(for: manifest))
+                        }
+                    }
+                } header: {
+                    Text("Connections").foregroundStyle(Color.primary)
+                }
+
+                #if os(macOS)
+                Section {
+                    Toggle("Let AI apps on this Mac use Homebase", isOn: Binding(
+                        get: { model.vault.localConnectorEnabled },
+                        set: { on in model.update { $0.localConnectorEnabled = on } }))
+                    Text(connectorStatus)
+                    NavigationLink("Connect Claude Desktop") { ConnectorHelpView() }
+                } header: {
+                    Text("AI apps on this Mac")
+                } footer: {
+                    FooterText("Claude Desktop, or any app that supports MCP connectors, can then read the sources below at their cloud brain setting, using your normal plan. Anything it proposes waits for you under Today. It only works while Homebase is open and unlocked.")
+                }
+                #endif
+
+                Section {
+                    NavigationLink {
+                        BriefingSettingsView()
+                    } label: {
+                        ValueRow("Briefing", value: model.vault.briefing.level.label)
+                    }
+                } footer: {
+                    FooterText("The morning notification, the widget and what Siri may read out.")
+                }
+
+                Section {
+                    NavigationLink("People") { PeopleView() }
+                    NavigationLink("Memory") { MemoryView() }
+                    NavigationLink("Sent log") { LedgerView() }
+                } footer: {
+                    FooterText(hostsText)
+                }
+
+                Section {
+                    Button("Lock now") { model.lock() }
+                    Button { confirmErase = true } label: { Label("Erase all Homebase data", systemImage: "trash") }
+                }
+            }
+            .navigationTitle("Settings")
+            .confirmationDialog("Erase everything Homebase has stored on this device?", isPresented: $confirmErase, titleVisibility: .visible) {
+                Button("Erase", role: .destructive) { model.eraseEverything() }
+            } message: {
+                Text("Your calendars and reminders are not touched. Grants, skills, memory, the sent log and brain keys are deleted.")
+            }
+        }
+    }
+
+    #if os(macOS)
+    private var connectorStatus: String {
+        if let error = model.connectorError { return error }
+        if !model.vault.localConnectorEnabled { return "Off" }
+        return model.connectorRunning ? "On: AI apps on this Mac can connect now" : "Starting"
+    }
+    #endif
+
+    private var skillsSummary: String {
+        let skills = model.vault.skills
+        let waiting = skills.filter { $0.status == .proposed }.count
+        if waiting > 0 { return "\(waiting) waiting for approval" }
+        let running = skills.filter { $0.status == .approved }.count
+        return running == 0 ? "None running" : "\(running) running"
+    }
+
+    private func status(for manifest: ConnectorManifest) -> String {
+        if manifest.status == .planned { return "Coming later" }
+        return model.vault.policy.grant(for: manifest.id).access.label
+    }
+
+    private var hostsText: String {
+        let hosts = model.vault.networkGuard.allowedHosts.sorted()
+        return hosts.isEmpty
+            ? "Homebase may not contact any server right now."
+            : "Homebase may contact only: \(hosts.joined(separator: ", "))."
+    }
+}
+
+struct BrainSettingsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var apiKey = ""
+    @State private var saved = false
+
+    var body: some View {
+        let brain = model.vault.brain
+        Form {
+            Section {
+                Picker("Brain", selection: Binding(
+                    get: { brain.kind },
+                    set: { kind in model.update { $0.brain = BrainSettings(kind: kind, ollamaHost: $0.brain.ollamaHost) } }
+                )) {
+                    ForEach(BrainKind.allCases, id: \.self) { Text($0.name).tag($0) }
+                }
+            } footer: {
+                FooterText(footer(for: brain.kind))
+            }
+
+            if brain.kind != .onDevice {
+                Section("Model") {
+                    TextField("Model", text: Binding(
+                        get: { brain.model },
+                        set: { value in model.update { $0.brain.model = value } }))
+                        .plainInput()
+                }
+            }
+
+            if brain.kind == .ollama {
+                Section("Ollama address on your network") {
+                    TextField("192.168.1.20:11434", text: Binding(
+                        get: { brain.ollamaHost },
+                        set: { value in model.update { $0.brain.ollamaHost = value } }))
+                        .plainInput()
+                        .urlKeyboard()
+                }
+            }
+
+            if brain.kind.needsAPIKey {
+                Section {
+                    SecureField("API key", text: $apiKey)
+                        .plainInput()
+                    Button(saved ? "Saved" : "Save key") {
+                        model.apiKeys.set(apiKey, for: brain.kind.rawValue)
+                        apiKey = ""
+                        saved = true
+                    }
+                    .disabled(apiKey.isEmpty)
+                    Button("Remove key", role: .destructive) {
+                        model.apiKeys.set(nil, for: brain.kind.rawValue)
+                        saved = false
+                    }
+                } header: {
+                    Text("Your key")
+                } footer: {
+                    FooterText("Kept in this device's Keychain only. It's sent to \(brain.hosts.joined(separator: ", ")) with each question, and nowhere else.")
+                }
+            }
+
+            Section {
+                Toggle("Read answers aloud", isOn: Binding(
+                    get: { model.vault.readAnswersAloud },
+                    set: { value in model.update { $0.readAnswersAloud = value } }))
+            } header: {
+                Text("Voice")
+            } footer: {
+                FooterText("Spoken with the voice on this device. Speaking to Ask is transcribed on this device too: no audio leaves it.")
+            }
+        }
+        .navigationTitle("Brain")
+        .onAppear { saved = model.apiKeys.key(for: brain.kind.rawValue) != nil }
+        .onChange(of: brain.kind) { _, kind in saved = model.apiKeys.key(for: kind.rawValue) != nil }
+    }
+
+    private func footer(for kind: BrainKind) -> String {
+        switch kind {
+        case .onDevice:
+            return OnDeviceBrain.status.message
+        case .claude, .openAI, .gemini:
+            return "Uses your own API key and is billed by the provider. Questions, plus the sources you share with it, go to that company's servers."
+        case .ollama:
+            return "A model you run on a computer at home. Questions go over your home network only."
+        }
+    }
+}
+
+struct ConnectorView: View {
+    @Environment(AppModel.self) private var model
+    let manifest: ConnectorManifest
+
+    var body: some View {
+        let grant = model.vault.policy.grant(for: manifest.id)
+        let ready = manifest.status == .ready
+        Form {
+            Section("What it does") {
+                ValueRow("Reads", value: manifest.reads)
+                ValueRow("Writes", value: manifest.writes)
+                ValueRow("Sends to", value: manifest.hosts.isEmpty
+                               ? (manifest.userSuppliedHost ? "Your own network only" : "Nothing. It stays on this device")
+                               : manifest.hosts.joined(separator: ", "))
+            }
+
+            Section {
+                Picker("Homebase may", selection: Binding(
+                    get: { grant.access },
+                    set: { access in
+                        var next = grant
+                        next.access = access
+                        Task { await model.setGrant(next, for: manifest.id) }
+                    })) {
+                    ForEach(AccessLevel.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .disabled(!ready)
+
+                if grant.access == .readWrite {
+                    Toggle("Ask before every change", isOn: Binding(
+                        get: { grant.confirmWrites },
+                        set: { value in
+                            var next = grant
+                            next.confirmWrites = value
+                            Task { await model.setGrant(next, for: manifest.id) }
+                        }))
+                }
+            } footer: {
+                FooterText(ready ? "Off means Homebase doesn't read it at all." : "This connection is planned for a later version.")
+            }
+
+            Section {
+                Picker("A cloud brain may see", selection: Binding(
+                    get: { grant.cloudVisibility },
+                    set: { visibility in
+                        var next = grant
+                        next.cloudVisibility = visibility
+                        Task { await model.setGrant(next, for: manifest.id) }
+                    })) {
+                    ForEach(CloudVisibility.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                .disabled(!ready || grant.access == .off)
+            } footer: {
+                FooterText("Applies to Claude, ChatGPT, Gemini and Ollama. Apple's on-device brain sees what Homebase can read, because it never leaves the device.")
+            }
+        }
+        .navigationTitle(manifest.name)
+    }
+}
+
+struct PeopleView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let calendars = model.sources.calendars()
+        Form {
+            if calendars.isEmpty {
+                Text("Turn on Calendars or Reminders in Connections first.")
+            }
+            Section {
+                ForEach(calendars) { calendar in
+                    TextField(calendar.title, text: Binding(
+                        get: { model.vault.personTags[calendar.id] ?? "" },
+                        set: { name in
+                            model.update { vault in
+                                let trimmed = name.trimmingCharacters(in: .whitespaces)
+                                vault.personTags[calendar.id] = trimmed.isEmpty ? nil : trimmed
+                            }
+                        }), prompt: Text("Who is \(calendar.title) for?"))
+                }
+            } footer: {
+                FooterText("Type a family member's name next to each calendar or list. Clashes and briefings use these names.")
+            }
+        }
+        .navigationTitle("People")
+        // Names feed the briefing, so bring the widget and notifications up to date.
+        .onDisappear { Task { await model.refresh() } }
+    }
+}
+
+/// What may show outside Homebase's lock, and when the morning notification arrives.
+struct BriefingSettingsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        let briefing = model.vault.briefing
+        Form {
+            Section {
+                Picker("Show", selection: Binding(
+                    get: { briefing.level },
+                    set: { level in Task { await model.setBriefing(level: level, hour: briefing.hour, minute: briefing.minute) } }
+                )) {
+                    ForEach(BriefingLevel.allCases, id: \.self) { Text($0.label).tag($0) }
+                }
+                if briefing.level != .off {
+                    DatePicker("Morning notification", selection: Binding(
+                        get: { Calendar.current.date(bySettingHour: briefing.hour, minute: briefing.minute, second: 0, of: Date()) ?? Date() },
+                        set: { date in
+                            let parts = Calendar.current.dateComponents([.hour, .minute], from: date)
+                            Task { await model.setBriefing(level: briefing.level, hour: parts.hour ?? 7, minute: parts.minute ?? 0) }
+                        }
+                    ), displayedComponents: .hourAndMinute)
+                }
+                if model.notificationsDenied {
+                    Label("Notifications are off for Homebase in the Settings app, so there's no morning notification. The widget and Siri still work.",
+                          systemImage: "bell.slash")
+                }
+            } footer: {
+                FooterText(explanation(for: briefing.level))
+            }
+
+            if model.vault.policy.grant(for: .calendar).access < .read {
+                Section {
+                    Text("Calendars are off in Connections, so there's nothing to brief on yet.")
+                }
+            } else if let preview = model.briefingPreview {
+                Section("Today's briefing") {
+                    Text(preview.title).font(.headline)
+                    ForEach(Array(preview.lines.enumerated()), id: \.offset) { _, line in
+                        Text(line)
+                    }
+                }
+            }
+
+            Section("Siri") {
+                Text("\u{201C}What's on today in Homebase\u{201D} reads the briefing at the level above.")
+                Text("\u{201C}Add a family event in Homebase\u{201D} opens Homebase, which works the event out and asks you to confirm it.")
+                Text("\u{201C}What's left to do in Homebase\u{201D} reads what's due today and overdue, at the level above, when Reminders are on.")
+                Text("\u{201C}Add a chore in Homebase\u{201D} opens To do with the chore filled in, for you to check and add.")
+            }
+        }
+        .navigationTitle("Briefing")
+    }
+
+    private func explanation(for level: BriefingLevel) -> String {
+        switch level {
+        case .off:
+            return "Off: nothing about your family shows outside Homebase's lock. No notification, and the widget and Siri show nothing."
+        case .summary:
+            return "Counts only, such as \u{201C}3 events, 1 clash\u{201D}. No titles or names are kept or shown outside the lock."
+        case .details:
+            return "Titles, times and names show in the notification and on the widget, and Siri reads them out, without unlocking Homebase. iOS holds the next 7 mornings' notifications until they're due. Your iPhone's own lock still applies."
+        }
+    }
+}
+
+struct MemoryView: View {
+    @Environment(AppModel.self) private var model
+    @State private var newFact = ""
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Add a fact, such as who drives on Tuesdays", text: $newFact)
+                Button("Remember") {
+                    let text = newFact.trimmingCharacters(in: .whitespaces)
+                    guard !text.isEmpty else { return }
+                    model.update { $0.memory.append(MemoryItem(text: text, origin: .user)) }
+                    newFact = ""
+                }
+            }
+            Section {
+                ForEach(model.vault.memory) { item in
+                    VStack(alignment: .leading) {
+                        Text(item.text)
+                        Text(item.origin == .brain ? "Saved by the brain" : "Added by you")
+                            .font(.footnote)
+                    }
+                }
+                .onDelete { offsets in
+                    model.update { $0.memory.remove(atOffsets: offsets) }
+                }
+            } footer: {
+                FooterText("The brain only sees memory if Memory is switched on in Connections.")
+            }
+        }
+        .navigationTitle("Memory")
+    }
+}
+
+struct LedgerView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        List {
+            if model.vault.ledger.isEmpty {
+                EmptyState(title: "Nothing sent", systemImage: "checkmark.shield",
+                           message: "Homebase hasn't sent anything off this device.")
+            }
+            ForEach(model.vault.ledger) { record in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(record.host).font(.headline)
+                    Text("\(record.purpose), \(record.bytesSent) bytes")
+                    Text(record.sources.isEmpty ? "No sources shared" : "Shared: " + record.sources.map { ConnectorManifest.manifest(for: $0).name }.joined(separator: ", "))
+                        .font(.footnote)
+                    Text(record.date, format: .dateTime).font(.footnote)
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .navigationTitle("Sent log")
+        .toolbar {
+            if !model.vault.ledger.isEmpty {
+                Button("Clear") { model.update { $0.clearLedger() } }
+            }
+        }
+    }
+}
+
+#if os(macOS)
+/// Steps for adding Homebase to Claude Desktop. The helper is built from the repository for now.
+struct ConnectorHelpView: View {
+    static let config = """
+    {
+      "mcpServers": {
+        "homebase": {
+          "command": "/usr/local/bin/homebase-mcp"
+        }
+      }
+    }
+    """
+
+    var body: some View {
+        Form {
+            Section("1. Install the helper") {
+                Text("In a copy of the Homebase repository, run:")
+                Text("swift build -c release --product homebase-mcp\nsudo cp .build/release/homebase-mcp /usr/local/bin/")
+                    .font(.body.monospaced())
+                    .textSelection(.enabled)
+            }
+            Section("2. Add it to Claude Desktop") {
+                Text("In Claude Desktop, open Settings, Developer, Edit Config, and add:")
+                Text(Self.config)
+                    .font(.body.monospaced())
+                    .textSelection(.enabled)
+                Button("Copy") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(Self.config, forType: .string)
+                }
+            }
+            Section("3. Restart Claude Desktop") {
+                Text("Keep Homebase open and unlocked. The first time, macOS may ask whether Claude can use data from Homebase: that's the helper reaching the connector inside Homebase's sandbox.")
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Connect Claude Desktop")
+    }
+}
+#endif

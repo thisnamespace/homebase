@@ -188,3 +188,42 @@ struct ClashTests {
         #expect(ClashDetector.clashes(in: events).isEmpty)
     }
 }
+
+@Suite("On-device model")
+struct OnDeviceModelTests {
+    @Test func aPhoneWithTheFirstWindowKeepsFortyItems() {
+        #expect(OnDeviceBudget.itemLimit(contextSize: 4096) == 40)
+    }
+
+    @Test func anIPhone17ProWindowGetsTwiceAsMany() {
+        #expect(OnDeviceBudget.itemLimit(contextSize: 8192) == 80)
+    }
+
+    @Test(arguments: [nil, 0, -1] as [Int?])
+    func anUnknownWindowFallsBackToForty(size: Int?) {
+        #expect(OnDeviceBudget.itemLimit(contextSize: size) == 40)
+    }
+
+    @Test func oddReadingsStayWithinBounds() {
+        #expect(OnDeviceBudget.itemLimit(contextSize: 512) == 20)
+        #expect(OnDeviceBudget.itemLimit(contextSize: 1_000_000) == 120)
+    }
+
+    @Test func onlyAppleIntelligenceBeingOffOrLoadingIsFixableOnThePhone() {
+        let fixable = OnDeviceStatus.allCases.filter(\.fixableOnThisDevice)
+        #expect(fixable == [.switchedOff, .notReady])
+    }
+
+    @Test func aCapablePhoneIsNeverToldItCannotRunTheModel() {
+        for status in [OnDeviceStatus.switchedOff, .notReady] {
+            #expect(!status.message.contains("can't run"))
+            #expect(status.message.contains("add events by hand"))
+        }
+        #expect(OnDeviceStatus.switchedOff.message.contains("Apple Intelligence & Siri"))
+    }
+
+    @Test func everyStatusHasItsOwnMessage() {
+        let messages = Set(OnDeviceStatus.allCases.map(\.message))
+        #expect(messages.count == OnDeviceStatus.allCases.count)
+    }
+}

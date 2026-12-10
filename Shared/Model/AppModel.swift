@@ -1,0 +1,522 @@
+import Foundation
+import HomebaseCore
+import Observation
+#if os(macOS)
+import HomebaseSocket
+#endif
+#if os(iOS)
+import WidgetKit
+#endif
+
+/// The orchestrator: it holds the unlocked vault, asks the brain, and runs only what the grants allow.
+@MainActor
+@Observable
+final class AppModel {
+    enum LockState: Equatable {
+        case locked
+        case unlocking
+        case unlocked
+        case failed(String)
+    }
+
+    struct PendingAction: Identifiable {
+        let id = UUID()
+        let action: ProposedAction
+        let summary: String
+        /// Where it came from when not your own question: a skill's name, or an AI app on the Mac.
+        let from: String?
+    }
+
+    struct AskResult {
+        var reply: String
+        var done: [String] = []
+        var refused: [String] = []
+        var proposedSkills = 0
+        var sentTo: String?
+    }
+
+    private(set) var state: LockState = .locked
+    private(set) var vault: Vault = .fresh
+    private(set) var events: [FamilyEvent] = []
+    /// Open reminders and those ticked off today. Held in memory only while unlocked.
+    private(set) var reminders: [FamilyReminder] = []
+    var pending: [PendingAction] = []
+    /// The conversation in Ask. In memory only, cleared on lock: never written to the vault (rule 6).
+    private(set) var conversation = Conversation()
+    /// What happened on each of your turns, for the thread in Ask. Cleared with the conversation.
+    private(set) var exchanges: [Exchange] = []
+
+    struct Exchange: Identifiable {
+        let id = UUID()
+        let question: String
+        var result: AskResult?
+        var error: String?
+    }
+
+    private var key: Data?
+    private let store = VaultStore()
+    private let keyVault = KeyVault()
+    let apiKeys = APIKeyStore()
+    let sources = DeviceSources()
+    private let isUITest: Bool
+
+    init() {
+        #if DEBUG
+        isUITest = ProcessInfo.processInfo.arguments.contains("-HomebaseUITestMode")
+        if isUITest {
+            // UI tests run in the simulator with no passcode: use a throwaway key and never touch disk.
+            key = VaultCrypto.newKey()
+            state = .unlocked
+        }
+        #else
+        isUITest = false
+        #endif
+    }
+
+    var clashes: [Clash] { ClashDetector.clashes(in: events) }
+
+    /// True when the user chose a briefing but iOS notifications are off for Homebase.
+    private(set) var notificationsDenied = false
+
+    // MARK: Lock
+
+    func unlock() async {
+        guard state != .unlocking else { return }
+        state = .unlocking
+        do {
+            let key = try await keyVault.unlock(reason: "Unlock Homebase")
+            vault = try store.load(key: key)
+            self.key = key
+            state = .unlocked
+            syncConnector()
+            await refresh()
+        } catch {
+            state = .failed(error.localizedDescription)
+        }
+    }
+
+    /// Called when the app goes to the background: the key and all decrypted data leave memory.
+    func lock() {
+        guard !isUITest, state == .unlocked else { return }
+        persist()
+        key = nil
+        vault = .fresh
+        events = []
+        reminders = []
+        pending = []
+        newConversation()
+        state = .locked
+        syncConnector()
+    }
+
+    // MARK: Vault
+
+    func update(_ change: (inout Vault) -> Void) {
+        change(&vault)
+        persist()
+        syncConnector()
+    }
+
+    private func persist() {
+        guard let key, !isUITest else { return }
+        do {
+            try store.save(vault, key: key)
+        } catch {
+            // A failed save keeps the in-memory copy; the next change tries again.
+            print("Homebase: vault save failed: \(error)")
+        }
+    }
+
+    func setGrant(_ grant: Grant, for id: ConnectorID) async {
+        var grant = grant
+        if grant.access > .off, [.calendar, .reminders].contains(id) {
+            let allowed = await sources.requestAccess(for: id)
+            if !allowed { grant = .off }
+        }
+        update { $0.policy.set(grant, for: id) }
+        await refresh()
+    }
+
+    func eraseEverything() {
+        try? store.erase()
+        apiKeys.deleteAll()
+        vault = .fresh
+        events = []
+        reminders = []
+        persist()
+        Task { await syncBriefing() }
+    }
+
+    // MARK: Adding by hand, with no brain
+
+    /// False on a phone that can't run Apple's model while that is still the chosen brain.
+    var brainAvailable: Bool {
+        vault.brain.kind != .onDevice || OnDeviceBrain.isAvailable
+    }
+
+    var canWriteCalendar: Bool { vault.policy.allows(.write, on: .calendar) }
+
+    /// The user's own entry from the form. It still needs Calendars set to read and write.
+    func addEvent(_ draft: EventDraft, calendarID: String?) throws -> String {
+        guard canWriteCalendar else { throw DeviceSourceError.readOnly }
+        let message = try sources.saveEvent(draft, calendarID: calendarID)
+        Task { await refresh() }
+        return message
+    }
+
+    /// A blank draft starting at the next full hour.
+    func blankDraft() -> EventDraft {
+        let start = QuickEntry.nextHour(after: Date(), calendar: .current)
+        return EventDraft(title: "", start: start, end: start.addingTimeInterval(3600))
+    }
+
+    // MARK: Reminders and chores by hand, with no brain
+
+    var remindersOn: Bool { vault.policy.allows(.read, on: .reminders) }
+    var canWriteReminders: Bool { vault.policy.allows(.write, on: .reminders) }
+
+    func toDoBoard(for person: String? = nil) -> ToDoBoard {
+        ToDoBoardBuilder.build(now: Date(), reminders: reminders, person: person, calendar: .current)
+    }
+
+    /// The user's own entry from the form: a new reminder, or a change to the one with `id`.
+    /// It still needs Reminders set to read and write.
+    func saveReminder(_ draft: ReminderDraft, listID: String?, id: String? = nil) throws -> String {
+        guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
+        let message = try sources.saveReminder(draft, listID: listID, id: id)
+        Task { await refreshReminders() }
+        return message
+    }
+
+    func setReminder(_ reminder: FamilyReminder, done: Bool) throws {
+        guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
+        try sources.setReminder(id: reminder.id, done: done)
+        Task { await refreshReminders() }
+    }
+
+    func deleteReminder(_ reminder: FamilyReminder) throws {
+        guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
+        try sources.deleteReminder(id: reminder.id)
+        Task { await refreshReminders() }
+    }
+
+    func refreshReminders() async {
+        guard state == .unlocked, remindersOn else {
+            reminders = []
+            return
+        }
+        reminders = await sources.reminders(personTags: vault.personTags)
+    }
+
+    // MARK: Briefing: the morning notification, the widget and Siri
+
+    var briefingPreview: Briefing? {
+        BriefingBuilder.build(for: Date(), events: events, level: vault.briefing.level, calendar: .current)
+    }
+
+    func setBriefing(level: BriefingLevel, hour: Int, minute: Int) async {
+        if level != .off, !isUITest {
+            // Without notification permission the widget and Siri still work.
+            notificationsDenied = !(await BriefingScheduler.requestPermission())
+        } else {
+            notificationsDenied = false
+        }
+        update { $0.briefing = BriefingSettings(level: level, hour: hour, minute: minute) }
+        await syncBriefing()
+    }
+
+    /// Brings everything outside the lock in line with the vault: the small settings file,
+    /// the widget, and the next 7 mornings' notifications. With the briefing off, all three are cleared.
+    private func syncBriefing() async {
+        guard state == .unlocked, !isUITest else { return }
+        let outside = vault.lockScreenSettings
+        LockScreenStore.save(outside)
+        #if os(iOS)
+        WidgetCenter.shared.reloadAllTimelines()
+        #endif
+        await BriefingScheduler.reschedule(
+            level: outside.level, hour: outside.hour, minute: outside.minute, events: events)
+    }
+
+    // MARK: Data
+
+    func refresh() async {
+        guard state == .unlocked else { return }
+        if vault.policy.grant(for: .calendar).access >= .read {
+            let start = Calendar.current.startOfDay(for: Date())
+            let end = Calendar.current.date(byAdding: .day, value: 7, to: start) ?? start
+            events = sources.events(from: start, to: end, personTags: vault.personTags)
+        } else {
+            events = []
+        }
+        await refreshReminders()
+        await syncBriefing()
+        await runDueSkills()
+    }
+
+    /// Open reminders for the board, or none if Reminders is off.
+    func openReminderItems() async -> [ContextItem] {
+        guard state == .unlocked, vault.policy.grant(for: .reminders).access >= .read else { return [] }
+        return await sources.openReminders(personTags: vault.personTags)
+    }
+
+    private func context() async -> [ContextItem] {
+        var items: [ContextItem] = []
+        if vault.policy.grant(for: .calendar).access >= .read {
+            items += events.map { $0.contextItem() }
+        }
+        if vault.policy.grant(for: .reminders).access >= .read {
+            items += await sources.openReminders(personTags: vault.personTags)
+        }
+        if vault.policy.grant(for: .memory).access >= .read {
+            items += vault.memory.map(\.contextItem)
+        }
+        return items
+    }
+
+    // MARK: Brain
+
+    /// One turn of the conversation in Ask: the earlier turns go with the question, if the brain
+    /// and access haven't changed since they were said.
+    func say(_ question: String) async {
+        let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let exchange = Exchange(question: text)
+        exchanges.append(exchange)
+        let brain = vault.brain.kind, policy = vault.policy
+        do {
+            let result = try await ask(text, history: conversation.history(brain: brain, policy: policy))
+            // Locked or started afresh while waiting: the thread is gone, so the answer is dropped too.
+            guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
+            exchanges[index].result = result
+            conversation.record(question: text, reply: result.reply, brain: brain, policy: policy)
+            if vault.readAnswersAloud { AnswerSpeaker.shared.speak(result.reply) }
+        } catch {
+            guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
+            exchanges[index].error = error.localizedDescription
+        }
+    }
+
+    func newConversation() {
+        conversation.clear()
+        exchanges = []
+    }
+
+    func ask(_ question: String, fromSkill skill: Skill? = nil, history: [ConversationTurn] = []) async throws -> AskResult {
+        let all = await context()
+        var visible = ContextGate.filter(all, policy: vault.policy, brain: vault.brain.kind)
+        // Apple's on-device model has a small context window, so it gets the nearest items first.
+        // How many depends on the phone: see OnDeviceBudget.
+        if vault.brain.kind == .onDevice { visible = Array(visible.prefix(OnDeviceBrain.contextItemLimit)) }
+
+        let system = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current)
+        // Apple's model takes one prompt, so it gets the earlier turns written into it.
+        let user = PromptBuilder.user(question: question, context: visible,
+                                      history: vault.brain.kind == .onDevice ? history : [])
+
+        var result = AskResult(reply: "")
+        let text: String
+        if vault.brain.kind == .onDevice {
+            guard OnDeviceBrain.isAvailable else { throw BrainError.unreadableResponse(OnDeviceBrain.unavailableReason) }
+            text = try await OnDeviceBrain.respond(system: system, user: user)
+        } else {
+            let request = try BrainRequest.make(
+                settings: vault.brain, apiKey: apiKeys.key(for: vault.brain.kind.rawValue), system: system, user: user,
+                history: history)
+            let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
+            let purpose = skill.map { "Skill: " + $0.draft.name } ?? "Question"
+            let record = EgressRecord(
+                host: sent.host, purpose: purpose, sources: ContextGate.sources(of: visible), bytesSent: sent.bytesSent)
+            update { $0.record(record) }
+            result.sentTo = sent.host
+            text = try BrainRequest.text(from: sent.data, kind: vault.brain.kind)
+        }
+
+        let reply = BrainReply.parse(text)
+        result.reply = reply.reply
+
+        var actions = reply.actions + reply.memories.map { ProposedAction(tool: "memory.save", arguments: ["text": $0]) }
+        if let skill {
+            // A skill may only use the actions it was approved with, and its writes always wait for you.
+            actions = actions.filter { skill.draft.tools.contains($0.tool) }
+        }
+        for action in actions {
+            switch ActionValidator.decide(action, policy: vault.policy) {
+            case .run where skill == nil:
+                do { result.done.append(try perform(action)) } catch { result.refused.append(error.localizedDescription) }
+            case .run, .needsConfirmation:
+                pending.append(PendingAction(action: action, summary: Self.describe(action), from: skill.map { "Skill: " + $0.draft.name }))
+            case .denied(let reason):
+                result.refused.append(reason)
+            }
+        }
+
+        let before = vault.skills.count
+        update { SkillBook.propose(reply.skills, into: &$0.skills) }
+        result.proposedSkills = vault.skills.count - before
+        return result
+    }
+
+    func confirm(_ item: PendingAction) -> String {
+        pending.removeAll { $0.id == item.id }
+        // Check again: the grant may have changed since the brain asked.
+        if case .denied(let reason) = ActionValidator.decide(item.action, policy: vault.policy) { return reason }
+        do { return try perform(item.action) } catch { return error.localizedDescription }
+    }
+
+    func skip(_ item: PendingAction) {
+        pending.removeAll { $0.id == item.id }
+    }
+
+    private func perform(_ action: ProposedAction) throws -> String {
+        let message: String
+        switch action.tool {
+        case "calendar.create": message = try sources.createEvent(action.arguments, personTags: vault.personTags)
+        case "calendar.delete": message = try sources.deleteEvent(action.arguments)
+        case "reminders.create": message = try sources.createReminder(action.arguments)
+        case "reminders.complete": message = try sources.completeReminder(action.arguments)
+        case "memory.save":
+            let text = action.arguments["text"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard !text.isEmpty else { throw DeviceSourceError.badArgument("fact") }
+            update { $0.memory.append(MemoryItem(text: text, origin: .brain)) }
+            message = "Remembered: \(text)"
+        default:
+            throw DeviceSourceError.badArgument("action")
+        }
+        Task { await refresh() }
+        return message
+    }
+
+    static func describe(_ action: ProposedAction) -> String {
+        let a = action.arguments
+        switch action.tool {
+        case "calendar.create":
+            return "Add event: \(a["title"] ?? "?") at \(a["start"] ?? "?")" + (a["person"].map { " for \($0)" } ?? "")
+        case "calendar.delete": return "Delete an event"
+        case "reminders.create": return "Add reminder: \(a["title"] ?? "?")"
+        case "reminders.complete": return "Tick off a reminder"
+        case "memory.save": return "Remember: \(a["text"] ?? "?")"
+        default: return action.tool
+        }
+    }
+
+    // MARK: Skills
+
+    func setSkillStatus(_ id: Skill.ID, _ status: Skill.Status) {
+        update { vault in
+            guard let index = vault.skills.firstIndex(where: { $0.id == id }) else { return }
+            if status == .approved && !SkillBook.problems(with: vault.skills[index].draft, policy: vault.policy).isEmpty { return }
+            vault.skills[index].status = status
+        }
+    }
+
+    func deleteSkill(_ id: Skill.ID) {
+        update { $0.skills.removeAll { $0.id == id } }
+    }
+
+    func runNow(_ skill: Skill) async -> String {
+        // Marked as run before asking, so a failing skill doesn't retry on every refresh.
+        update { vault in
+            if let index = vault.skills.firstIndex(where: { $0.id == skill.id }) { vault.skills[index].lastRun = Date() }
+        }
+        do {
+            let result = try await ask(skill.draft.instruction, fromSkill: skill)
+            return result.reply
+        } catch {
+            return error.localizedDescription
+        }
+    }
+
+    /// Skills run when the app is open and their time has passed. Their actions wait in Today for you.
+    private func runDueSkills() async {
+        for skill in SkillBook.due(vault.skills, now: Date(), calendar: .current) {
+            _ = await runNow(skill)
+        }
+    }
+
+    // MARK: Connector for AI apps on this Mac
+
+    /// Today's data for an AI app, built fresh for each request and never written to disk.
+    /// Nil while Homebase is locked.
+    func connectorSnapshot(days: Int) async -> ConnectorSnapshot? {
+        guard state == .unlocked else { return nil }
+        let policy = vault.policy
+        var snapshot = ConnectorSnapshot(enabled: vault.localConnectorEnabled, policy: policy)
+        guard snapshot.enabled else { return snapshot }
+        if policy.grant(for: .calendar).access >= .read {
+            let start = Calendar.current.startOfDay(for: Date())
+            let end = Calendar.current.date(byAdding: .day, value: days, to: start) ?? start
+            snapshot.events = sources.events(from: start, to: end, personTags: vault.personTags)
+        }
+        if policy.grant(for: .reminders).access >= .read {
+            snapshot.reminders = await sources.openReminders(personTags: vault.personTags)
+        }
+        if policy.grant(for: .memory).access >= .read {
+            snapshot.memory = vault.memory
+        }
+        return snapshot
+    }
+
+    /// An AI app's proposal always waits for you, whatever "ask before every change" says.
+    func queueFromConnector(_ action: ProposedAction) -> String {
+        pending.append(PendingAction(action: action, summary: Self.describe(action), from: "An AI app on this Mac"))
+        return "Queued in Homebase. The family will see it under Waiting for you and can confirm or skip it."
+    }
+
+    func recordConnector(tool: String, sources: [ConnectorID]) {
+        guard !sources.isEmpty else { return }
+        let record = EgressRecord(host: "AI app on this Mac", purpose: "Connector: \(tool)", sources: sources, bytesSent: 0)
+        change { $0.record(record) }
+    }
+
+    /// Like update, without restarting the connector, for changes the connector itself makes.
+    private func change(_ edit: (inout Vault) -> Void) {
+        edit(&vault)
+        persist()
+    }
+
+    #if os(macOS)
+    @ObservationIgnored private var connectorServer: LineSocketServer?
+
+    /// Inside the app's sandbox folder. homebase-mcp looks here by default.
+    static var connectorSocketPath: String { NSHomeDirectory() + "/hb.sock" }
+
+    private(set) var connectorError: String?
+
+    /// Listens only while Homebase is unlocked and the user has switched the connector on.
+    func syncConnector() {
+        let wanted = state == .unlocked && vault.localConnectorEnabled && !isUITest
+        if wanted, connectorServer == nil {
+            let source = AppConnectorSource(model: self)
+            let server = LineSocketServer(path: Self.connectorSocketPath) { line in
+                await MCPHandler(source: source).handle(line)
+            }
+            do {
+                try server.start()
+                connectorServer = server
+                connectorError = nil
+            } catch {
+                connectorError = "Couldn't start the connector: \(error)"
+            }
+        } else if !wanted, let server = connectorServer {
+            server.stop()
+            connectorServer = nil
+        }
+    }
+
+    var connectorRunning: Bool { connectorServer?.isRunning ?? false }
+    #else
+    func syncConnector() {}
+    #endif
+}
+
+#if os(macOS)
+/// Connects the MCP handler to the app. AppModel is main-actor isolated, so each call hops there.
+struct AppConnectorSource: ConnectorSource {
+    let model: AppModel
+
+    func snapshot(days: Int) async -> ConnectorSnapshot? { await model.connectorSnapshot(days: days) }
+    func queue(_ action: ProposedAction) async -> String { await model.queueFromConnector(action) }
+    func record(tool: String, sources: [ConnectorID]) async { await model.recordConnector(tool: tool, sources: sources) }
+}
+#endif

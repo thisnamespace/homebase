@@ -1,31 +1,45 @@
-# XcodeGen spec. Run `xcodegen` to create Homebase.xcodeproj (it is not committed).
+# XcodeGen spec. Run `scripts/setup-mac.sh` (or plain `xcodegen`) to create Homebase.xcodeproj.
+# The project file is not committed. CI builds this with Xcode 27.
+# Two apps share the code in Shared/:
+#   Homebase        iPhone and iPad (iOS 18 and later; Apple's on-device model needs iOS 26)
+#   HomebaseMac     Mac (macOS 26), with the connector for Claude Desktop
+# and one extension:
+#   HomebaseWidget  the home screen briefing widget, embedded in Homebase
 name: Homebase
 options:
   bundleIdPrefix: com.thisnamespace
   deploymentTarget:
-    iOS: "26.0"
+    iOS: "18.0"
+    macOS: "26.0"
   createIntermediateGroups: true
 packages:
   HomebaseCore:
     path: .
+# Signing team for every target, read from Config/Local.xcconfig when that file exists.
+configFiles:
+  Debug: Config/Signing.xcconfig
+  Release: Config/Signing.xcconfig
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
+    MARKETING_VERSION: "0.4.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   Homebase:
     type: application
     platform: iOS
-    sources: [App]
+    sources: [Shared, Assets/iOS/Assets.xcassets]
     dependencies:
       - package: HomebaseCore
+      - target: HomebaseWidget
     entitlements:
-      path: App/Homebase.entitlements
+      path: Platforms/iOS/Homebase.entitlements
       properties:
         com.apple.developer.default-data-protection: NSFileProtectionComplete
+        # Shared with the widget: holds only the small "what may show outside the lock" file.
+        com.apple.security.application-groups: [group.com.thisnamespace.homebase]
     info:
-      path: App/Info.plist
+      path: Platforms/iOS/Info.plist
       properties:
         CFBundleDisplayName: Homebase
         UILaunchScreen: {}
@@ -37,6 +51,8 @@ targets:
         NSCalendarsFullAccessUsageDescription: Homebase reads your calendars on this device to build your briefing and spot clashes, and adds events you confirm.
         NSRemindersFullAccessUsageDescription: Homebase reads your reminders on this device and adds or ticks off the ones you confirm.
         NSLocalNetworkUsageDescription: Homebase talks to Ollama or Home Assistant on your home network, only if you turn them on.
+        NSMicrophoneUsageDescription: Homebase listens only after you tap the mic in Ask, until you tap it again. Your voice is turned into text on this device and never leaves it.
+        NSSpeechRecognitionUsageDescription: Homebase turns what you say into text on this device only. It never sends your voice to Apple's servers.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     settings:
@@ -45,6 +61,68 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # Apple's model framework only exists from iOS 26. Weak, so the app still launches on iOS 18.
+        OTHER_LDFLAGS: ["$(inherited)", "-weak_framework", "FoundationModels"]
+
+  HomebaseWidget:
+    type: app-extension
+    platform: iOS
+    # Shared/Briefing is the only app code the widget gets: no vault, no keys.
+    sources: [Widget, Shared/Briefing]
+    dependencies:
+      - package: HomebaseCore
+    entitlements:
+      path: Platforms/iOS/HomebaseWidget.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.thisnamespace.homebase]
+    info:
+      path: Platforms/iOS/HomebaseWidget-Info.plist
+      properties:
+        CFBundleDisplayName: Homebase
+        # The widget reads the calendar itself, under the permission given to the app.
+        NSCalendarsFullAccessUsageDescription: Homebase reads your calendars on this device to build your briefing and spot clashes, and adds events you confirm.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.homebase.widget
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        SKIP_INSTALL: YES
+
+  HomebaseMac:
+    type: application
+    platform: macOS
+    sources: [Shared]
+    dependencies:
+      - package: HomebaseCore
+      - package: HomebaseCore
+        product: HomebaseSocket
+    entitlements:
+      path: Platforms/macOS/HomebaseMac.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.personal-information.calendars: true
+    info:
+      path: Platforms/macOS/Info.plist
+      properties:
+        CFBundleDisplayName: Homebase
+        LSApplicationCategoryType: public.app-category.productivity
+        NSCalendarsFullAccessUsageDescription: Homebase reads your calendars on this Mac to build your board and spot clashes, and adds events you confirm.
+        NSRemindersFullAccessUsageDescription: Homebase reads your reminders on this Mac and adds or ticks off the ones you confirm.
+        NSLocalNetworkUsageDescription: Homebase talks to Ollama or Home Assistant on your home network, only if you turn them on.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+    settings:
+      base:
+        PRODUCT_NAME: Homebase
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.homebase.mac
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: YES
+        ENABLE_PREVIEWS: YES
+
   HomebaseUITests:
     type: bundle.ui-testing
     platform: iOS
@@ -55,6 +133,9 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.homebase.uitests
         TEST_TARGET_NAME: Homebase
+        # Without this, a signed build of the tests fails: the target has no Info.plist.
+        GENERATE_INFOPLIST_FILE: YES
+
 schemes:
   Homebase:
     build:
@@ -64,3 +145,7 @@ schemes:
     test:
       targets:
         - HomebaseUITests
+  HomebaseMac:
+    build:
+      targets:
+        HomebaseMac: all

@@ -120,14 +120,26 @@ public enum PromptBuilder {
     }
 
     /// The question plus the context lines this brain may see.
-    public static func user(question: String, context: [ContextItem]) -> String {
-        let lines = context.map { item -> String in
+    /// - Parameter history: for Apple's on-device model, which takes one prompt: earlier turns are
+    ///   written out before the question. Cloud brains get them as separate messages instead.
+    public static func user(question: String, context: [ContextItem], history: [ConversationTurn] = []) -> String {
+        let lines = lines(context)
+        let block = lines.isEmpty ? "(no context shared)" : lines.joined(separator: "\n")
+        var prompt = "Context:\n\(block)\n\n"
+        if !history.isEmpty {
+            let said = history.map { ($0.role == .user ? "Family: " : "Homebase: ") + $0.promptText }
+            prompt += "Earlier in this conversation:\n" + said.joined(separator: "\n") + "\n\n"
+        }
+        return prompt + "Question: \(question)"
+    }
+
+    /// One line per item: "[source id] title | when | detail".
+    public static func lines(_ items: [ContextItem]) -> [String] {
+        items.map { item in
             var line = "[\(item.source.rawValue) \(item.id)] \(item.title)"
             if let when = item.when { line += " | \(when)" }
             if let detail = item.detail, !detail.isEmpty { line += " | \(detail)" }
             return line
         }
-        let block = lines.isEmpty ? "(no context shared)" : lines.joined(separator: "\n")
-        return "Context:\n\(block)\n\nQuestion: \(question)"
     }
 }

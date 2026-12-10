@@ -20,6 +20,13 @@ public struct Vault: Codable, Sendable, Equatable {
     public var skills: [Skill]
     public var memory: [MemoryItem]
     public private(set) var ledger: [EgressRecord]
+    /// Mac only: lets AI apps on this Mac, such as Claude Desktop, use Homebase as a connector.
+    /// They see each source at its cloud visibility, as a cloud brain would. Off by default.
+    public var localConnectorEnabled: Bool
+    /// What may show outside Homebase's lock: the morning notification, the widget and Siri. Off by default.
+    public var briefing: BriefingSettings
+    /// Reads answers in Ask aloud with the voice on this device. Off by default.
+    public var readAnswersAloud: Bool
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -28,7 +35,10 @@ public struct Vault: Codable, Sendable, Equatable {
         personTags: [String: String] = [:],
         skills: [Skill] = [],
         memory: [MemoryItem] = [],
-        ledger: [EgressRecord] = []
+        ledger: [EgressRecord] = [],
+        localConnectorEnabled: Bool = false,
+        briefing: BriefingSettings = .off,
+        readAnswersAloud: Bool = false
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -38,6 +48,30 @@ public struct Vault: Codable, Sendable, Equatable {
         self.skills = skills
         self.memory = memory
         self.ledger = ledger
+        self.localConnectorEnabled = localConnectorEnabled
+        self.briefing = briefing
+        self.readAnswersAloud = readAnswersAloud
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
+        case readAnswersAloud
+    }
+
+    /// Fields added after the first release are optional, so older vault files still open.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? Vault.currentVersion
+        policy = try c.decodeIfPresent(AccessPolicy.self, forKey: .policy) ?? AccessPolicy()
+        brain = try c.decodeIfPresent(BrainSettings.self, forKey: .brain) ?? .onDevice
+        homeAssistantHost = try c.decodeIfPresent(String.self, forKey: .homeAssistantHost) ?? ""
+        personTags = try c.decodeIfPresent([String: String].self, forKey: .personTags) ?? [:]
+        skills = try c.decodeIfPresent([Skill].self, forKey: .skills) ?? []
+        memory = try c.decodeIfPresent([MemoryItem].self, forKey: .memory) ?? []
+        ledger = try c.decodeIfPresent([EgressRecord].self, forKey: .ledger) ?? []
+        localConnectorEnabled = try c.decodeIfPresent(Bool.self, forKey: .localConnectorEnabled) ?? false
+        briefing = try c.decodeIfPresent(BriefingSettings.self, forKey: .briefing) ?? .off
+        readAnswersAloud = try c.decodeIfPresent(Bool.self, forKey: .readAnswersAloud) ?? false
     }
 
     /// A new install: every connector off, the on-device brain, nothing stored.
@@ -45,6 +79,15 @@ public struct Vault: Codable, Sendable, Equatable {
 
     public var people: [String] {
         Array(Set(personTags.values)).sorted()
+    }
+
+    /// The cut-down copy that may sit outside the vault for the widget and Siri.
+    public var lockScreenSettings: LockScreenSettings {
+        LockScreenSettings.make(
+            briefing: briefing,
+            calendarReadable: policy.grant(for: .calendar).access >= .read,
+            personTags: personTags,
+            remindersReadable: policy.grant(for: .reminders).access >= .read)
     }
 
     public var networkGuard: NetworkGuard {
