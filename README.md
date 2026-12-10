@@ -50,7 +50,7 @@ Every source starts switched off. For each one you choose what Homebase may do (
 | Calendars | Events from every account on the device | Events you confirm | Nothing. iOS syncs your calendars as it does today |
 | Reminders | Open reminders, those ticked off today, and lists | Reminders you add, change, tick off or delete on the To do tab, and those the brain proposes and you confirm | Nothing. A list you share in Apple's Reminders app reaches the family through iCloud, as it does today |
 | Memory | Facts saved in Homebase | Facts you or the brain add | Nothing |
-| Photos (planned, can't be switched on yet) | Dates, places, types and small previews of photos on this device, to find duplicates and blurry shots and to look photos up. Photos only in iCloud are not downloaded | Moves photos you confirm to Recently Deleted (iOS asks too), favourites, and albums you name. A delete always waits for your tap, whatever "Ask before every change" says | Nothing. A cloud brain or AI app gets dates, counts and labels at most, never the photos, places or text in them. Nothing about your photos is kept |
+| Photos | Dates, types, burst picks, favourite, hidden and edited marks of photos on this device, to find screenshots older than 30 days and the extra shots in bursts (Settings, Photos, Clean up). Whether a photo is on the device, by asking PhotoKit for its first bytes with downloads off; photos only in iCloud are counted and skipped, never downloaded. Full access is asked for; limited access works on the photos you chose. Later: places and small previews, for duplicates, blurry shots and look-up | Moves photos you confirm to Recently Deleted, and Photos asks too. Never a favourite, a hidden photo or a whole burst. A delete always waits for your tap, whatever "Ask before every change" says | Nothing. A cloud brain or AI app gets photo ids, dates and labels at most ("old screenshot", "burst extra"), never the photos, places or text in them. Nothing about your photos is kept: a scan lives only while Clean up is open. iCloud Photos syncs deletes as it does today |
 | Microphone (iPhone and iPad) | Your voice, only after you tap the mic in Ask and until you tap it again | Nothing: the text goes into the question box for you to check | Nothing. On iOS 26 and later, iOS may first need Apple's speech model for your language. Homebase asks before iOS downloads it; no audio or text is sent |
 | On-device brain | Your question, the conversation so far, and what Homebase can read | Nothing | Nothing |
 | Cloud brain (Claude, ChatGPT, Gemini) | Your question, the conversation so far, and only the sources you share with it | Nothing | To that provider's API, with your key. Each send is listed in Settings, Sent log, without its contents |
@@ -58,7 +58,7 @@ Every source starts switched off. For each one you choose what Homebase may do (
 | AI apps on your Mac (connector) | Only the sources you share with cloud brains, at the same level | Nothing directly: every proposal waits for you | To the AI app on your Mac, which may send it to its provider. Each read is listed in the Sent log |
 | Google sign-in for Gmail (not in the app yet) | Nothing from mail | The refresh token, into the vault | Only while Gmail is on: the sign-in page at `accounts.google.com`, in Apple's sign-in sheet; the sign-in code, PKCE verifier and tokens to `oauth2.googleapis.com`. Signing out asks `oauth2.googleapis.com` to revoke the token |
 
-Gmail, Photos, Home Assistant and Family sharing are listed in the app as planned and can't be switched on yet.
+Gmail, Home Assistant and Family sharing are listed in the app as planned and can't be switched on yet.
 
 ## What shows outside the lock
 
@@ -154,7 +154,7 @@ swift test
 ## Later
 
 - Android: Gemini Nano now runs on recent Android flagships through ML Kit's Prompt API, so an Android app could keep the same on-device-first design.
-- Family, Gmail, Photos and Home Assistant connectors.
+- Family, Gmail and Home Assistant connectors, and the rest of Photos: duplicates, blurry shots, look-up and sharing.
 
 ## Licence
 

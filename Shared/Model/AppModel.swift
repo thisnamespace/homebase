@@ -58,6 +58,7 @@ final class AppModel {
     private let keyVault = KeyVault()
     let apiKeys = APIKeyStore()
     let sources = DeviceSources()
+    let photos = PhotoLibrarySource()
     private let isUITest: Bool
 
     init() {
@@ -133,6 +134,7 @@ final class AppModel {
             let allowed = await sources.requestAccess(for: id)
             if !allowed { grant = .off }
         }
+        if grant.access > .off, id == .photos, !(await photos.requestAccess()) { grant = .off }
         update { $0.policy.set(grant, for: id) }
         await refresh()
     }
@@ -346,7 +348,7 @@ final class AppModel {
         for action in actions {
             switch ActionValidator.decide(action, policy: vault.policy) {
             case .run where skill == nil:
-                do { result.done.append(try perform(action)) } catch { result.refused.append(error.localizedDescription) }
+                do { result.done.append(try await perform(action)) } catch { result.refused.append(error.localizedDescription) }
             case .run, .needsConfirmation:
                 pending.append(PendingAction(action: action, summary: Self.describe(action), from: skill.map { "Skill: " + $0.draft.name }))
             case .denied(let reason):
@@ -360,18 +362,26 @@ final class AppModel {
         return result
     }
 
-    func confirm(_ item: PendingAction) -> String {
+    func confirm(_ item: PendingAction) async -> String {
         pending.removeAll { $0.id == item.id }
         // Check again: the grant may have changed since the brain asked.
         if case .denied(let reason) = ActionValidator.decide(item.action, policy: vault.policy) { return reason }
-        do { return try perform(item.action) } catch { return error.localizedDescription }
+        do { return try await perform(item.action) } catch { return error.localizedDescription }
+    }
+
+    /// The Clean up screen's button. It is the person's own tap, so it counts as the confirm that
+    /// `photos.delete` always needs; the grant is still checked, and Photos then asks as well.
+    func movePhotosToRecentlyDeleted(_ ids: [String]) async -> String {
+        let action = ProposedAction(tool: "photos.delete", arguments: ["photoIDs": ids.joined(separator: ",")])
+        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy) { return reason }
+        do { return try await perform(action) } catch { return error.localizedDescription }
     }
 
     func skip(_ item: PendingAction) {
         pending.removeAll { $0.id == item.id }
     }
 
-    private func perform(_ action: ProposedAction) throws -> String {
+    private func perform(_ action: ProposedAction) async throws -> String {
         let message: String
         switch action.tool {
         case "calendar.create": message = try sources.createEvent(action.arguments, personTags: vault.personTags)
@@ -383,6 +393,8 @@ final class AppModel {
             guard !text.isEmpty else { throw DeviceSourceError.badArgument("fact") }
             update { $0.memory.append(MemoryItem(text: text, origin: .brain)) }
             message = "Remembered: \(text)"
+        case "photos.find": message = try await photos.find(action.arguments)
+        case "photos.delete": message = try await photos.delete(ids: Self.photoIDs(action.arguments))
         default:
             throw DeviceSourceError.badArgument("action")
         }
@@ -399,8 +411,14 @@ final class AppModel {
         case "reminders.create": return "Add reminder: \(a["title"] ?? "?")"
         case "reminders.complete": return "Tick off a reminder"
         case "memory.save": return "Remember: \(a["text"] ?? "?")"
+        case "photos.find": return "Find photos: \(a["query"] ?? "?")"
+        case "photos.delete": return PhotoCleanupRules.moveLabel(photoIDs(a).count)
         default: return action.tool
         }
+    }
+
+    static func photoIDs(_ arguments: [String: String]) -> [String] {
+        (arguments["photoIDs"] ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     }
 
     // MARK: Skills
