@@ -53,9 +53,12 @@ targets:
         NSLocalNetworkUsageDescription: Homebase talks to Ollama or Home Assistant on your home network, only if you turn them on.
         NSMicrophoneUsageDescription: Homebase listens only after you tap the mic in Ask, until you tap it again. Your voice is turned into text on this device and never leaves it.
         NSSpeechRecognitionUsageDescription: Homebase turns what you say into text on this device only. It never sends your voice to Apple's servers.
-        NSPhotoLibraryUsageDescription: Homebase looks through your photos on this device to find old screenshots, extra burst shots, near-duplicates and blurry shots, and deletes only the ones you confirm.
+        NSPhotoLibraryUsageDescription: Homebase looks through your photos on this device to find old screenshots, extra burst shots, near-duplicates and blurry shots and to look photos up, and deletes only the ones you confirm.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
+        # Background app refresh for new-clash nudges (2.3). Needs both keys; no entitlement.
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.thisnamespace.homebase.nudges]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.homebase
@@ -114,7 +117,7 @@ targets:
         LSApplicationCategoryType: public.app-category.productivity
         NSCalendarsFullAccessUsageDescription: Homebase reads your calendars on this Mac to build your board and spot clashes, and adds events you confirm.
         NSRemindersFullAccessUsageDescription: Homebase reads your reminders on this Mac and adds or ticks off the ones you confirm.
-        NSPhotoLibraryUsageDescription: Homebase looks through your photos on this device to find old screenshots, extra burst shots, near-duplicates and blurry shots, and deletes only the ones you confirm.
+        NSPhotoLibraryUsageDescription: Homebase looks through your photos on this device to find old screenshots, extra burst shots, near-duplicates and blurry shots and to look photos up, and deletes only the ones you confirm.
         NSLocalNetworkUsageDescription: Homebase talks to Ollama or Home Assistant on your home network, only if you turn them on.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

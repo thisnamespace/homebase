@@ -108,13 +108,18 @@ struct ConversationThread: View {
 
                 ForEach(model.exchanges) { exchange in
                     Section {
-                        Text(exchange.question)
-                            .font(.body.weight(.semibold))
-                            .accessibilityLabel("You: \(exchange.question)")
+                        if exchange.pasted {
+                            Label(exchange.question, systemImage: "doc.on.clipboard")
+                                .font(.body.weight(.semibold))
+                        } else {
+                            Text(exchange.question)
+                                .font(.body.weight(.semibold))
+                                .accessibilityLabel("You: \(exchange.question)")
+                        }
                         if let result = exchange.result {
                             Text(result.reply.isEmpty ? "No answer." : result.reply)
                                 .textSelection(.enabled)
-                                .accessibilityLabel("Homebase: \(result.reply.isEmpty ? "No answer." : result.reply)")
+                                .accessibilityLabel("\(exchange.pasted ? "Claude" : "Homebase"): \(result.reply.isEmpty ? "No answer." : result.reply)")
                             // By position: the same message can come back twice, such as two unusable facts.
                             ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
                             // Made without asking, because the user chose "Allow and tell me".
@@ -131,6 +136,12 @@ struct ConversationThread: View {
                     }
                     .id(exchange.id)
                 }
+
+                #if os(iOS)
+                if !model.exchanges.isEmpty {
+                    ContinueInClaudeSection(disabled: thinking)
+                }
+                #endif
 
                 if !model.pending.isEmpty || !confirmed.isEmpty {
                     Section("Waiting for you") {
