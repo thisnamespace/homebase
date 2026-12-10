@@ -71,6 +71,8 @@ App Store risks: guideline 4.8 shouldn't apply, as Google sign-in reads mail and
 
 ## 6. Decisions for Michael
 
+**Agreed on 10 Dec 2026:** Michael accepted all 7 recommendations below, in italics.
+
 1. Personal audience (your mailbox only) or Testing (family, sign in weekly)? *Personal now; Testing when someone else asks.*
 2. Pay for verification and the assessment to put Gmail in a public release? *Not yet; ship without Gmail first.*
 3. May mail reach cloud brains? *Nothing at first; at most sender and subject.*
