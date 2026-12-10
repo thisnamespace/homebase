@@ -107,6 +107,9 @@ public enum Proposer: Sendable, Equatable {
     case skill
     /// An AI app using Homebase as a connector on the Mac. Always waits (rule 8).
     case macApp
+    /// Plain code reading something you pasted, picked or dropped on the Capture sheet. The text
+    /// is someone else's words (a school letter, a screenshot), so every action waits for your tap.
+    case capture
 }
 
 public enum ActionDecision: Sendable, Equatable {
@@ -133,14 +136,17 @@ public enum ActionValidator {
         if tool.effect == .write && grant.approval(for: tool.id) == .never {
             return .denied("\(name) is set to never allow this")
         }
-        // The fixed limits (rule 4). Anything from an email waits for a tap, reads included.
-        if action.fromMail { return .needsConfirmation }
+        // The fixed limits (rule 4). Anything from an email or a capture waits for a tap, reads included.
+        if proposer == .capture && !policy.allows(.read, on: .capture) {
+            return .denied("Capture is off")
+        }
+        if action.fromMail || proposer == .capture { return .needsConfirmation }
         guard tool.effect == .write else { return .run }
         // Deletes and anything that leaves the house, and anything from a skill or an AI app
         // on the Mac, wait for a tap whatever the choice says.
         if !tool.mayRunWithoutAsking { return .needsConfirmation }
         switch proposer {
-        case .skill, .macApp: return .needsConfirmation
+        case .skill, .macApp, .capture: return .needsConfirmation
         case .cloudBrain where !grant.cloudMayAct: return .needsConfirmation
         case .onDeviceBrain, .cloudBrain: break
         }

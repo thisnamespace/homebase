@@ -8,6 +8,7 @@ public enum ConnectorID: String, Codable, CodingKeyRepresentable, Sendable, Case
     case gmail
     case homeAssistant
     case family
+    case capture
 }
 
 /// What a connector is allowed to touch, declared once. The Connections screen, the network guard
@@ -28,9 +29,13 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
     /// `AccessPolicy` holds every grant to it, whatever the user picks. Gmail is Nothing: no mail
     /// leaves the device for a brain.
     public let maxCloudVisibility: CloudVisibility
+    /// The most Homebase itself may do with this source. Capture only reads what you hand it:
+    /// what it adds goes through Calendars and Reminders, under their own grants.
+    public let maxAccess: AccessLevel
 
     init(id: ConnectorID, name: String, reads: String, writes: String, hosts: [String],
-         userSuppliedHost: Bool, status: Status, maxCloudVisibility: CloudVisibility = .full) {
+         userSuppliedHost: Bool, status: Status, maxCloudVisibility: CloudVisibility = .full,
+         maxAccess: AccessLevel = .readWrite) {
         self.id = id
         self.name = name
         self.reads = reads
@@ -39,6 +44,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
         self.userSuppliedHost = userSuppliedHost
         self.status = status
         self.maxCloudVisibility = maxCloudVisibility
+        self.maxAccess = maxAccess
     }
 
     public static let all: [ConnectorManifest] = [
@@ -81,12 +87,24 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             writes: "The items you choose to share, sent to the people you pick",
             // Nearby mode goes device to device with no server. The iCloud mode is a separate switch,
             // end-to-end encrypted, and its traffic is iOS's, so it is listed here when it is built.
-            hosts: [], userSuppliedHost: false, status: .planned)
+            hosts: [], userSuppliedHost: false, status: .planned),
+        ConnectorManifest(
+            id: .capture, name: "Capture",
+            reads: "Only the text, photo or link you paste, pick or drop on the Capture sheet. Text in a photo is read on this device. Nothing is kept: it is dropped when you close the sheet.",
+            writes: "Nothing itself. Events and reminders you add from it go through Calendars and Reminders.",
+            // Links are never fetched, so no host. Until a brain can read captures (build step 3),
+            // no cloud brain sees any of it.
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .none, maxAccess: .read)
     ]
 
     /// What the cloud brain picker offers: nothing above this source's cap.
     public var cloudVisibilityChoices: [CloudVisibility] {
         CloudVisibility.allCases.filter { $0 <= maxCloudVisibility }
+    }
+
+    /// What the access picker offers: nothing above this source's cap.
+    public var accessChoices: [AccessLevel] {
+        AccessLevel.allCases.filter { $0 <= maxAccess }
     }
 
     /// The picker's wording for this source. A photo has no title or time, so its summary is named for what it holds.

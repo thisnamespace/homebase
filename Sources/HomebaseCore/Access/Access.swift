@@ -171,10 +171,12 @@ public struct AccessPolicy: Codable, Sendable, Hashable {
 
     private static func capped(_ grant: Grant, for connector: ConnectorID) -> Grant {
         var grant = grant
+        let manifest = ConnectorManifest.manifest(for: connector)
+        grant.access = min(grant.access, manifest.maxAccess)
         // A source Homebase cannot read can't be shown to a cloud brain either.
         if grant.access == .off { grant.cloudVisibility = .none }
         // Some sources never reach a cloud brain in full, whatever the user picks.
-        grant.cloudVisibility = min(grant.cloudVisibility, ConnectorManifest.manifest(for: connector).maxCloudVisibility)
+        grant.cloudVisibility = min(grant.cloudVisibility, manifest.maxCloudVisibility)
         // "Allow and tell me" is only kept on actions that may have it (rule 4). Unknown ids are dropped.
         for (tool, choice) in grant.approvals {
             guard let descriptor = ToolDescriptor.descriptor(tool), descriptor.connector == connector else {
