@@ -45,14 +45,18 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     public var personTags: [String: String]
     /// Whether Reminders are switched on in Homebase, so Siri may say what's left to do.
     public var remindersReadable: Bool
+    /// Present only while new-clash nudges are on, for the background check: the opaque keys
+    /// of clashes already seen, and the nudges it scheduled. No titles, names or times in the clear.
+    public var clashNudges: NudgeHistory?
 
     public init(level: BriefingLevel = .off, hour: Int = 7, minute: Int = 0, personTags: [String: String] = [:],
-                remindersReadable: Bool = false) {
+                remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil) {
         self.level = level
         self.hour = hour
         self.minute = minute
         self.personTags = personTags
         self.remindersReadable = remindersReadable
+        self.clashNudges = clashNudges
     }
 
     // A file saved before `remindersReadable` existed still loads, with reminders kept private.
@@ -63,6 +67,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
         minute = try c.decode(Int.self, forKey: .minute)
         personTags = try c.decode([String: String].self, forKey: .personTags)
         remindersReadable = try c.decodeIfPresent(Bool.self, forKey: .remindersReadable) ?? false
+        clashNudges = try c.decodeIfPresent(NudgeHistory.self, forKey: .clashNudges)
     }
 
     public static let off = LockScreenSettings()
@@ -70,7 +75,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
     /// Cuts the vault's settings down to what this level allows outside the lock.
     /// With Calendars switched off in Homebase, the result is always off.
     public static func make(briefing: BriefingSettings, calendarReadable: Bool, personTags: [String: String],
-                            remindersReadable: Bool = false) -> LockScreenSettings {
+                            remindersReadable: Bool = false, clashNudges: NudgeHistory? = nil) -> LockScreenSettings {
         guard calendarReadable else { return .off }
         let tags: [String: String]
         switch briefing.level {
@@ -85,7 +90,7 @@ public struct LockScreenSettings: Codable, Sendable, Equatable {
             tags = personTags
         }
         return LockScreenSettings(level: briefing.level, hour: briefing.hour, minute: briefing.minute, personTags: tags,
-                                  remindersReadable: remindersReadable)
+                                  remindersReadable: remindersReadable, clashNudges: clashNudges)
     }
 }
 
