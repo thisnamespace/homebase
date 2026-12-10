@@ -46,6 +46,19 @@ final class AppModel {
         let date = Date()
     }
 
+    /// A draft waiting in iOS's own sheet after Confirm (roadmap 2.7). Held in memory only, and
+    /// dropped when the sheet closes or Homebase locks: never written to the vault (rule 6).
+    struct Outbound: Identifiable {
+        enum Kind {
+            case message(OutgoingMessage)
+            case email(OutgoingEmail)
+            /// An .ics file in a temporary folder, deleted when the share sheet closes.
+            case invite(URL)
+        }
+        let id = UUID()
+        let kind: Kind
+    }
+
     /// How long a change made without asking can be undone from Ask.
     static let undoWindow: TimeInterval = 5 * 60
 
@@ -65,6 +78,10 @@ final class AppModel {
     /// Open reminders and those ticked off today. Held in memory only while unlocked.
     private(set) var reminders: [FamilyReminder] = []
     var pending: [PendingAction] = []
+    /// The sheet to show for a confirmed message, email or invite. Nothing goes until Send in it.
+    var outbound: Outbound?
+    /// The invite file's folder, kept apart from `outbound` so it is deleted however the sheet closes.
+    @ObservationIgnored private var outboundFolder: URL?
     /// Ids of changes made without asking that were undone in this session.
     private(set) var undone: Set<DoneForYou.ID> = []
     /// The conversation in Ask. In memory only, cleared on lock: never written to the vault (rule 6).
@@ -134,6 +151,8 @@ final class AppModel {
         events = []
         reminders = []
         pending = []
+        outbound = nil
+        finishOutbound()
         undone = []
         newConversation()
         state = .locked
@@ -426,7 +445,7 @@ final class AppModel {
                     result.refused.append(error.localizedDescription)
                 }
             case .run, .needsConfirmation:
-                pending.append(PendingAction(action: action, summary: Self.describe(action),
+                pending.append(PendingAction(action: action, summary: sentence(for: action),
                                              from: skill.map { "Skill: " + $0.draft.name }, proposer: proposer))
             case .denied(let reason):
                 result.refused.append(reason)
@@ -592,6 +611,8 @@ final class AppModel {
             undo = .forgetMemory(id: item.id)
         case "photos.find": message = try await photos.find(action.arguments)
         case "photos.delete": message = try await photos.delete(ids: Self.photoIDs(action.arguments))
+        case OutgoingMessage.tool, OutgoingEmail.tool, InviteFile.tool, ShortcutLink.tool:
+            message = try await handOff(action)
         default:
             throw DeviceSourceError.badArgument("action")
         }
@@ -599,7 +620,83 @@ final class AppModel {
         return (message, undo)
     }
 
+    // MARK: Acting for you: Messages, Mail, invites and Shortcuts (roadmap 2.7)
+
+    /// Fills in iOS's own sheet, or opens Mail or Shortcuts. Only reached after Confirm, since every
+    /// one of these always waits for a tap (rule 4). Homebase sends nothing itself.
+    private func handOff(_ action: ProposedAction) async throws -> String {
+        switch action.tool {
+        case OutgoingMessage.tool:
+            guard let draft = OutgoingMessage(arguments: action.arguments) else { throw DeviceSourceError.badArgument("message") }
+            guard SystemHandOff.canSendText else {
+                throw DeviceSourceError.invalid("Messages isn't available here. Send it from an iPhone or iPad that can send messages.")
+            }
+            outbound = Outbound(kind: .message(draft))
+            return draft.namesToPick.isEmpty
+                ? "Check the message, then tap Send."
+                : "Choose \(Recipients.list(draft.namesToPick)) in the message, then tap Send."
+        case OutgoingEmail.tool:
+            guard let draft = OutgoingEmail(arguments: action.arguments) else { throw DeviceSourceError.badArgument("email") }
+            if SystemHandOff.canSendMail {
+                outbound = Outbound(kind: .email(draft))
+                return "Check the email, then tap Send."
+            }
+            guard let url = draft.mailtoURL, await SystemHandOff.open(url) else {
+                throw DeviceSourceError.invalid("There's no mail app set up here to write the email.")
+            }
+            return "The email is in your mail app. It goes when you send it there."
+        case InviteFile.tool:
+            guard vault.policy.allows(.read, on: .calendar) else {
+                throw DeviceSourceError.invalid("Calendars are off in Homebase, so there's no event to share. Turn them on in Settings, Connections.")
+            }
+            guard let id = action.arguments["eventID"], let event = sources.event(id: id, personTags: vault.personTags) else {
+                throw DeviceSourceError.notFound
+            }
+            finishOutbound()
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            outboundFolder = folder
+            let file = folder.appendingPathComponent(InviteFile.fileName(for: event))
+            let text = InviteFile.ics(for: event, uid: UUID().uuidString + "@homebase", now: Date())
+            #if os(iOS)
+            try Data(text.utf8).write(to: file, options: [.atomic, .completeFileProtection])
+            #else
+            try Data(text.utf8).write(to: file, options: .atomic)
+            #endif
+            outbound = Outbound(kind: .invite(file))
+            return "Pick who gets the invite for \(event.title)."
+        case ShortcutLink.tool:
+            // The validator has checked the list already; the name is taken from the list, as the user typed it.
+            guard let name = vault.policy.allowedShortcut(named: action.arguments["name"] ?? ""),
+                  let url = ShortcutLink.url(name: name) else {
+                throw DeviceSourceError.invalid("Shortcuts may only run the Shortcuts on your list in Settings")
+            }
+            guard await SystemHandOff.open(url) else {
+                throw DeviceSourceError.invalid("Shortcuts couldn't be opened here.")
+            }
+            return "Opened \u{201C}\(name)\u{201D} in Shortcuts."
+        default:
+            throw DeviceSourceError.badArgument("action")
+        }
+    }
+
+    /// Called when the sheet closes, and on lock: the invite file goes with it.
+    func finishOutbound() {
+        if let folder = outboundFolder { try? FileManager.default.removeItem(at: folder) }
+        outboundFolder = nil
+    }
+
+    /// The sentence on a proposal. An invite names its event, read live from Calendars (rule 6).
+    func sentence(for action: ProposedAction) -> String {
+        var event: FamilyEvent?
+        if action.tool == InviteFile.tool, vault.policy.allows(.read, on: .calendar), let id = action.arguments["eventID"] {
+            event = events.first { $0.id == id } ?? sources.event(id: id, personTags: vault.personTags)
+        }
+        return OutboundSentence.describe(action, event: event) ?? Self.describe(action)
+    }
+
     static func describe(_ action: ProposedAction) -> String {
+        if let sentence = OutboundSentence.describe(action) { return sentence }
         let a = action.arguments
         switch action.tool {
         case "calendar.create":
@@ -677,7 +774,7 @@ final class AppModel {
 
     /// An AI app's proposal always waits for you, whatever the approval choices say (rule 8).
     func queueFromConnector(_ action: ProposedAction) -> String {
-        pending.append(PendingAction(action: action, summary: Self.describe(action), from: "An AI app on this Mac", proposer: .macApp))
+        pending.append(PendingAction(action: action, summary: sentence(for: action), from: "An AI app on this Mac", proposer: .macApp))
         return "Queued in Homebase. The family will see it under Waiting for you and can confirm or skip it."
     }
 

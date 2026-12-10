@@ -67,13 +67,13 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
   - The hard part: a share extension can't open the vault, and rule 10 allows nothing else outside it. Write `docs/plans/capture.md` first. It should answer how the item reaches the app (held in memory and handed over as the app opens, or a rule change for one short-lived encrypted file), and read text from images on the device with Vision. Ask Michael before building.
   - Plan in review: `docs/plans/capture.md`, pull request #23. It has 7 decisions for Michael.
 - [ ] **2.5 Mail-style event rows and the Confirm / Skip control from the mockups.** **Waiting on Michael**: offered on 8 Dec, not agreed. Branch `feat/mail-style-rows`.
-- [ ] **2.6 Choose how each action is approved.** **Ready**. Agreed with Michael on 10 Dec 2026. Branch `feat/approvals`.
+- [x] **2.6 Choose how each action is approved.** #29, **Done**. Agreed with Michael on 10 Dec 2026. Branch `feat/approvals`.
   - Replace the single "Ask before every change" switch per source with a choice per kind of action: Ask each time (the default), Allow and tell me, or Never.
   - "Allow and tell me" runs the action, sends a notification and offers undo for a few minutes. Every such action is listed, as sends are in the Sent log.
   - Fixed limits, now part of rule 4 in `AGENTS.md`: deletes, anything that leaves the house (messages, emails, invites, Shortcuts), anything from an email, and anything from an AI app on the Mac always wait for a tap. "Allow and tell me" applies to Apple's on-device brain; cloud brains get their own choice.
   - An older vault's switch carries over: on becomes Ask each time, off becomes Allow and tell me for the on-device brain only.
   - Done when tests cover each fixed limit, the carry-over, and that no brain can lift a limit.
-- [ ] **2.7 Act for me with a tap.** **Ready** once 2.6 is merged. Agreed with Michael on 10 Dec 2026. Branch `feat/act-for-me`.
+- [x] **2.7 Act for me with a tap.** **In review**, #33. Agreed with Michael on 10 Dec 2026. Branch `feat/act-for-me`.
   - New sources, each off by default: Messages and Mail (iOS's compose sheets, filled in by Homebase, sent only when the user taps Send), event invites (share the event), and Shortcuts (opens a Shortcut from a list the user approved in Homebase). No new hosts: iOS sends messages and email as it does now.
   - Every one of these always waits for a tap (rule 4).
 - [x] **2.8 Continue in Claude.** #39, **In review**. Branch `feat/continue-in-claude`.
@@ -86,7 +86,7 @@ Plan: `docs/plans/photos-and-cleanup.md`. **Agreed**: Michael accepted all 9 rec
 
 - [x] 3.1 Core rules: manifest text, deletes always confirmed, Photos capped at summary for cloud brains, `photos.find` and `photos.delete` tools. #21, **Done**.
 - [x] 3.2 Screenshots and bursts. #27, **In review**.
-- [ ] 3.3 Near-duplicates and blur. Measure scan time on Michael's phone and put the number in the pull request.
+- [x] 3.3 Near-duplicates and blur. Measure scan time on Michael's phone and put the number in the pull request. #31, **In review**.
 - [ ] 3.4 Look up by date, place, type, text and labels.
 - [ ] 3.5 Share, with location removed by default.
 - [ ] 3.6 Calendar and reminder clean-up: duplicate events, stale calendars, old completed reminders, empty lists. Find out on the phone whether iOS lets an app delete a subscribed calendar.
@@ -97,7 +97,7 @@ Plan: `docs/plans/email.md`. Its 7 decisions were agreed on 10 Dec 2026: all the
 
 - [x] 4.1 Core: mail types, and the rule that anything from an email always waits for a tap. #22, **In review**.
 - [x] 4.2 Core: PKCE and Google OAuth requests, all through `NetworkGuard`. #25, **Done**.
-- [ ] 4.3 Core: finding dates, sender checks, the forged-sender test.
+- [x] 4.3 Core: finding dates, sender checks, the forged-sender test. #35, **In review**.
 - [ ] 4.4 On-device extraction with Apple's model behind `#available`. The model gets no tools.
 - [ ] 4.5 Clean-up: newsletter groups, archive in approved batches, one-click unsubscribe.
 - [ ] 4.6 Outlook through Microsoft Graph, if Michael chooses it.
@@ -107,7 +107,7 @@ Plan: `docs/plans/email.md`. Its 7 decisions were agreed on 10 Dec 2026: all the
 
 Plan: `docs/plans/family.md`. **Waiting on Michael** for its 8 decisions and for the paid Apple Developer Program: iCloud for this doesn't work with a free account. Branches `feat/family-1-model` and so on.
 
-- [ ] 5.1 Family model (core).
+- [x] 5.1 Family model (core). #34, **In review**. Uses the plan's recommended answers; Michael to confirm.
 - [ ] 5.2 Family encryption (core), with test vectors.
 - [ ] 5.3 Rules (core).
 - [ ] 5.4 Join a family, with the safety code. Needs two phones.
@@ -118,7 +118,7 @@ Plan: `docs/plans/family.md`. **Waiting on Michael** for its 8 decisions and for
 
 ## 6. Ship it
 
-- [ ] **6.1 TestFlight.** **Waiting on Michael** (paid program). Archive, upload, invite the family. Add install steps to the README. This also ends the 7-day expiry of builds from Xcode.
+- [ ] **6.1 TestFlight.** **In progress**. Michael has applied for the paid membership; on 10 Dec 2026 Apple was still processing it. `scripts/testflight.sh` archives and uploads; the README has the steps. Once it is active, waiting on Michael to pick the paid team in Xcode, create the app in App Store Connect, answer export compliance, and invite the family. This also ends the 7-day expiry of builds from Xcode.
 - [ ] **6.2 The public page on thisnamespace.com.** **Waiting on Michael**. That site is a different repo, so this item is the text, written here as `docs/page.md` for him to place. Cover:
   - Why it was built: someone close was using a cloud assistant and couldn't tell where their data went. Don't name the person or the product.
   - How it works, and what it would do in a team.
