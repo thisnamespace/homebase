@@ -7,11 +7,11 @@ Copied on 10 Dec 2026 from Michael's design system page in claude.ai, called "In
 Michael decided these on 10 Dec 2026:
 
 - **Native first.** The apps must feel like polished native apps. The platform draws backgrounds, navigation bars and titles, lists, sheets, buttons, pickers and materials. The brand is five things on top: the tint, four colours that carry meaning, the serif in three places, the arch, and the voice. `brand.md` has the rules and `native.md` the SwiftUI and Compose mapping.
+- **The name is Inglenook.** Decided on 10 Dec 2026, because Homebase is also a UK DIY chain. What people see and hear says Inglenook; code names keep Homebase for now, as `AGENTS.md` explains. No trade mark search has been done yet.
 - **The assistant's face is the mark.** A small tile with the arch and a moving ember, overlaid at the top right of the app's own screens while an answer is spoken. It can be dragged to any corner or hidden to a tab, like a WhatsApp video call. It has no eyes, mouth or name. See `components/SpeakingMark.md`.
 
 ## Not decided
 
-- **The name.** "Inglenook" is the recommendation and these files use it. The app stays "Homebase" in code, Siri phrases, the widget and the bundle id until Michael says otherwise. No trade mark search has been done.
 - **When to apply it.** Don't restyle the app from this folder until Michael asks for it as a roadmap item. When he does, a sensible order is one branch each: the accent colour and colour sets; the Ask tab's symbol; the polish list in `native.md`; then the speaking mark.
 - **The mark** is a first proposal.
 

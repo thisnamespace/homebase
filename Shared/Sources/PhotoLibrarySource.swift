@@ -282,7 +282,7 @@ final class PhotoLibrarySource {
         }.value
 
         guard !check.allowed.isEmpty else {
-            throw DeviceSourceError.invalid("Homebase didn't move anything: favourites, hidden photos and the last photo of a burst always stay.")
+            throw DeviceSourceError.invalid("Inglenook didn't move anything: favourites, hidden photos and the last photo of a burst always stay.")
         }
         let assets = PHAsset.fetchAssets(withLocalIdentifiers: check.allowed, options: Self.includingHidden())
         do {

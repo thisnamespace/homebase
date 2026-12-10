@@ -60,7 +60,7 @@ struct TodayView: View {
                         EmptyState(
                             title: "Calendars are off",
                             systemImage: "calendar.badge.exclamationmark",
-                            message: "Turn them on in Settings, Connections. Homebase reads them on this device only.")
+                            message: "Turn them on in Settings, Connections. Inglenook reads them on this device only.")
                     }
                 }
             }
@@ -98,7 +98,7 @@ struct TodayView: View {
             .alert("Capture is off", isPresented: $captureOff) {
                 Button("OK") {}
             } message: {
-                Text("Homebase didn't read what you shared and hasn't kept it. To use Read this in Homebase, turn on Capture in Settings, Connections.")
+                Text("Inglenook didn't read what you shared and hasn't kept it. To use Read this in Inglenook, turn on Capture in Settings, Connections.")
             }
             .refreshable { await model.refresh() }
             .alert("Done", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {

@@ -130,7 +130,7 @@ final class AppModel {
         guard state != .unlocking else { return }
         state = .unlocking
         do {
-            let key = try await keyVault.unlock(reason: "Unlock Homebase")
+            let key = try await keyVault.unlock(reason: "Unlock Inglenook")
             vault = try store.load(key: key)
             self.key = key
             state = .unlocked
@@ -173,7 +173,7 @@ final class AppModel {
             try store.save(vault, key: key)
         } catch {
             // A failed save keeps the in-memory copy; the next change tries again.
-            print("Homebase: vault save failed: \(error)")
+            print("Inglenook: vault save failed: \(error)")
         }
     }
 
@@ -571,12 +571,12 @@ final class AppModel {
         switch action.tool {
         case "calendar.delete":
             guard let event = events.first(where: { $0.id == action.arguments["eventID"] }) else {
-                return .failure(PastedRefusal("Claude's answer named an event Homebase can't find"))
+                return .failure(PastedRefusal("Claude's answer named an event Inglenook can't find"))
             }
             return .success("Delete event: \(event.title)")
         case "reminders.complete":
             guard let reminder = reminders.first(where: { $0.id == action.arguments["reminderID"] }) else {
-                return .failure(PastedRefusal("Claude's answer named a reminder Homebase can't find"))
+                return .failure(PastedRefusal("Claude's answer named a reminder Inglenook can't find"))
             }
             return .success("Tick off reminder: \(reminder.title)")
         case "photos.delete", "photos.find":
@@ -737,7 +737,7 @@ final class AppModel {
             return "The email is in your mail app. It goes when you send it there."
         case InviteFile.tool:
             guard vault.policy.allows(.read, on: .calendar) else {
-                throw DeviceSourceError.invalid("Calendars are off in Homebase, so there's no event to share. Turn them on in Settings, Connections.")
+                throw DeviceSourceError.invalid("Calendars are off in Inglenook, so there's no event to share. Turn them on in Settings, Connections.")
             }
             guard let id = action.arguments["eventID"], let event = sources.event(id: id, personTags: vault.personTags) else {
                 throw DeviceSourceError.notFound
@@ -869,7 +869,7 @@ final class AppModel {
     /// An AI app's proposal always waits for you, whatever the approval choices say (rule 8).
     func queueFromConnector(_ action: ProposedAction) -> String {
         pending.append(PendingAction(action: action, summary: sentence(for: action), from: "An AI app on this Mac", proposer: .macApp))
-        return "Queued in Homebase. The family will see it under Waiting for you and can confirm or skip it."
+        return "Queued in Inglenook. The family will see it under Waiting for you and can confirm or skip it."
     }
 
     func recordConnector(tool: String, sources: [ConnectorID]) {

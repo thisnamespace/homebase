@@ -121,7 +121,7 @@ struct PhotoCleanupView: View {
                 } header: {
                     Text("Blurry shots: \(found.blurry.count)").foregroundStyle(Color.primary)
                 } footer: {
-                    FooterText("Homebase keeps at least one photo from each moment, even when they are all blurred.")
+                    FooterText("Inglenook keeps at least one photo from each moment, even when they are all blurred.")
                 }
             }
             Section {
@@ -184,10 +184,10 @@ struct PhotoCleanupView: View {
         lines.append("Photos asks before anything moves. You can get them back from Recently Deleted in Photos.")
         if findings.skippedInICloud + (looks?.skippedInICloud ?? 0) > 0 {
             let count = findings.skippedInICloud + (looks?.skippedInICloud ?? 0)
-            lines.append("\(count) \(count == 1 ? "photo is" : "photos are") only in iCloud, so Homebase left \(count == 1 ? "it" : "them") out.")
+            lines.append("\(count) \(count == 1 ? "photo is" : "photos are") only in iCloud, so Inglenook left \(count == 1 ? "it" : "them") out.")
         }
         if model.photos.access == .limited {
-            lines.append("Homebase can see only the photos you chose for it. You can change this in the Settings app, under Privacy, Photos.")
+            lines.append("Inglenook can see only the photos you chose for it. You can change this in the Settings app, under Privacy, Photos.")
         }
         return lines.joined(separator: " ")
     }

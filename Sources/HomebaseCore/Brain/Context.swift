@@ -132,7 +132,7 @@ public enum PromptBuilder {
         let block = lines.isEmpty ? "(no context shared)" : lines.joined(separator: "\n")
         var prompt = "Context:\n\(block)\n\n"
         if !history.isEmpty {
-            let said = history.map { ($0.role == .user ? "Family: " : "Homebase: ") + $0.promptText }
+            let said = history.map { ($0.role == .user ? "Family: " : "Inglenook: ") + $0.promptText }
             prompt += "Earlier in this conversation:\n" + said.joined(separator: "\n") + "\n\n"
         }
         return prompt + "Question: \(question)"

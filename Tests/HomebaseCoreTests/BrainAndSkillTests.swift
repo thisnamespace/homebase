@@ -129,7 +129,7 @@ struct SkillTests {
     @Test func unknownActionsAndBadTimesAreProblems() {
         let draft = SkillDraft(name: "x", instruction: "y", tools: ["files.delete"], schedule: SkillSchedule(kind: .daily, hour: 25))
         let problems = SkillBook.problems(with: draft, policy: AccessPolicy())
-        #expect(problems.contains("It uses an action Homebase doesn't have: files.delete"))
+        #expect(problems.contains("It uses an action Inglenook doesn't have: files.delete"))
         #expect(problems.contains("Its schedule is not a real time"))
     }
 

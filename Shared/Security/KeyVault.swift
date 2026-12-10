@@ -10,7 +10,7 @@ enum KeyVaultError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .noPasscode: "Homebase needs a device passcode and Face ID or Touch ID to protect your data."
+        case .noPasscode: "Inglenook needs a device passcode and Face ID or Touch ID to protect your data."
         case .cancelled: "Unlock was cancelled."
         case .keychain(let status): "The Keychain refused the key (\(status))."
         }

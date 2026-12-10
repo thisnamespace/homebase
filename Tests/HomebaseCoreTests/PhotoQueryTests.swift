@@ -196,7 +196,7 @@ struct PhotoQueryTests {
             Homebase doesn't search the text in photos for a brain, so it left out: anything.
             """)
         #expect(PhotoFindReply.text([], query: parse("dog")) == "Found no photos.")
-        #expect(PhotoFindReply.text([], query: parse("dog near Westbay")) == "Found no photos.\nHomebase doesn't look up places.")
+        #expect(PhotoFindReply.text([], query: parse("dog near Westbay")) == "Found no photos.\nInglenook doesn't look up places.")
         #expect(PhotoFindReply.text(Array(repeating: photos[2], count: 3), query: PhotoQuery(), limit: 2).hasSuffix("…and 1 more"))
     }
 

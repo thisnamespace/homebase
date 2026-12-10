@@ -36,9 +36,9 @@ public enum FamilyRules {
         case .personalMemory:
             return .refused("Personal memory stays on this phone. Mark a fact as shared to send it.")
         case .calendarContents, .reminderContents:
-            return .refused("Shared calendars and lists reach your family through iCloud already. Homebase doesn't copy them.")
+            return .refused("Shared calendars and lists reach your family through iCloud already. Inglenook doesn't copy them.")
         case .mail, .photos:
-            return .refused("Mail and photos are never shared with your family through Homebase.")
+            return .refused("Mail and photos are never shared with your family through Inglenook.")
         case .privateKey, .accessPolicy, .brainKey:
             return .refused("Keys and settings stay on this phone.")
         case .skill:
@@ -122,7 +122,7 @@ public enum FamilyRules {
 
     public static let departure = Departure(
         deleteFamilyItems: true, deleteFamilyKeys: true, keepPersonalData: true,
-        notice: "You've left the family. Homebase has deleted what your family shared and the family keys from this phone. Your own calendars, reminders and memory stay. Homebase can't take back what your family already saw.")
+        notice: "You've left the family. Inglenook has deleted what your family shared and the family keys from this phone. Your own calendars, reminders and memory stay. Inglenook can't take back what your family already saw.")
 
     /// Shown to the organiser before they stop the family.
     public static let stopWarning = "Stopping the family ends it for everyone. Each phone deletes what was shared. This can't be handed to someone else."

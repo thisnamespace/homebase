@@ -25,7 +25,7 @@ extension PhotoLibrarySource {
         var errorDescription: String? {
             switch self {
             case .nothingOnDevice: "These photos are only in iCloud, so there is nothing on this device to share. Open them in Photos first."
-            case .locationStayed: "Homebase couldn't take the location out of a photo, so it shared nothing."
+            case .locationStayed: "Inglenook couldn't take the location out of a photo, so it shared nothing."
             }
         }
     }

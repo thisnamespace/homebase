@@ -40,9 +40,9 @@ public struct Handover: Sendable, Equatable {
         """)
 
         if !turns.isEmpty {
-            var said = turns.map { ($0.role == .user ? "Me: " : "Homebase: ") + $0.text }
+            var said = turns.map { ($0.role == .user ? "Me: " : "Inglenook: ") + $0.text }
             if leftOutAnswers {
-                said.append("(Homebase's answers are left out: they were worked out on my phone and may use more than I share with cloud AI.)")
+                said.append("(Inglenook's answers are left out: they were worked out on my phone and may use more than I share with cloud AI.)")
             }
             parts.append("Our conversation so far:\n" + said.joined(separator: "\n"))
         }
@@ -56,7 +56,7 @@ public struct Handover: Sendable, Equatable {
         }
 
         let lines = PromptBuilder.lines(visible)
-        parts.append("Context from Homebase (only what I share with cloud AI):\n"
+        parts.append("Context from Inglenook (only what I share with cloud AI):\n"
                      + (lines.isEmpty ? "(nothing shared)" : lines.joined(separator: "\n")))
 
         parts.append(proposalInstructions(policy: policy))
@@ -70,7 +70,7 @@ public struct Handover: Sendable, Equatable {
     static func proposalInstructions(policy: AccessPolicy) -> String {
         let tools = ToolDescriptor.all.filter { $0.effect == .write && policy.allows($0.effect, on: $0.connector) }
         guard !tools.isEmpty else {
-            return "Homebase can't make changes for me at the moment, so answer in words only."
+            return "Inglenook can't make changes for me at the moment, so answer in words only."
         }
         let toolLines = tools.map { tool in
             let args = tool.arguments.keys.sorted().map { "\($0) (\(tool.arguments[$0]!))" }.joined(separator: ", ")
