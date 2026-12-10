@@ -67,7 +67,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
   - The hard part: a share extension can't open the vault, and rule 10 allows nothing else outside it. Write `docs/plans/capture.md` first. It should answer how the item reaches the app (held in memory and handed over as the app opens, or a rule change for one short-lived encrypted file), and read text from images on the device with Vision. Ask Michael before building.
   - Plan in review: `docs/plans/capture.md`, pull request #23. It has 7 decisions for Michael.
 - [ ] **2.5 Mail-style event rows and the Confirm / Skip control from the mockups.** **Waiting on Michael**: offered on 8 Dec, not agreed. Branch `feat/mail-style-rows`.
-- [ ] **2.6 Choose how each action is approved.** **Ready**. Agreed with Michael on 10 Dec 2026. Branch `feat/approvals`.
+- [x] **2.6 Choose how each action is approved.** #29, **Done**. Agreed with Michael on 10 Dec 2026. Branch `feat/approvals`.
   - Replace the single "Ask before every change" switch per source with a choice per kind of action: Ask each time (the default), Allow and tell me, or Never.
   - "Allow and tell me" runs the action, sends a notification and offers undo for a few minutes. Every such action is listed, as sends are in the Sent log.
   - Fixed limits, now part of rule 4 in `AGENTS.md`: deletes, anything that leaves the house (messages, emails, invites, Shortcuts), anything from an email, and anything from an AI app on the Mac always wait for a tap. "Allow and tell me" applies to Apple's on-device brain; cloud brains get their own choice.
@@ -86,7 +86,7 @@ Plan: `docs/plans/photos-and-cleanup.md`. **Agreed**: Michael accepted all 9 rec
 
 - [x] 3.1 Core rules: manifest text, deletes always confirmed, Photos capped at summary for cloud brains, `photos.find` and `photos.delete` tools. #21, **Done**.
 - [x] 3.2 Screenshots and bursts. #27, **In review**.
-- [ ] 3.3 Near-duplicates and blur. Measure scan time on Michael's phone and put the number in the pull request.
+- [x] 3.3 Near-duplicates and blur. Measure scan time on Michael's phone and put the number in the pull request. #31, **In review**.
 - [ ] 3.4 Look up by date, place, type, text and labels.
 - [ ] 3.5 Share, with location removed by default.
 - [ ] 3.6 Calendar and reminder clean-up: duplicate events, stale calendars, old completed reminders, empty lists. Find out on the phone whether iOS lets an app delete a subscribed calendar.
