@@ -180,15 +180,7 @@ struct BrainSettingsView: View {
                 }
             }
 
-            Section {
-                Toggle("Read answers aloud", isOn: Binding(
-                    get: { model.vault.readAnswersAloud },
-                    set: { value in model.update { $0.readAnswersAloud = value } }))
-            } header: {
-                Text("Voice")
-            } footer: {
-                FooterText("Spoken with the voice on this device. Speaking to Ask is transcribed on this device too: no audio leaves it.")
-            }
+            VoiceSettingsSection()
         }
         .navigationTitle("Brain")
         .onAppear { saved = model.apiKeys.key(for: brain.kind.rawValue) != nil }

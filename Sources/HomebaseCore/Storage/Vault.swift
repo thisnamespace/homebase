@@ -31,6 +31,8 @@ public struct Vault: Codable, Sendable, Equatable {
     public var briefing: BriefingSettings
     /// Reads answers in Ask aloud with the voice on this device. Off by default.
     public var readAnswersAloud: Bool
+    /// The voice answers are read in, and where the speaking mark rests.
+    public var voice: VoiceSettings
     /// Ids of emails the user has added from or skipped, newest first, so they aren't offered again.
     /// The only thing from mail the vault keeps: never a sender, subject, snippet or draft (rule 6).
     public private(set) var handledMailIDs: [String]
@@ -53,6 +55,7 @@ public struct Vault: Codable, Sendable, Equatable {
         localConnectorEnabled: Bool = false,
         briefing: BriefingSettings = .off,
         readAnswersAloud: Bool = false,
+        voice: VoiceSettings = .automatic,
         nudges: NudgeSettings = .off,
         nudgeHistory: NudgeHistory = .empty,
         removeLocationWhenSharing: Bool = true
@@ -69,6 +72,7 @@ public struct Vault: Codable, Sendable, Equatable {
         self.localConnectorEnabled = localConnectorEnabled
         self.briefing = briefing
         self.readAnswersAloud = readAnswersAloud
+        self.voice = voice
         self.handledMailIDs = []
         self.nudges = nudges
         self.nudgeHistory = nudgeHistory
@@ -78,7 +82,7 @@ public struct Vault: Codable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
-        case removeLocationWhenSharing
+        case removeLocationWhenSharing, voice
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -96,6 +100,7 @@ public struct Vault: Codable, Sendable, Equatable {
         localConnectorEnabled = try c.decodeIfPresent(Bool.self, forKey: .localConnectorEnabled) ?? false
         briefing = try c.decodeIfPresent(BriefingSettings.self, forKey: .briefing) ?? .off
         readAnswersAloud = try c.decodeIfPresent(Bool.self, forKey: .readAnswersAloud) ?? false
+        voice = try c.decodeIfPresent(VoiceSettings.self, forKey: .voice) ?? .automatic
         handledMailIDs = try c.decodeIfPresent([String].self, forKey: .handledMailIDs) ?? []
         nudges = try c.decodeIfPresent(NudgeSettings.self, forKey: .nudges) ?? .off
         nudgeHistory = try c.decodeIfPresent(NudgeHistory.self, forKey: .nudgeHistory) ?? .empty

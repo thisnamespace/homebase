@@ -146,6 +146,8 @@ final class AppModel {
     func lock() {
         guard !isUITest, state == .unlocked else { return }
         persist()
+        // An answer isn't read out once Homebase is locked.
+        AnswerSpeaker.shared.stop()
         key = nil
         vault = .fresh
         events = []
@@ -454,11 +456,11 @@ final class AppModel {
             exchanges[index].result = result
             conversation.record(question: text, reply: result.reply, brain: brain, policy: policy)
             // An empty reply is spoken as "No answer.", so a hands-free conversation still hears it end and listens again.
-            if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(result.reply.isEmpty ? "No answer." : result.reply) }
+            if spoken || vault.readAnswersAloud { AnswerSpeaker.shared.speak(result.reply.isEmpty ? "No answer." : result.reply, voice: vault.voice.identifier) }
         } catch {
             guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].error = error.localizedDescription
-            if spoken { AnswerSpeaker.shared.speak("That didn't work. \(error.localizedDescription)") }
+            if spoken { AnswerSpeaker.shared.speak("That didn't work. \(error.localizedDescription)", voice: vault.voice.identifier) }
         }
     }
 
