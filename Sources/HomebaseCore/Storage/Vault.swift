@@ -27,6 +27,10 @@ public struct Vault: Codable, Sendable, Equatable {
     public var briefing: BriefingSettings
     /// Reads answers in Ask aloud with the voice on this device. Off by default.
     public var readAnswersAloud: Bool
+    /// Which nudges to send, worded at the briefing level. All off by default.
+    public var nudges: NudgeSettings
+    /// Opaque keys of nudges already sent, so none repeats. No titles or names.
+    public var nudgeHistory: NudgeHistory
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -38,7 +42,9 @@ public struct Vault: Codable, Sendable, Equatable {
         ledger: [EgressRecord] = [],
         localConnectorEnabled: Bool = false,
         briefing: BriefingSettings = .off,
-        readAnswersAloud: Bool = false
+        readAnswersAloud: Bool = false,
+        nudges: NudgeSettings = .off,
+        nudgeHistory: NudgeHistory = .empty
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -51,11 +57,13 @@ public struct Vault: Codable, Sendable, Equatable {
         self.localConnectorEnabled = localConnectorEnabled
         self.briefing = briefing
         self.readAnswersAloud = readAnswersAloud
+        self.nudges = nudges
+        self.nudgeHistory = nudgeHistory
     }
 
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
-        case readAnswersAloud
+        case readAnswersAloud, nudges, nudgeHistory
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -72,6 +80,8 @@ public struct Vault: Codable, Sendable, Equatable {
         localConnectorEnabled = try c.decodeIfPresent(Bool.self, forKey: .localConnectorEnabled) ?? false
         briefing = try c.decodeIfPresent(BriefingSettings.self, forKey: .briefing) ?? .off
         readAnswersAloud = try c.decodeIfPresent(Bool.self, forKey: .readAnswersAloud) ?? false
+        nudges = try c.decodeIfPresent(NudgeSettings.self, forKey: .nudges) ?? .off
+        nudgeHistory = try c.decodeIfPresent(NudgeHistory.self, forKey: .nudgeHistory) ?? .empty
     }
 
     /// A new install: every connector off, the on-device brain, nothing stored.
