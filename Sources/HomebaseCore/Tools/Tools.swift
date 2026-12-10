@@ -136,6 +136,9 @@ public enum Proposer: Sendable, Equatable {
     /// A "please add this" request from another family member's phone. Always waits, reads
     /// included: nothing from the family channel runs without the user's tap (rule 4).
     case family
+    /// An answer the user pasted into Ask, such as Claude's from the Claude app. Always waits,
+    /// reads included. Homebase sets the proposer, so nothing in the pasted text can change it.
+    case pastedAnswer
 }
 
 public enum ActionDecision: Sendable, Equatable {
@@ -169,12 +172,14 @@ public enum ActionValidator {
         // The fixed limits (rule 4). Anything from an email or another family member's phone
         // waits for a tap, reads included.
         if action.fromMail || proposer == .family { return .needsConfirmation }
+        // Anything from a pasted answer waits too, reads included: no grant or choice lifts it.
+        if proposer == .pastedAnswer { return .needsConfirmation }
         guard tool.effect == .write else { return .run }
         // Deletes and anything that leaves the house, and anything from a skill or an AI app
         // on the Mac, wait for a tap whatever the choice says.
         if !tool.mayRunWithoutAsking { return .needsConfirmation }
         switch proposer {
-        case .skill, .macApp, .family: return .needsConfirmation
+        case .skill, .macApp, .family, .pastedAnswer: return .needsConfirmation
         case .cloudBrain where !grant.cloudMayAct: return .needsConfirmation
         case .onDeviceBrain, .cloudBrain: break
         }
