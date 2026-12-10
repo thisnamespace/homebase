@@ -14,9 +14,15 @@ struct TodayView: View {
         NavigationStack {
             List {
                 if !model.pending.isEmpty {
-                    Section("Waiting for you") {
+                    Section {
                         ForEach(model.pending) { item in
                             PendingRow(item: item) { message = $0 }
+                        }
+                    } header: {
+                        // The ember dot: something is waiting for you. The words say it; the dot supports them.
+                        HStack(spacing: 6) {
+                            Circle().fill(Brand.ember).frame(width: 8, height: 8).accessibilityHidden(true)
+                            Text("Waiting for you")
                         }
                     }
                 }
@@ -25,7 +31,11 @@ struct TodayView: View {
                     Section("Clashes") {
                         ForEach(model.clashes) { clash in
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(clash.person).font(.headline)
+                                Label {
+                                    Text(clash.person).font(.headline)
+                                } icon: {
+                                    Image(systemName: "exclamationmark.triangle").foregroundStyle(Brand.ember)
+                                }
                                 Text("\(clash.first.title) overlaps \(clash.second.title)")
                                 Text(clash.second.start, format: .dateTime.weekday(.wide).hour().minute())
                             }
@@ -41,6 +51,7 @@ struct TodayView: View {
                         }
                         if toDoNow.count > maxToDo {
                             Text("\(toDoNow.count - maxToDo) more in To do")
+                                .contentTransition(.numericText())
                         }
                     }
                 }
@@ -153,6 +164,7 @@ struct PendingRow: View {
     @Environment(AppModel.self) private var model
     let item: AppModel.PendingAction
     let onResult: (String) -> Void
+    @State private var confirmed = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -165,8 +177,13 @@ struct PendingRow: View {
                 BoundaryBadge(leavesTo: destination)
             }
             HStack {
-                Button("Confirm") { Task { onResult(await model.confirm(item)) } }
-                    .buttonStyle(.borderedProminent)
+                Button("Confirm") {
+                    confirmed += 1
+                    Task { onResult(await model.confirm(item)) }
+                }
+                .buttonStyle(.borderedProminent)
+                .foregroundStyle(Brand.onTile)
+                .sensoryFeedback(.success, trigger: confirmed)
                 Button("Skip", role: .cancel) { model.skip(item) }
                     .buttonStyle(.bordered)
             }

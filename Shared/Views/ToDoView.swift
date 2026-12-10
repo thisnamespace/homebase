@@ -139,7 +139,9 @@ struct ReminderRow: View {
             } label: {
                 Image(systemName: reminder.isDone ? "checkmark.circle.fill" : "circle")
                     .imageScale(.large)
+                    .symbolEffect(.bounce, value: reminder.isDone)
             }
+            .sensoryFeedback(trigger: reminder.isDone) { _, done in done ? .success : nil }
             .buttonStyle(.borderless)
             .disabled(!model.canWriteReminders)
             .accessibilityLabel(reminder.isDone ? "Mark \(reminder.title) as not done" : "Mark \(reminder.title) as done")

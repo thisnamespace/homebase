@@ -84,7 +84,7 @@ struct MainTabs: View {
             Tab("Today", systemImage: "calendar", value: AppTab.today) { TodayView() }
             Tab("To do", systemImage: "checklist", value: AppTab.toDo) { ToDoView() }
             Tab("Board", systemImage: "rectangle.grid.2x2", value: AppTab.board) { BoardView() }
-            Tab("Ask", systemImage: "sparkles", value: AppTab.ask) { AskView() }
+            Tab("Ask", systemImage: "bubble.left", value: AppTab.ask) { AskView() }
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
@@ -138,6 +138,7 @@ struct LockView: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .foregroundStyle(Brand.onTile)
             .controlSize(.large)
             .disabled(model.state == .unlocking)
         }

@@ -103,7 +103,8 @@ extension BriefingEntry {
 
 // MARK: - Pieces
 
-/// The weekday in small red capitals over the day of the month, as in Apple's Calendar widget.
+/// The weekday in small capitals over the day of the month, as in Apple's Calendar widget, with
+/// the day in the brand's serif numeral.
 private struct DateBlock: View {
     let board: WidgetBoard
 
@@ -111,9 +112,10 @@ private struct DateBlock: View {
         VStack(alignment: .leading, spacing: -2) {
             Text(board.weekday.uppercased())
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.red)
+                .foregroundStyle(Brand.tileInk)
             Text(board.dayNumber)
-                .font(.largeTitle)
+                .font(.system(.largeTitle, design: .serif, weight: .bold))
+                .widgetAccentable()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(board.weekday) \(board.dayNumber)")
@@ -164,10 +166,10 @@ private struct EventRow: View {
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                     if item.clashes {
-                        // A shape as well as a colour, so the clash doesn't rely on orange alone.
+                        // A shape as well as a colour, so the clash doesn't rely on colour alone.
                         Image(systemName: "exclamationmark.triangle.fill")
                             .font(.caption2)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(Brand.ember)
                             .accessibilityLabel("Clash")
                     }
                 }
@@ -250,6 +252,7 @@ private struct Counts: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(board.eventCount == 1 ? "1 event" : "\(board.eventCount) events")
                 .font(.headline)
+                .contentTransition(.numericText())
             if let note = board.nextNote {
                 Text(note)
                     .font(.subheadline)
@@ -304,10 +307,11 @@ private struct SmallBoard: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(board.weekday.uppercased())
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(Brand.tileInk)
                 Spacer(minLength: 4)
                 Text(board.dayNumber)
-                    .font(.title2.weight(.semibold))
+                    .font(.system(.title2, design: .serif, weight: .bold))
+                    .widgetAccentable()
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(board.weekday) \(board.dayNumber)")

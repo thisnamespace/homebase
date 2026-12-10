@@ -104,7 +104,7 @@ struct SettingsView: View {
 
                 Section {
                     Button("Lock now") { model.lock() }
-                    Button { confirmErase = true } label: { Label("Erase all Inglenook data", systemImage: "trash") }
+                    Button(role: .destructive) { confirmErase = true } label: { Label("Erase all Inglenook data", systemImage: "trash") }
                 }
             }
             .navigationTitle("Settings")
