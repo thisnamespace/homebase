@@ -38,6 +38,9 @@ public struct Vault: Codable, Sendable, Equatable {
     public var nudges: NudgeSettings
     /// Opaque keys of nudges already sent, so none repeats. No titles or names.
     public var nudgeHistory: NudgeHistory
+    /// Takes where each photo was taken out of the copies Homebase shares. On by default; the only thing
+    /// about photos the vault keeps.
+    public var removeLocationWhenSharing: Bool
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -51,7 +54,8 @@ public struct Vault: Codable, Sendable, Equatable {
         briefing: BriefingSettings = .off,
         readAnswersAloud: Bool = false,
         nudges: NudgeSettings = .off,
-        nudgeHistory: NudgeHistory = .empty
+        nudgeHistory: NudgeHistory = .empty,
+        removeLocationWhenSharing: Bool = true
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -68,11 +72,13 @@ public struct Vault: Codable, Sendable, Equatable {
         self.handledMailIDs = []
         self.nudges = nudges
         self.nudgeHistory = nudgeHistory
+        self.removeLocationWhenSharing = removeLocationWhenSharing
     }
 
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
+        case removeLocationWhenSharing
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -93,6 +99,7 @@ public struct Vault: Codable, Sendable, Equatable {
         handledMailIDs = try c.decodeIfPresent([String].self, forKey: .handledMailIDs) ?? []
         nudges = try c.decodeIfPresent(NudgeSettings.self, forKey: .nudges) ?? .off
         nudgeHistory = try c.decodeIfPresent(NudgeHistory.self, forKey: .nudgeHistory) ?? .empty
+        removeLocationWhenSharing = try c.decodeIfPresent(Bool.self, forKey: .removeLocationWhenSharing) ?? true
     }
 
     /// A new install: every connector off, the on-device brain, nothing stored.

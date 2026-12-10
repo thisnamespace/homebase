@@ -18,6 +18,8 @@ public struct CaptureDraft: Sendable, Equatable, Identifiable {
     /// The text named a weekday the date doesn't fall on, such as "Friday 9 January" in 2027.
     /// The date wins; the sheet points it out.
     public var weekdayDiffers = false
+    /// The brain that read it, such as "Claude (Anthropic)". Nil when plain code read it.
+    public var readBy: String?
 
     public var id: String { "\(kind.rawValue)|\(title.lowercased())|\(start.timeIntervalSince1970)" }
 

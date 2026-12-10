@@ -62,7 +62,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 - [x] **2.3 Nudges from the background.** **In review**, #37. Branch `feat/nudges-background`. Hashed keys of the clashes seen sit in `LockScreenSettings`, only while the briefing and new-clash nudges are on: a decision for Michael in the pull request.
   - A `BGAppRefreshTask` that reads only EventKit and `LockScreenSettings`, as the widget does, to catch a clash added while Homebase hasn't been opened. It can't open the vault, run skills or ask a brain.
   - Done when a clash added in Apple's Calendar produces a nudge without opening Homebase, at the briefing level. iOS decides when background tasks run, so the pull request says how it was tested.
-- [ ] **2.4 Capture from anywhere.** Steps 1 and 2 (core rules, in-app capture): #41, **In review**. Step 4 (Shortcuts action, "Read this in Homebase"): #45, **In review**. Steps 3 and 5 to come. Built with the plan's recommended answers; Michael to confirm. Branch `docs/plan-capture`, then `feat/capture`.
+- [ ] **2.4 Capture from anywhere.** Steps 1 and 2 (core rules, in-app capture): #41, merged. Step 3 (brains): #44, merged. Step 4 (Shortcuts action, "Read this in Homebase"): #45, **In review**. Step 5 to come. Built with the plan's recommended answers; Michael to confirm. Branch `docs/plan-capture`, then `feat/capture`.
   - The idea: share a screenshot, a photo of a school letter, some text or a link to Homebase, and it proposes events and reminders for you to confirm.
   - The hard part: a share extension can't open the vault, and rule 10 allows nothing else outside it. Write `docs/plans/capture.md` first. It should answer how the item reaches the app (held in memory and handed over as the app opens, or a rule change for one short-lived encrypted file), and read text from images on the device with Vision. Ask Michael before building.
   - Plan in review: `docs/plans/capture.md`, pull request #23. It has 7 decisions for Michael.
@@ -88,7 +88,7 @@ Plan: `docs/plans/photos-and-cleanup.md`. **Agreed**: Michael accepted all 9 rec
 - [x] 3.2 Screenshots and bursts. #27, **In review**.
 - [x] 3.3 Near-duplicates and blur. Measure scan time on Michael's phone and put the number in the pull request. #31, **In review**.
 - [x] 3.4 Look up by date, place, type, text and labels. #42, **In review**.
-- [ ] 3.5 Share, with location removed by default.
+- [x] 3.5 Share, with location removed by default. #43, **In review**.
 - [x] 3.6 Calendar and reminder clean-up: duplicate events, stale calendars, old completed reminders, empty lists. Find out on the phone whether iOS lets an app delete a subscribed calendar. #40, **In review**.
 
 ## 4. Email
@@ -109,7 +109,7 @@ Plan: `docs/plans/family.md`. **Waiting on Michael** for its 8 decisions and for
 
 - [x] 5.1 Family model (core). #34, **In review**. Uses the plan's recommended answers; Michael to confirm.
 - [x] 5.2 Family encryption (core), with test vectors. #36, **In review**. Uses the plan's recommended answers; Michael to confirm.
-- [ ] 5.3 Rules (core).
+- [x] 5.3 Rules (core). #38, **In review**. Uses the plan's recommended answers; Michael to confirm.
 - [ ] 5.4 Join a family, with the safety code. Needs two phones.
 - [ ] 5.5 Share person tags, chores and facts.
 - [ ] 5.6 "Please add this" requests between parents.

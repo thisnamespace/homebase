@@ -18,8 +18,10 @@ enum CaptureItem: Transferable {
 }
 
 /// Paste, pick or drop a school letter, a screenshot or some text, and Homebase proposes the events
-/// and reminders in it. Plain code reads the dates. Nothing is kept: the drafts go when the sheet closes,
-/// and only what you add is written, to Calendar and Reminders (rule 6). Every Add is your own tap (rule 4).
+/// and reminders in it. Plain code reads the dates, then Apple's model too when it's the chosen brain.
+/// A cloud brain reads it only after you tap Ask and see what goes. Nothing is kept: the text and the
+/// drafts go when the sheet closes, and only what you add is written, to Calendar and Reminders (rule 6).
+/// Every Add is your own tap, whichever brain found it (rule 4).
 struct CaptureView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -29,6 +31,10 @@ struct CaptureView: View {
     @State private var reading = false
     @State private var hasRead = false
     @State private var note: String?
+    /// What you handed over, in memory only while the sheet is open, for a brain to read.
+    @State private var captured = ""
+    @State private var readingOnDevice = false
+    @State private var askingCloud = false
 
     var body: some View {
         NavigationStack {
@@ -47,6 +53,10 @@ struct CaptureView: View {
 
                 if reading {
                     Section { ProgressView("Reading") }
+                }
+
+                if readingOnDevice {
+                    Section { ProgressView("Apple's model is reading it on this device") }
                 }
 
                 if let note {
@@ -68,6 +78,10 @@ struct CaptureView: View {
                         EmptyState(title: "No dates found", systemImage: "calendar.badge.questionmark",
                                    message: "Homebase looks for dates such as Friday 9 January or 9/1/2027.")
                     }
+                }
+
+                if !captured.isEmpty && model.vault.brain.kind.leavesDevice {
+                    askSection
                 }
             }
             .navigationTitle("Capture")
@@ -91,10 +105,32 @@ struct CaptureView: View {
                 photo = nil
                 Task { await readPhoto(item) }
             }
+            .sheet(isPresented: $askingCloud) {
+                if case .success(let share) = model.captureShare(for: captured) {
+                    CaptureAskSheet(text: captured, share: share) { found in merge(found) }
+                }
+            }
         }
         #if os(macOS)
         .frame(minWidth: 460, minHeight: 480)
         #endif
+    }
+
+    /// "Ask Claude": shown when a cloud brain is chosen. It opens a sheet showing exactly what goes.
+    @ViewBuilder private var askSection: some View {
+        let brain = model.vault.brain.kind
+        let share = model.captureShare(for: captured)
+        Section {
+            Button("Ask \(brain.name)") { askingCloud = true }
+                .disabled((try? share.get()) == nil)
+        } footer: {
+            switch share {
+            case .success(let share):
+                FooterText("You see what goes before anything is sent: \(share.visibility == .full ? "all the text" : "only the lines with a date"), never the picture. What it finds waits for your Add, like the rest.")
+            case .failure(let refusal):
+                FooterText(refusal.message)
+            }
+        }
     }
 
     private func take(_ items: [CaptureItem]) {
@@ -148,13 +184,35 @@ struct CaptureView: View {
         }
     }
 
-    /// The text itself goes out of scope here: only the drafts stay, until you add or skip them.
+    /// The text stays in memory while the sheet is open, so a brain can read it; it goes when the sheet closes.
     private func read(_ text: String) {
         note = nil
         hasRead = true
-        let found = model.captureDrafts(from: text)
-        let known = Set(drafts.map(\.id))
-        drafts += found.filter { !known.contains($0.id) }
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        captured = String((captured.isEmpty ? text : captured + "\n" + text).prefix(CaptureReader.maxCharacters))
+        merge(model.captureDrafts(from: text))
+        if model.captureReadsOnDevice { Task { await readOnDevice(text) } }
+    }
+
+    /// Apple's model reads it after plain code, and adds anything plain code missed.
+    private func readOnDevice(_ text: String) async {
+        readingOnDevice = true
+        defer { readingOnDevice = false }
+        do {
+            merge(try await model.captureDraftsOnDevice(from: text))
+        } catch {
+            note = "Apple's model couldn't read it, so these are from Homebase's own reading. \(error.localizedDescription)"
+        }
+    }
+
+    /// Adds drafts not already listed. A plain-code draft and a brain's draft of the same thing match by title and time.
+    private func merge(_ found: [CaptureDraft]) {
+        hasRead = true
+        var known = Set(drafts.map(\.id))
+        for draft in found where known.insert(draft.id).inserted {
+            drafts.append(draft)
+        }
     }
 
     private func add(_ draft: CaptureDraft) {
@@ -192,6 +250,9 @@ struct CaptureDraftRow: View {
                     Text("Link for the notes: \(link)").font(.footnote).lineLimit(1)
                 }
                 Text("From: \(draft.line)").font(.footnote).lineLimit(3)
+                if let readBy = draft.readBy {
+                    Text("Found by \(readBy)").font(.footnote)
+                }
             }
             .accessibilityElement(children: .combine)
             HStack {

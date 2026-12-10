@@ -83,6 +83,10 @@ struct PhotoCleanupView: View {
         } footer: {
             FooterText(footerText(findings))
         }
+
+        if !findings.isEmpty || looks?.findings.isEmpty == false {
+            PhotoShareSection(ids: chosen)
+        }
     }
 
     @ViewBuilder
