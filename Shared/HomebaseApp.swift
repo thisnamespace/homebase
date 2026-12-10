@@ -79,6 +79,10 @@ struct MainTabs: View {
         .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
             if phrase != nil { selection = .ask }
         }
+        // "Talk to Homebase": show Ask, where the mic starts listening.
+        .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in
+            if talk { selection = .ask }
+        }
         // Siri handed over a chore: show To do, which opens the form.
         .onChange(of: IntentInbox.shared.pendingChore, initial: true) { _, chore in
             if chore != nil { selection = .toDo }
