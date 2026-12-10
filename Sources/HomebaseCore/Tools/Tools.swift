@@ -107,6 +107,9 @@ public enum Proposer: Sendable, Equatable {
     case skill
     /// An AI app using Homebase as a connector on the Mac. Always waits (rule 8).
     case macApp
+    /// An answer the user pasted into Ask, such as Claude's from the Claude app. Always waits,
+    /// reads included. Homebase sets the proposer, so nothing in the pasted text can change it.
+    case pastedAnswer
 }
 
 public enum ActionDecision: Sendable, Equatable {
@@ -135,12 +138,14 @@ public enum ActionValidator {
         }
         // The fixed limits (rule 4). Anything from an email waits for a tap, reads included.
         if action.fromMail { return .needsConfirmation }
+        // Anything from a pasted answer waits too, reads included: no grant or choice lifts it.
+        if proposer == .pastedAnswer { return .needsConfirmation }
         guard tool.effect == .write else { return .run }
         // Deletes and anything that leaves the house, and anything from a skill or an AI app
         // on the Mac, wait for a tap whatever the choice says.
         if !tool.mayRunWithoutAsking { return .needsConfirmation }
         switch proposer {
-        case .skill, .macApp: return .needsConfirmation
+        case .skill, .macApp, .pastedAnswer: return .needsConfirmation
         case .cloudBrain where !grant.cloudMayAct: return .needsConfirmation
         case .onDeviceBrain, .cloudBrain: break
         }

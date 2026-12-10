@@ -28,6 +28,7 @@ Working title. Status: builds in CI for all three with Xcode 27, and its tests r
 - Works with Siri: "Talk to Homebase", "What's on today in Homebase", "What's left to do in Homebase", "Add a family event in Homebase" and "Add a chore in Homebase". The app's name has to be in the phrase.
 - Listens in Ask: tap the mic and speak. Speech is turned into text on the device, and Homebase refuses rather than send your voice to Apple's servers. It can read answers aloud with the device's own voice (Settings, Brain).
 - Hands-free on iPhone: when you speak in Ask, a pause sends what you said, the answer is read aloud, and Homebase listens again. Tap the mic to stop. It stops by itself after 8 seconds of silence, when Homebase locks, and when you leave the app. "Talk to Homebase" opens Homebase, unlocks it with Face ID and starts listening.
+- Continues a conversation in the Claude app on iPhone and iPad, on your own Claude subscription. Anthropic doesn't let other apps sign in with a subscription, so Ask hands it over instead: "Continue in Claude" shows you exactly what it would share (your question, the conversation, and only what you share with cloud brains), then opens the share sheet. "Paste Claude's answer" brings Claude's reply back into the thread. Homebase reads it with plain code, and every change it suggests waits for your tap.
 
 ## Which phones
 
@@ -57,6 +58,7 @@ Every source starts switched off. For each one you choose what Homebase may do (
 | On-device brain | Your question, the conversation so far, and what Homebase can read | Nothing | Nothing |
 | Cloud brain (Claude, ChatGPT, Gemini) | Your question, the conversation so far, and only the sources you share with it | Nothing | To that provider's API, with your key. Each send is listed in Settings, Sent log, without its contents |
 | Ollama | As above | Nothing | To the address you type, on your home network |
+| Claude app hand-over (iPhone and iPad) | Your latest question, the conversation so far, and only the sources you share with cloud brains, at the same level. Never mail. Homebase's own answers are left out when Apple's on-device model wrote them | A line in the Sent log saying where it went and which sources, without the text. A pasted answer stays in memory and goes nowhere; its changes wait for your tap | Only when you tap Share on the preview and choose the Claude app (or another destination) in the share sheet. No host of Homebase's own: iOS passes the text to the app you pick |
 | AI apps on your Mac (connector) | Only the sources you share with cloud brains, at the same level | Nothing directly: every proposal waits for you | To the AI app on your Mac, which may send it to its provider. Each read is listed in the Sent log |
 | Google sign-in for Gmail (not in the app yet) | Nothing from mail | The refresh token, into the vault | Only while Gmail is on: the sign-in page at `accounts.google.com`, in Apple's sign-in sheet; the sign-in code, PKCE verifier and tokens to `oauth2.googleapis.com`. Signing out asks `oauth2.googleapis.com` to revoke the token |
 

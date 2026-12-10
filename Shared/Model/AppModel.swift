@@ -77,6 +77,8 @@ final class AppModel {
         let question: String
         var result: AskResult?
         var error: String?
+        /// An answer the user pasted back from the Claude app, rather than a question.
+        var pasted = false
     }
 
     private var key: Data?
@@ -434,6 +436,40 @@ final class AppModel {
         update { SkillBook.propose(reply.skills, into: &$0.skills) }
         result.proposedSkills = vault.skills.count - before
         return result
+    }
+
+    // MARK: Continue in Claude (roadmap 2.8)
+
+    /// The latest question and the conversation, cut to what a cloud brain may see, for the user to
+    /// share into the Claude app. Nil before the first question.
+    func handover() async -> Handover? {
+        guard state == .unlocked, let question = exchanges.last(where: { !$0.pasted })?.question else { return nil }
+        return Handover.make(question: question, conversation: conversation, context: await context(), policy: vault.policy)
+    }
+
+    /// Called once the share sheet says it shared. The Sent log gets where it went and the sources, no contents.
+    func recordHandover(_ handover: Handover, to destination: String) {
+        let record = EgressRecord(host: destination, purpose: "Continue in Claude", sources: handover.sources,
+                                  bytesSent: handover.text.utf8.count)
+        update { $0.record(record) }
+    }
+
+    /// Claude's answer, pasted by the user. It becomes a turn in the thread, read by plain code, and
+    /// every change it proposes waits under "Waiting for you" (`Proposer.pastedAnswer`).
+    /// It is not added to the conversation the brain sees.
+    func addPastedAnswer(_ text: String) {
+        let answer = PastedAnswer.parse(text)
+        guard !answer.reply.isEmpty || !answer.actions.isEmpty else { return }
+        var result = AskResult(reply: answer.reply)
+        for action in answer.actions {
+            if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .pastedAnswer) {
+                result.refused.append(reason)
+            } else {
+                pending.append(PendingAction(action: action, summary: Self.describe(action),
+                                             from: "Claude's answer you pasted", proposer: .pastedAnswer))
+            }
+        }
+        exchanges.append(Exchange(question: "Pasted from the Claude app", result: result, pasted: true))
     }
 
     func confirm(_ item: PendingAction) async -> String {
