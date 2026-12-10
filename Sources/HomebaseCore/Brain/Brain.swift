@@ -78,7 +78,11 @@ public enum BrainError: Error, Equatable, Sendable {
 
 /// Builds the HTTP request for a cloud brain. Pure, so tests can check exactly what would be sent.
 public enum BrainRequest {
-    public static func make(settings: BrainSettings, apiKey: String?, system: String, user: String) throws -> URLRequest {
+    /// - Parameter history: earlier turns of the conversation, oldest first. Only the latest
+    ///   question carries the context block, read fresh.
+    public static func make(settings: BrainSettings, apiKey: String?, system: String, user: String,
+                            history: [ConversationTurn] = []) throws -> URLRequest {
+        let earlier: [[String: String]] = history.map { ["role": $0.role.rawValue, "content": $0.promptText] }
         let key = apiKey?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         if settings.kind.needsAPIKey && key.isEmpty { throw BrainError.missingAPIKey }
 
@@ -97,7 +101,7 @@ public enum BrainRequest {
                 "model": settings.model,
                 "max_tokens": 2048,
                 "system": system,
-                "messages": [["role": "user", "content": user]]
+                "messages": earlier + [["role": "user", "content": user]]
             ]
 
         case .openAI:
@@ -106,10 +110,7 @@ public enum BrainRequest {
             body = [
                 "model": settings.model,
                 "store": false,
-                "messages": [
-                    ["role": "system", "content": system],
-                    ["role": "user", "content": user]
-                ]
+                "messages": [["role": "system", "content": system]] + earlier + [["role": "user", "content": user]]
             ]
 
         case .gemini:
@@ -120,7 +121,9 @@ public enum BrainRequest {
                 // Google stores generateContent requests by default on new paid projects; this opts out.
                 "store": false,
                 "systemInstruction": ["parts": [["text": system]]],
-                "contents": [["role": "user", "parts": [["text": user]]]]
+                // Gemini calls Homebase's side "model".
+                "contents": history.map { ["role": $0.role == .user ? "user" : "model", "parts": [["text": $0.promptText]]] }
+                    + [["role": "user", "parts": [["text": user]]]]
             ]
 
         case .ollama:
@@ -132,10 +135,7 @@ public enum BrainRequest {
             body = [
                 "model": settings.model,
                 "stream": false,
-                "messages": [
-                    ["role": "system", "content": system],
-                    ["role": "user", "content": user]
-                ]
+                "messages": [["role": "system", "content": system]] + earlier + [["role": "user", "content": user]]
             ]
         }
 

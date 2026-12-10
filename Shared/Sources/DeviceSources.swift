@@ -7,6 +7,7 @@ enum DeviceSourceError: LocalizedError {
     case badArgument(String)
     case notFound
     case readOnly
+    case remindersReadOnly
     case invalid(String)
 
     var errorDescription: String? {
@@ -15,6 +16,7 @@ enum DeviceSourceError: LocalizedError {
         case .badArgument(let what): "The brain sent an unusable \(what)."
         case .notFound: "That item no longer exists."
         case .readOnly: "Calendars are set to read only in Homebase. Change it in Settings, Connections, to add events."
+        case .remindersReadOnly: "Reminders aren't set to read and write in Homebase. Change it in Settings, Connections."
         case .invalid(let why): why
         }
     }
@@ -174,6 +176,88 @@ final class DeviceSources {
         event.calendar = calendar
         try store.save(event, span: .thisEvent, commit: true)
         return "Added \(draft.cleanTitle) to \(calendar.title)"
+    }
+
+    // MARK: Reminders and chores by hand. Also the user's own action.
+
+    /// Open reminders, and those ticked off since the start of today. Read live, never stored.
+    func reminders(personTags: [String: String], now: Date = Date()) async -> [FamilyReminder] {
+        guard remindersAllowed else { return [] }
+        return await ReminderReader.current(store: store, personTags: personTags, now: now)
+    }
+
+    private static func rule(for kind: ReminderRepeat) -> EKRecurrenceRule? {
+        switch kind {
+        case .never, .other: nil
+        case .daily: EKRecurrenceRule(recurrenceWith: .daily, interval: 1, end: nil)
+        case .weekly: EKRecurrenceRule(recurrenceWith: .weekly, interval: 1, end: nil)
+        case .fortnightly: EKRecurrenceRule(recurrenceWith: .weekly, interval: 2, end: nil)
+        case .monthly: EKRecurrenceRule(recurrenceWith: .monthly, interval: 1, end: nil)
+        case .yearly: EKRecurrenceRule(recurrenceWith: .yearly, interval: 1, end: nil)
+        }
+    }
+
+    func writableReminderLists() -> [CalendarInfo] {
+        guard remindersAllowed else { return [] }
+        return store.calendars(for: .reminder)
+            .filter(\.allowsContentModifications)
+            .map { CalendarInfo(id: $0.calendarIdentifier, title: $0.title, account: $0.source.title) }
+            .sorted { ($0.account, $0.title) < ($1.account, $1.title) }
+    }
+
+    /// The list tagged for this person, or the device's default list.
+    func reminderListID(forPerson person: String?, personTags: [String: String]) -> String? {
+        guard remindersAllowed else { return nil }
+        return calendar(forPerson: person, personTags: personTags, type: .reminder)?.calendarIdentifier
+            ?? store.defaultCalendarForNewReminders()?.calendarIdentifier
+    }
+
+    /// Adds a reminder, or changes the one with `id`.
+    func saveReminder(_ draft: ReminderDraft, listID: String?, id: String? = nil) throws -> String {
+        guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
+        if let problem = draft.problems.first { throw DeviceSourceError.invalid(problem) }
+
+        let reminder: EKReminder
+        if let id {
+            guard let existing = store.calendarItem(withIdentifier: id) as? EKReminder else { throw DeviceSourceError.notFound }
+            reminder = existing
+        } else {
+            reminder = EKReminder(eventStore: store)
+        }
+        let chosen = listID.flatMap { store.calendar(withIdentifier: $0) }
+        if let list = chosen, list.allowsContentModifications {
+            reminder.calendar = list
+        } else if reminder.calendar == nil {
+            guard let list = store.defaultCalendarForNewReminders() else { throw DeviceSourceError.notFound }
+            reminder.calendar = list
+        }
+
+        reminder.title = draft.cleanTitle
+        if let due = draft.due {
+            let fields: Set<Calendar.Component> = draft.dueHasTime ? [.year, .month, .day, .hour, .minute] : [.year, .month, .day]
+            reminder.dueDateComponents = Calendar.current.dateComponents(fields, from: due)
+        } else {
+            reminder.dueDateComponents = nil
+        }
+        // A rule Homebase can't describe is kept unless the user picked a different one.
+        if draft.repeats != .other {
+            reminder.recurrenceRules = Self.rule(for: draft.repeats).map { [$0] }
+        }
+        try store.save(reminder, commit: true)
+        return (id == nil ? "Added " : "Changed ") + draft.cleanTitle
+    }
+
+    func setReminder(id: String, done: Bool) throws {
+        guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
+        guard let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else { throw DeviceSourceError.notFound }
+        reminder.isCompleted = done
+        try store.save(reminder, commit: true)
+    }
+
+    func deleteReminder(id: String) throws {
+        guard remindersAllowed else { throw DeviceSourceError.notAllowed("your reminders") }
+        guard let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else { throw DeviceSourceError.notFound }
+        try store.remove(reminder, commit: true)
     }
 
     private func calendar(forPerson person: String?, personTags: [String: String], type: EKEntityType) -> EKCalendar? {

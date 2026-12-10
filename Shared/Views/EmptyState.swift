@@ -31,7 +31,8 @@ struct EmptyState: View {
 struct FooterText: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).foregroundStyle(.primary) }
+    // Color.primary, not the hierarchical .primary: in a footer that resolves against the footer grey.
+    var body: some View { Text(text).foregroundStyle(Color.primary) }
 }
 
 /// A label and value at full contrast, used instead of LabeledContent, whose value is grey.

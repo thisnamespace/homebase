@@ -1,0 +1,141 @@
+# Homebase roadmap
+
+Updated 9 Dec 2026 by the cloud Claude session, after reading `main` at 27bc248 and the open pull requests. This is the one list of work. `docs/handoff.md` explains how to work in this repo; this file says what to do next.
+
+## How to work through it
+
+1. Before starting, run `git fetch`, then check open pull requests and branches. Someone else may have taken the item.
+2. Take the first item marked **Ready** whose "Needs" are met. An item marked **Waiting on Michael** lists the questions to ask him. Ask; don't guess.
+3. One item, one branch (named in the item), one pull request against `main`. Start the description with "Taken by" and who you are.
+4. In the same pull request, tick the item here, add the pull request number, and set its status to **In review**. Michael sets **Done** when he merges, or the next agent does on seeing it merged.
+5. If you find new work, add it under "Found along the way" with one line on why. Don't grow an item you've taken.
+
+Every item is done only when:
+- `swift test` passes, and the `Homebase` (iPhone) and `HomebaseMac` builds succeed.
+- CI is green on the pull request. The iPad accessibility audit is report only until M1.
+- The README's "What it reads, writes and sends" table is updated if the change reads, writes or sends anything new.
+- The pull request says what was run, with commands and results, and what wasn't, including the phone checks still to do.
+- No real family data appears anywhere.
+
+Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
+
+## Done so far
+
+| PR | What |
+| --- | --- |
+| #1, #5 | Core rules, iPhone app, iPad layout and Board, Mac app, Claude Desktop connector (never run end to end) |
+| #6 | Morning briefing, widget, Siri "What's on today" and "Add a family event" |
+| #8 (carrying #7) | Works with no AI model; iOS 18 support |
+| #9 | Xcode 27 in CI, iPhone 17 Pro simulator, `scripts/setup-mac.sh` |
+| #11 | First run on a real phone: checks 1, 2 and 4 passed |
+| #12 | Widget laid out like Apple's Calendar widget |
+| #13 | Reminders and chores on a To do tab; Skills moved into Settings |
+| #14 | Handoff to Claude in Xcode, and the three research plans |
+| #15 | Info.plist for signed UI test builds |
+| #16 | Mic in Ask with on-device speech, answers read aloud, Siri "What's left to do" and "Add a chore" |
+
+## 1. Finish what's in flight
+
+- [ ] **1.1 Conversation in Ask.** #17, **In review**. It conflicts with #16 in `AskView.swift`, which is now on `main`: merge `main` into `feat/conversation`, keep the mic and read-aloud in the thread layout, and re-run the checks.
+- [ ] **1.2 Hands-free voice.** **Ready** once 1.1 is merged. Branch `feat/hands-free-voice` from `main`. Commit 2d981fe on the Mac's `try/conversation-voice` is the starting point.
+  - A pause sends the question, the answer is read aloud, then it listens again. A tap stops it.
+  - It never listens while Homebase is locked or in the background, and stops on lock.
+  - Done when Michael has held a three-turn spoken conversation on his phone, and the pull request says on which brain.
+- [ ] **1.3 Second round of phone checks.** **Waiting on Michael** (he needs his phone). Branch `docs/phone-checks-2`.
+  - Run the checks in `docs/first-run-iphone.md` not yet reported (3 and 5 to 13).
+  - Add rows for what has shipped since: the widget at small, medium and large in light and dark, and at Counts only with the phone locked; the To do tab; the mic; reading aloud; the four Siri phrases; a conversation.
+  - Record each as passed, failed (with what was seen) or not tried. A failure becomes its own Fix item under "Found along the way".
+
+## 2. Assistant basics
+
+- [ ] **2.1 Test the Mac connector end to end.** **Waiting on Michael** (his password and Claude Desktop's config). Branch `docs/connector-test`, plus a Fix branch for each bug found.
+  - Steps, also on the Connect Claude Desktop screen in the Mac app's Settings:
+    1. Run `HomebaseMac`.
+    2. `swift build -c release --product homebase-mcp`, then copy `.build/release/homebase-mcp` to `/usr/local/bin/`. Michael types his password.
+    3. Add the config from that screen to Claude Desktop's config, then restart Claude Desktop. This briefly drops the cloud session's link to the Mac.
+    4. In Homebase on the Mac, switch on "Let AI apps on this Mac use Homebase". Set Calendars and Reminders to read, and give cloud brains at least titles and times.
+  - Done when: "What's on this week?" in Claude Desktop answers from Homebase; "Add dentist Thursday at 9 for Sam" lands under "Waiting for you" and not in the calendar; the Sent log lists each read. The README's connector section records the result and the versions used.
+- [ ] **2.2 Nudges, scheduled while unlocked.** **Waiting on Michael**: which nudges, and on or off by default. Recommended: a new clash, chores overdue (one nudge each morning), and a birthday in the next 3 days with nothing else planned that day. All off by default, like every other source. Branch `feat/nudges`.
+  - Rules in HomebaseCore (`NudgeBuilder`): which nudges are due, worded at the briefing level. At Counts only no title or name appears. Tests for each kind, the wording at each level, and no repeat of a nudge already sent.
+  - App: schedule them at each refresh, as `BriefingScheduler` does for the morning briefing. A switch per kind in Settings.
+  - The vault's key needs Face ID, so nothing here may run with the vault closed.
+- [ ] **2.3 Nudges from the background.** **Later**, after 2.2. Branch `feat/nudges-background`.
+  - A `BGAppRefreshTask` that reads only EventKit and `LockScreenSettings`, as the widget does, to catch a clash added while Homebase hasn't been opened. It can't open the vault, run skills or ask a brain.
+  - Done when a clash added in Apple's Calendar produces a nudge without opening Homebase, at the briefing level. iOS decides when background tasks run, so the pull request says how it was tested.
+- [ ] **2.4 Capture from anywhere.** **Waiting on Michael**, design first. Branch `docs/plan-capture`, then `feat/capture`.
+  - The idea: share a screenshot, a photo of a school letter, some text or a link to Homebase, and it proposes events and reminders for you to confirm.
+  - The hard part: a share extension can't open the vault, and rule 10 allows nothing else outside it. Write `docs/plans/capture.md` first. It should answer how the item reaches the app (held in memory and handed over as the app opens, or a rule change for one short-lived encrypted file), and read text from images on the device with Vision. Ask Michael before building.
+- [ ] **2.5 Mail-style event rows and the Confirm / Skip control from the mockups.** **Waiting on Michael**: offered on 8 Dec, not agreed. Branch `feat/mail-style-rows`.
+
+## 3. Photos and clean-up
+
+Plan: `docs/plans/photos-and-cleanup.md`. **Waiting on Michael** for its 9 decisions. If he says "go with the recommendations", that answers all of them. Each step below is one pull request, in order. Branch names `feat/photos-1-rules` and so on.
+
+- [ ] 3.1 Core rules: manifest text, deletes always confirmed, Photos capped at summary for cloud brains, `photos.find` and `photos.delete` tools.
+- [ ] 3.2 Screenshots and bursts.
+- [ ] 3.3 Near-duplicates and blur. Measure scan time on Michael's phone and put the number in the pull request.
+- [ ] 3.4 Look up by date, place, type, text and labels.
+- [ ] 3.5 Share, with location removed by default.
+- [ ] 3.6 Calendar and reminder clean-up: duplicate events, stale calendars, old completed reminders, empty lists. Find out on the phone whether iOS lets an app delete a subscribed calendar.
+
+## 4. Email
+
+Plan: `docs/plans/email.md`. **Waiting on Michael** for its 7 decisions, and for him to create a Google Cloud project with an iOS OAuth client and the "Personal" audience. Steps 4.1 to 4.3 need no Google setup and can start once he has agreed the design. Branches `feat/mail-1-rules` and so on.
+
+- [ ] 4.1 Core: mail types, and the rule that anything from an email always waits for a tap.
+- [ ] 4.2 Core: PKCE and Google OAuth requests, all through `NetworkGuard`.
+- [ ] 4.3 Core: finding dates, sender checks, the forged-sender test.
+- [ ] 4.4 On-device extraction with Apple's model behind `#available`. The model gets no tools.
+- [ ] 4.5 Clean-up: newsletter groups, archive in approved batches, one-click unsubscribe.
+- [ ] 4.6 Outlook through Microsoft Graph, if Michael chooses it.
+- [ ] 4.7 README section for email.
+
+## 5. Family connecting
+
+Plan: `docs/plans/family.md`. **Waiting on Michael** for its 8 decisions and for the paid Apple Developer Program: iCloud for this doesn't work with a free account. Branches `feat/family-1-model` and so on.
+
+- [ ] 5.1 Family model (core).
+- [ ] 5.2 Family encryption (core), with test vectors.
+- [ ] 5.3 Rules (core).
+- [ ] 5.4 Join a family, with the safety code. Needs two phones.
+- [ ] 5.5 Share person tags, chores and facts.
+- [ ] 5.6 "Please add this" requests between parents.
+- [ ] 5.7 Remove, leave and rotate keys.
+- [ ] 5.8 **Later**: shared skills, then a nearby mode.
+
+## 6. Ship it
+
+- [ ] **6.1 TestFlight.** **Waiting on Michael** (paid program). Archive, upload, invite the family. Add install steps to the README. This also ends the 7-day expiry of builds from Xcode.
+- [ ] **6.2 The public page on thisnamespace.com.** **Waiting on Michael**. That site is a different repo, so this item is the text, written here as `docs/page.md` for him to place. Cover:
+  - Why it was built: someone close was using a cloud assistant and couldn't tell where their data went. Don't name the person or the product.
+  - How it works, and what it would do in a team.
+  - The reads, writes and sends table.
+  - Only claims with a command and a result behind them: test counts, the network guard test, CI runs.
+  - No employer details.
+- [ ] **6.3 App Store listing.** **Later**. Privacy answers must match the reads, writes and sends table. Gmail in a public release needs Google's paid review: see the email plan.
+
+## 7. Android
+
+**Waiting on Michael**: he starts it by saying "build phase 1". The full plan is a Claude doc only he can open; ask him to export it to `docs/plans/android.md` first. The parts agreed on 8 Dec:
+
+- Version 1 is the no-AI core: lock, encrypted vault, calendars, person tags, Today, Board, adding events by hand and quick add, then the briefing notification and widget. No Ask, skills, brains or connectors.
+- Same repo, in `android/` (modules `core` in plain Kotlin and `app` in Compose), with `spec/*.json` test cases read by both the Swift and the Kotlin tests.
+- No `INTERNET` permission. CI checks the built APK's permissions against `android/allowed-permissions.txt`.
+- App id `com.thisnamespace.homebase`, minimum Android 11 (API 30), target API 36, Kotlin, Compose, Material 3, light and dark. AndroidX and kotlinx only.
+- Four phases, one pull request each against `main`: `feat/android-core`, `feat/android-lock-and-read`, `feat/android-add-event`, `feat/android-briefing`.
+- Check tool versions on the official pages before pinning them.
+
+Since then, To do and voice have shipped on iPhone, so version 1 on Android is smaller than iPhone. Ask Michael whether To do joins Android version 1.
+
+## Maintenance (any time, small)
+
+- [ ] **M1 Accessibility audit (issue #2).** **Ready**. Branch `fix/accessibility-audit`. 30 to 37 findings on iPad on Xcode 27, mostly Dynamic Type on unlabelled elements, and a few contrast findings in footers iOS draws. Fix what is Homebase's own, then make the audit blocking again in `ci.yml`. If what's left is drawn by iOS, list it in the issue and say so.
+- [ ] **M2 Dependabot #3 and #4.** **Ready**. `actions/checkout` 4 to 7, and `swift-crypto` 4.5.2 to 5.2.0. Merge `main` into each, run the tests, and note in the pull request anything the major version changes. Michael merges.
+- [ ] **M3 Retire the handoff.** **Later**. When 1.1 to 2.1 are done, fold what's still useful from `docs/handoff.md` into `AGENTS.md` or the README, and delete it.
+
+## Found along the way
+
+- Ticking off a repeating reminder through EventKit moves it to its next due date, as Apple's Reminders app does (found in #15, simulator).
+- Apps can't read or set who a reminder is assigned to in Apple's Reminders. Family connecting has to carry "who does this chore" itself.
+- The same shared calendar has a different `calendarIdentifier` on each phone.
+- The Homebase screens mockups (a Claude design canvas, not in this repo) still show a Skills tab. Michael's to update.

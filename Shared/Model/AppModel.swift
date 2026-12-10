@@ -38,7 +38,20 @@ final class AppModel {
     private(set) var state: LockState = .locked
     private(set) var vault: Vault = .fresh
     private(set) var events: [FamilyEvent] = []
+    /// Open reminders and those ticked off today. Held in memory only while unlocked.
+    private(set) var reminders: [FamilyReminder] = []
     var pending: [PendingAction] = []
+    /// The conversation in Ask. In memory only, cleared on lock: never written to the vault (rule 6).
+    private(set) var conversation = Conversation()
+    /// What happened on each of your turns, for the thread in Ask. Cleared with the conversation.
+    private(set) var exchanges: [Exchange] = []
+
+    struct Exchange: Identifiable {
+        let id = UUID()
+        let question: String
+        var result: AskResult?
+        var error: String?
+    }
 
     private var key: Data?
     private let store = VaultStore()
@@ -89,7 +102,9 @@ final class AppModel {
         key = nil
         vault = .fresh
         events = []
+        reminders = []
         pending = []
+        newConversation()
         state = .locked
         syncConnector()
     }
@@ -127,6 +142,7 @@ final class AppModel {
         apiKeys.deleteAll()
         vault = .fresh
         events = []
+        reminders = []
         persist()
         Task { await syncBriefing() }
     }
@@ -152,6 +168,44 @@ final class AppModel {
     func blankDraft() -> EventDraft {
         let start = QuickEntry.nextHour(after: Date(), calendar: .current)
         return EventDraft(title: "", start: start, end: start.addingTimeInterval(3600))
+    }
+
+    // MARK: Reminders and chores by hand, with no brain
+
+    var remindersOn: Bool { vault.policy.allows(.read, on: .reminders) }
+    var canWriteReminders: Bool { vault.policy.allows(.write, on: .reminders) }
+
+    func toDoBoard(for person: String? = nil) -> ToDoBoard {
+        ToDoBoardBuilder.build(now: Date(), reminders: reminders, person: person, calendar: .current)
+    }
+
+    /// The user's own entry from the form: a new reminder, or a change to the one with `id`.
+    /// It still needs Reminders set to read and write.
+    func saveReminder(_ draft: ReminderDraft, listID: String?, id: String? = nil) throws -> String {
+        guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
+        let message = try sources.saveReminder(draft, listID: listID, id: id)
+        Task { await refreshReminders() }
+        return message
+    }
+
+    func setReminder(_ reminder: FamilyReminder, done: Bool) throws {
+        guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
+        try sources.setReminder(id: reminder.id, done: done)
+        Task { await refreshReminders() }
+    }
+
+    func deleteReminder(_ reminder: FamilyReminder) throws {
+        guard canWriteReminders else { throw DeviceSourceError.remindersReadOnly }
+        try sources.deleteReminder(id: reminder.id)
+        Task { await refreshReminders() }
+    }
+
+    func refreshReminders() async {
+        guard state == .unlocked, remindersOn else {
+            reminders = []
+            return
+        }
+        reminders = await sources.reminders(personTags: vault.personTags)
     }
 
     // MARK: Briefing: the morning notification, the widget and Siri
@@ -195,6 +249,7 @@ final class AppModel {
         } else {
             events = []
         }
+        await refreshReminders()
         await syncBriefing()
         await runDueSkills()
     }
@@ -221,7 +276,33 @@ final class AppModel {
 
     // MARK: Brain
 
-    func ask(_ question: String, fromSkill skill: Skill? = nil) async throws -> AskResult {
+    /// One turn of the conversation in Ask: the earlier turns go with the question, if the brain
+    /// and access haven't changed since they were said.
+    func say(_ question: String) async {
+        let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let exchange = Exchange(question: text)
+        exchanges.append(exchange)
+        let brain = vault.brain.kind, policy = vault.policy
+        do {
+            let result = try await ask(text, history: conversation.history(brain: brain, policy: policy))
+            // Locked or started afresh while waiting: the thread is gone, so the answer is dropped too.
+            guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
+            exchanges[index].result = result
+            conversation.record(question: text, reply: result.reply, brain: brain, policy: policy)
+            if vault.readAnswersAloud { AnswerSpeaker.shared.speak(result.reply) }
+        } catch {
+            guard let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
+            exchanges[index].error = error.localizedDescription
+        }
+    }
+
+    func newConversation() {
+        conversation.clear()
+        exchanges = []
+    }
+
+    func ask(_ question: String, fromSkill skill: Skill? = nil, history: [ConversationTurn] = []) async throws -> AskResult {
         let all = await context()
         var visible = ContextGate.filter(all, policy: vault.policy, brain: vault.brain.kind)
         // Apple's on-device model has a small context window, so it gets the nearest items first.
@@ -229,7 +310,9 @@ final class AppModel {
         if vault.brain.kind == .onDevice { visible = Array(visible.prefix(OnDeviceBrain.contextItemLimit)) }
 
         let system = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current)
-        let user = PromptBuilder.user(question: question, context: visible)
+        // Apple's model takes one prompt, so it gets the earlier turns written into it.
+        let user = PromptBuilder.user(question: question, context: visible,
+                                      history: vault.brain.kind == .onDevice ? history : [])
 
         var result = AskResult(reply: "")
         let text: String
@@ -238,7 +321,8 @@ final class AppModel {
             text = try await OnDeviceBrain.respond(system: system, user: user)
         } else {
             let request = try BrainRequest.make(
-                settings: vault.brain, apiKey: apiKeys.key(for: vault.brain.kind.rawValue), system: system, user: user)
+                settings: vault.brain, apiKey: apiKeys.key(for: vault.brain.kind.rawValue), system: system, user: user,
+                history: history)
             let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
             let purpose = skill.map { "Skill: " + $0.draft.name } ?? "Question"
             let record = EgressRecord(

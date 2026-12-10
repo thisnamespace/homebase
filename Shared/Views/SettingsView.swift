@@ -23,7 +23,17 @@ struct SettingsView: View {
                          : "Runs on this device. Nothing is sent anywhere.")
                 }
 
-                Section("Connections") {
+                Section {
+                    NavigationLink {
+                        SkillsView()
+                    } label: {
+                        ValueRow("Skills", value: skillsSummary)
+                    }
+                } footer: {
+                    FooterText("Routines the brain proposed. None runs until you approve it.")
+                }
+
+                Section {
                     ForEach(ConnectorManifest.all) { manifest in
                         NavigationLink {
                             ConnectorView(manifest: manifest)
@@ -31,6 +41,8 @@ struct SettingsView: View {
                             ValueRow(manifest.name, value: status(for: manifest))
                         }
                     }
+                } header: {
+                    Text("Connections").foregroundStyle(Color.primary)
                 }
 
                 #if os(macOS)
@@ -86,6 +98,14 @@ struct SettingsView: View {
         return model.connectorRunning ? "On: AI apps on this Mac can connect now" : "Starting"
     }
     #endif
+
+    private var skillsSummary: String {
+        let skills = model.vault.skills
+        let waiting = skills.filter { $0.status == .proposed }.count
+        if waiting > 0 { return "\(waiting) waiting for approval" }
+        let running = skills.filter { $0.status == .approved }.count
+        return running == 0 ? "None running" : "\(running) running"
+    }
 
     private func status(for manifest: ConnectorManifest) -> String {
         if manifest.status == .planned { return "Coming later" }
@@ -157,6 +177,16 @@ struct BrainSettingsView: View {
                 } footer: {
                     FooterText("Kept in this device's Keychain only. It's sent to \(brain.hosts.joined(separator: ", ")) with each question, and nowhere else.")
                 }
+            }
+
+            Section {
+                Toggle("Read answers aloud", isOn: Binding(
+                    get: { model.vault.readAnswersAloud },
+                    set: { value in model.update { $0.readAnswersAloud = value } }))
+            } header: {
+                Text("Voice")
+            } footer: {
+                FooterText("Spoken with the voice on this device. Speaking to Ask is transcribed on this device too: no audio leaves it.")
             }
         }
         .navigationTitle("Brain")
@@ -313,6 +343,8 @@ struct BriefingSettingsView: View {
             Section("Siri") {
                 Text("\u{201C}What's on today in Homebase\u{201D} reads the briefing at the level above.")
                 Text("\u{201C}Add a family event in Homebase\u{201D} opens Homebase, which works the event out and asks you to confirm it.")
+                Text("\u{201C}What's left to do in Homebase\u{201D} reads what's due today and overdue, at the level above, when Reminders are on.")
+                Text("\u{201C}Add a chore in Homebase\u{201D} opens To do with the chore filled in, for you to check and add.")
             }
         }
         .navigationTitle("Briefing")

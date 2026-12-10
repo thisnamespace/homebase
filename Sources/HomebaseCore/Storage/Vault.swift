@@ -25,6 +25,8 @@ public struct Vault: Codable, Sendable, Equatable {
     public var localConnectorEnabled: Bool
     /// What may show outside Homebase's lock: the morning notification, the widget and Siri. Off by default.
     public var briefing: BriefingSettings
+    /// Reads answers in Ask aloud with the voice on this device. Off by default.
+    public var readAnswersAloud: Bool
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -35,7 +37,8 @@ public struct Vault: Codable, Sendable, Equatable {
         memory: [MemoryItem] = [],
         ledger: [EgressRecord] = [],
         localConnectorEnabled: Bool = false,
-        briefing: BriefingSettings = .off
+        briefing: BriefingSettings = .off,
+        readAnswersAloud: Bool = false
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -47,10 +50,12 @@ public struct Vault: Codable, Sendable, Equatable {
         self.ledger = ledger
         self.localConnectorEnabled = localConnectorEnabled
         self.briefing = briefing
+        self.readAnswersAloud = readAnswersAloud
     }
 
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
+        case readAnswersAloud
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -66,6 +71,7 @@ public struct Vault: Codable, Sendable, Equatable {
         ledger = try c.decodeIfPresent([EgressRecord].self, forKey: .ledger) ?? []
         localConnectorEnabled = try c.decodeIfPresent(Bool.self, forKey: .localConnectorEnabled) ?? false
         briefing = try c.decodeIfPresent(BriefingSettings.self, forKey: .briefing) ?? .off
+        readAnswersAloud = try c.decodeIfPresent(Bool.self, forKey: .readAnswersAloud) ?? false
     }
 
     /// A new install: every connector off, the on-device brain, nothing stored.
@@ -80,7 +86,8 @@ public struct Vault: Codable, Sendable, Equatable {
         LockScreenSettings.make(
             briefing: briefing,
             calendarReadable: policy.grant(for: .calendar).access >= .read,
-            personTags: personTags)
+            personTags: personTags,
+            remindersReadable: policy.grant(for: .reminders).access >= .read)
     }
 
     public var networkGuard: NetworkGuard {

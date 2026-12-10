@@ -4,87 +4,56 @@ import SwiftUI
 struct AskView: View {
     @Environment(AppModel.self) private var model
     @State private var question = ""
-    @State private var working = false
-    @State private var result: AppModel.AskResult?
-    @State private var error: String?
     @State private var editor: EditorSeed?
 
     var body: some View {
         NavigationStack {
-            Form {
+            Group {
                 if model.brainAvailable {
-                    Section {
-                        TextField("For example: what's on this week, and does anything clash?", text: $question, axis: .vertical)
-                            .lineLimit(2...6)
-                        Button {
-                            Task { await send() }
-                        } label: {
-                            if working { ProgressView() } else { Text("Ask") }
-                        }
-                        .disabled(working || question.trimmingCharacters(in: .whitespaces).isEmpty)
-                    } footer: {
-                        FooterText(whereItGoes)
-                    }
+                    ConversationThread(question: $question, footer: whereItGoes)
                 } else {
-                    // No AI model on this phone: a typed line still becomes an event, read by plain code.
-                    Section {
-                        TextField("For example: Swimming Tuesday 5pm for Ella", text: $question, axis: .vertical)
-                            .lineLimit(2...6)
-                        Button("Add to calendar") { quickAdd(question) }
-                            .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
-                    } header: {
-                        Text("Quick add")
-                    } footer: {
-                        FooterText("This phone can't run Apple's on-device AI, so Homebase reads the date and time itself and shows you the event to check before it's added. For questions, choose another brain in Settings.")
-                    }
-                }
-
-                if let error {
-                    Section { Label(error, systemImage: "exclamationmark.octagon") }
-                }
-
-                if let result {
-                    Section("Answer") {
-                        Text(result.reply.isEmpty ? "No answer." : result.reply)
-                            .textSelection(.enabled)
-                    }
-                    if !result.done.isEmpty {
-                        Section("Done") { ForEach(result.done, id: \.self) { Text($0) } }
-                    }
-                    if !model.pending.isEmpty {
-                        Section("Waiting for you") {
-                            ForEach(model.pending) { item in
-                                PendingRow(item: item) { message in
-                                    self.result?.done.append(message)
-                                }
-                            }
-                        }
-                    }
-                    if !result.refused.isEmpty {
-                        Section("Not allowed") { ForEach(result.refused, id: \.self) { Text($0) } }
-                    }
-                    if result.proposedSkills > 0 {
-                        Section {
-                            Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Skills.")
-                        }
-                    }
+                    quickAddForm
                 }
             }
             .navigationTitle("Ask")
+            .toolbar {
+                if model.brainAvailable && !model.exchanges.isEmpty {
+                    Button {
+                        model.newConversation()
+                    } label: {
+                        Label("New conversation", systemImage: "square.and.pencil")
+                    }
+                }
+            }
             .sheet(item: $editor) { seed in
                 EventEditorView(seed: seed)
             }
-            // From Siri's "Add a family event". With a brain, it works the event out and it waits for
-            // you to confirm. Without one, the form opens filled in by plain code.
+            // From Siri's "Add a family event". With a brain, it becomes a turn in the conversation and
+            // the event waits for you to confirm. Without one, the form opens filled in by plain code.
             .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
                 guard let phrase else { return }
                 IntentInbox.shared.pendingPhrase = nil
                 if model.brainAvailable {
-                    question = "Add this to the calendar: \(phrase)"
-                    Task { await send() }
+                    Task { await model.say("Add this to the calendar: \(phrase)") }
                 } else {
                     quickAdd(phrase)
                 }
+            }
+        }
+    }
+
+    // No AI model on this phone: a typed line still becomes an event, read by plain code.
+    private var quickAddForm: some View {
+        Form {
+            Section {
+                TextField("For example: Swimming Tuesday 5pm for Ella", text: $question, axis: .vertical)
+                    .lineLimit(2...6)
+                Button("Add to calendar") { quickAdd(question) }
+                    .disabled(question.trimmingCharacters(in: .whitespaces).isEmpty)
+            } header: {
+                Text("Quick add")
+            } footer: {
+                FooterText("This phone can't run Apple's on-device AI, so Homebase reads the date and time itself and shows you the event to check before it's added. For questions, choose another brain in Settings.")
             }
         }
     }
@@ -102,15 +71,186 @@ struct AskView: View {
         editor = EditorSeed(draft: PlainParser.draft(from: phrase, people: model.vault.people))
         question = ""
     }
+}
 
-    private func send() async {
-        working = true
-        error = nil
-        defer { working = false }
-        do {
-            result = try await model.ask(question)
-        } catch {
-            self.error = error.localizedDescription
+/// The conversation: each of your questions with Homebase's reply beneath it, newest at the bottom.
+/// Held in memory only and cleared when Homebase locks.
+struct ConversationThread: View {
+    @Environment(AppModel.self) private var model
+    @Binding var question: String
+    let footer: String
+    @State private var confirmed: [String] = []
+    @FocusState private var typing: Bool
+
+    private var thinking: Bool {
+        model.exchanges.last.map { $0.result == nil && $0.error == nil } ?? false
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            List {
+                if model.exchanges.isEmpty {
+                    Section {
+                        Text("Ask about the week, then follow up: \u{201C}And Saturday?\u{201D} Homebase remembers the conversation until it locks.")
+                    } footer: {
+                        FooterText(footer)
+                    }
+                }
+
+                ForEach(model.exchanges) { exchange in
+                    Section {
+                        Text(exchange.question)
+                            .font(.body.weight(.semibold))
+                            .accessibilityLabel("You: \(exchange.question)")
+                        if let result = exchange.result {
+                            Text(result.reply.isEmpty ? "No answer." : result.reply)
+                                .textSelection(.enabled)
+                                .accessibilityLabel("Homebase: \(result.reply.isEmpty ? "No answer." : result.reply)")
+                            // By position: the same message can come back twice, such as two unusable facts.
+                            ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
+                            ForEach(Array(result.refused.enumerated()), id: \.offset) { Label("Not allowed: \($0.element)", systemImage: "nosign") }
+                            if result.proposedSkills > 0 {
+                                Text("\(result.proposedSkills) new skill\(result.proposedSkills == 1 ? "" : "s") proposed. Review in Settings, Skills.")
+                            }
+                        } else if let error = exchange.error {
+                            Label(error, systemImage: "exclamationmark.octagon")
+                        } else {
+                            ProgressView("Thinking…")
+                        }
+                    }
+                    .id(exchange.id)
+                }
+
+                if !model.pending.isEmpty || !confirmed.isEmpty {
+                    Section("Waiting for you") {
+                        ForEach(Array(confirmed.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
+                        ForEach(model.pending) { item in
+                            PendingRow(item: item) { message in confirmed.append(message) }
+                        }
+                    }
+                }
+
+                if !model.exchanges.isEmpty {
+                    Section {
+                        EmptyView()
+                    } footer: {
+                        FooterText(footer)
+                    }
+                    .id("end")
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                HStack(alignment: .bottom) {
+                    TextField(model.exchanges.isEmpty ? "What's on this week?" : "Reply", text: $question, axis: .vertical)
+                        .lineLimit(1...5)
+                        .focused($typing)
+                        .submitLabel(.send)
+                        // A box that grows to several lines turns Return into a new line instead of
+                        // submitting, so a new line at the end is taken as Send.
+                        .onChange(of: question) { _, text in
+                            guard text.hasSuffix("\n") else { return }
+                            question = String(text.dropLast())
+                            send()
+                        }
+                        .textFieldStyle(.roundedBorder)
+                    #if os(iOS)
+                    MicButton(text: $question)
+                    #endif
+                    Button(action: send) {
+                        if thinking {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "arrow.up.circle.fill")
+                                .imageScale(.large)
+                        }
+                    }
+                    .accessibilityLabel("Send")
+                    .disabled(thinking || question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+                .padding(.horizontal)
+                .padding(.vertical, 8)
+                .background(.bar)
+            }
+            .onChange(of: model.exchanges.count) { _, _ in
+                confirmed = []
+                withAnimation { proxy.scrollTo("end", anchor: .bottom) }
+            }
+            .onChange(of: thinking) { _, _ in
+                withAnimation { proxy.scrollTo("end", anchor: .bottom) }
+            }
+        }
+    }
+
+    private func send() {
+        let text = question
+        guard !thinking, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        question = ""
+        Task { await model.say(text) }
+    }
+}
+
+#if os(iOS)
+/// Tap to speak, tap again to stop. What's heard fills the question for you to check and send.
+struct MicButton: View {
+    @Binding var text: String
+    @State private var speech = SpeechInput()
+
+    private var title: String {
+        switch speech.phase {
+        case .listening: "Stop listening"
+        case .downloading: "Downloading the speech model…"
+        default: "Speak"
+        }
+    }
+
+    private var icon: String {
+        switch speech.phase {
+        case .listening: "stop.circle.fill"
+        case .downloading: "arrow.down.circle"
+        default: "mic"
+        }
+    }
+
+    var body: some View {
+        Button {
+            Task {
+                if speech.phase == .listening {
+                    await speech.stop()
+                } else {
+                    AnswerSpeaker.shared.stop()
+                    await speech.start()
+                }
+            }
+        } label: {
+            // Full-contrast text, wrapping at large sizes: the accent colour on its own falls just under the threshold.
+            Image(systemName: icon)
+                .imageScale(.large)
+                .accessibilityLabel(title)
+        }
+        .buttonStyle(.borderless)
+        .tint(.primary)
+        .disabled(speech.phase == .downloading)
+        .onChange(of: speech.text) { _, heard in
+            if speech.phase == .listening || !heard.isEmpty { text = heard }
+        }
+        .onDisappear { Task { await speech.stop() } }
+        .alert("Download Apple's speech model?", isPresented: Binding(
+            get: { speech.phase == .needsModel },
+            set: { if !$0 { speech.dismissProblem() } }
+        )) {
+            Button("Download") { Task { await speech.downloadModel(); await speech.start() } }
+            Button("Not now", role: .cancel) { speech.dismissProblem() }
+        } message: {
+            Text("To turn speech into text on this iPhone, iOS needs Apple's speech model for your language. iOS downloads it from Apple once. No audio or text is sent, and after that it works offline.")
+        }
+        .alert("Can't listen", isPresented: Binding(
+            get: { if case .unavailable = speech.phase { true } else { false } },
+            set: { if !$0 { speech.dismissProblem() } }
+        )) {
+            Button("OK") { speech.dismissProblem() }
+        } message: {
+            if case .unavailable(let message) = speech.phase { Text(message) }
         }
     }
 }
+#endif
