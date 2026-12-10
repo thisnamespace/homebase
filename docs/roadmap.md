@@ -59,7 +59,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
   - Rules in HomebaseCore (`NudgeBuilder`): which nudges are due, worded at the briefing level. At Counts only no title or name appears. Tests for each kind, the wording at each level, and no repeat of a nudge already sent.
   - App: schedule them at each refresh, as `BriefingScheduler` does for the morning briefing. A switch per kind in Settings.
   - The vault's key needs Face ID, so nothing here may run with the vault closed.
-- [ ] **2.3 Nudges from the background.** **Later**, after 2.2. Branch `feat/nudges-background`.
+- [x] **2.3 Nudges from the background.** **In review**, #37. Branch `feat/nudges-background`. Hashed keys of the clashes seen sit in `LockScreenSettings`, only while the briefing and new-clash nudges are on: a decision for Michael in the pull request.
   - A `BGAppRefreshTask` that reads only EventKit and `LockScreenSettings`, as the widget does, to catch a clash added while Homebase hasn't been opened. It can't open the vault, run skills or ask a brain.
   - Done when a clash added in Apple's Calendar produces a nudge without opening Homebase, at the briefing level. iOS decides when background tasks run, so the pull request says how it was tested.
 - [ ] **2.4 Capture from anywhere.** **Waiting on Michael**, design first. Branch `docs/plan-capture`, then `feat/capture`.
