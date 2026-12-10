@@ -1,8 +1,8 @@
 import HomebaseCore
 import SwiftUI
 
-/// Old screenshots and burst extras, found on the device. The person picks what goes; nothing is chosen
-/// for them. What the scan found is held here only while the screen is open.
+/// Old screenshots, burst extras, near-duplicates and blurry shots, found on the device. The person picks
+/// what goes; nothing is chosen for them. What the scans found is held here only while the screen is open.
 struct PhotoCleanupView: View {
     @Environment(AppModel.self) private var model
     @State private var findings: PhotoCleanupFindings?
@@ -10,6 +10,9 @@ struct PhotoCleanupView: View {
     @State private var chosen: Set<String> = []
     @State private var moving = false
     @State private var result: String?
+    @State private var looks: PhotoLibrarySource.LookScan?
+    @State private var looksFailure: String?
+    @State private var looked = (done: 0, total: 0)
 
     var body: some View {
         Form {
@@ -25,14 +28,17 @@ struct PhotoCleanupView: View {
             }
         }
         .navigationTitle("Clean up")
-        .task { await scan() }
+        .task {
+            await scan()
+            await scanLooks()
+        }
     }
 
     @ViewBuilder
     private func found(_ findings: PhotoCleanupFindings) -> some View {
-        if findings.isEmpty {
+        if findings.isEmpty, looks?.findings.isEmpty == true {
             EmptyState(title: "Nothing to clean up", systemImage: "checkmark.circle",
-                       message: "No screenshots older than 30 days and no extra burst shots.")
+                       message: "No screenshots older than 30 days, extra burst shots, near-duplicates or blurry shots.")
         }
 
         if !findings.oldScreenshots.isEmpty {
@@ -66,6 +72,8 @@ struct PhotoCleanupView: View {
             }
         }
 
+        lookSections()
+
         Section {
             Button(PhotoCleanupRules.moveLabel(chosen.count), role: .destructive) {
                 Task { await move() }
@@ -75,6 +83,74 @@ struct PhotoCleanupView: View {
         } footer: {
             FooterText(footerText(findings))
         }
+    }
+
+    @ViewBuilder
+    private func lookSections() -> some View {
+        if let looks {
+            let found = looks.findings
+            if !found.nearDuplicates.isEmpty {
+                Section {
+                    selectAll(found.duplicateExtras.map(\.id))
+                    ForEach(found.nearDuplicates) { group in
+                        Toggle(isOn: binding(for: group.extras.map(\.id))) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(similarTitle(group))
+                                Text("\(group.extras.count) extra, keeps \(group.kept.count)").font(.footnote)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("Near-duplicates: \(found.duplicateExtras.count)").foregroundStyle(Color.primary)
+                } footer: {
+                    FooterText("Photos taken within 10 minutes of each other that look the same. Each set keeps a favourite or edited photo, or else the sharpest.")
+                }
+            }
+            if !found.blurry.isEmpty {
+                Section {
+                    selectAll(found.blurry.map(\.id))
+                    ForEach(found.blurry) { photo in
+                        Toggle(isOn: binding(for: [photo.id])) {
+                            Text(photo.created.map { "Blurry photo, " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "Blurry photo")
+                        }
+                    }
+                } header: {
+                    Text("Blurry shots: \(found.blurry.count)").foregroundStyle(Color.primary)
+                } footer: {
+                    FooterText("Homebase keeps at least one photo from each moment, even when they are all blurred.")
+                }
+            }
+            Section {
+                Text(looks.summary.text)
+            }
+        } else if let looksFailure {
+            Section {
+                Text("Couldn't look for near-duplicates and blurry shots. \(looksFailure)")
+            }
+        } else {
+            Section {
+                if looked.total > 0 {
+                    ProgressView(value: Double(looked.done), total: Double(looked.total)) {
+                        Text("Looking for near-duplicates and blurry shots")
+                    } currentValueLabel: {
+                        Text("\(looked.done) of \(looked.total) photos taken close together")
+                    }
+                } else {
+                    HStack(spacing: 12) {
+                        ProgressView()
+                        Text("Looking for near-duplicates and blurry shots")
+                    }
+                }
+            } footer: {
+                FooterText("This runs while Clean up is open, on this device.")
+            }
+        }
+    }
+
+    private func similarTitle(_ group: SimilarShots) -> String {
+        let date = (group.kept + group.extras).compactMap(\.created).min()
+        let size = group.kept.count + group.extras.count
+        return "\(size) similar photos" + (date.map { ", " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "")
     }
 
     private func selectAll(_ ids: [String]) -> some View {
@@ -102,8 +178,8 @@ struct PhotoCleanupView: View {
         var lines: [String] = []
         if !canMove { lines.append("Set Photos to Read and write to move photos.") }
         lines.append("Photos asks before anything moves. You can get them back from Recently Deleted in Photos.")
-        if findings.skippedInICloud > 0 {
-            let count = findings.skippedInICloud
+        if findings.skippedInICloud + (looks?.skippedInICloud ?? 0) > 0 {
+            let count = findings.skippedInICloud + (looks?.skippedInICloud ?? 0)
             lines.append("\(count) \(count == 1 ? "photo is" : "photos are") only in iCloud, so Homebase left \(count == 1 ? "it" : "them") out.")
         }
         if model.photos.access == .limited {
@@ -119,15 +195,39 @@ struct PhotoCleanupView: View {
         } catch {
             failure = error.localizedDescription
         }
-        // Drop choices for photos that are gone.
-        let offered = Set((findings?.oldScreenshots ?? []).map(\.id) + (findings?.burstExtras ?? []).map(\.id))
+        dropChoicesForGonePhotos()
+    }
+
+    /// Near-duplicates and blur. Run once per visit: after a move, photos that are gone are dropped
+    /// rather than scanning again.
+    private func scanLooks() async {
+        do {
+            looks = try await model.photos.scanLooks { done, total in
+                Task { @MainActor in looked = (done, total) }
+            }
+            looksFailure = nil
+        } catch is CancellationError {
+            return
+        } catch {
+            looksFailure = error.localizedDescription
+        }
+    }
+
+    private func dropChoicesForGonePhotos() {
+        var offered = Set((findings?.oldScreenshots ?? []).map(\.id) + (findings?.burstExtras ?? []).map(\.id))
+        offered.formUnion(looks?.findings.offeredIDs ?? [])
         chosen.formIntersection(offered)
     }
 
     private func move() async {
         moving = true
-        result = await model.movePhotosToRecentlyDeleted(Array(chosen))
+        let asked = Array(chosen)
+        result = await model.movePhotosToRecentlyDeleted(asked)
         moving = false
+        if let current = looks {
+            let gone = Set(asked).subtracting(model.photos.existing(asked))
+            looks?.findings = current.findings.removing(gone)
+        }
         await scan()
     }
 }
