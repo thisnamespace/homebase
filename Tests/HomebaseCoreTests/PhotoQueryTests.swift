@@ -193,7 +193,7 @@ struct PhotoQueryTests {
             p-1, 2027-03-13, screenshot, favourite
             p-2, 2027-03-14, dog, beach
             p-3, no date
-            Homebase doesn't search the text in photos for a brain, so it left out: anything.
+            Inglenook doesn't search the text in photos for a brain, so it left out: anything.
             """)
         #expect(PhotoFindReply.text([], query: parse("dog")) == "Found no photos.")
         #expect(PhotoFindReply.text([], query: parse("dog near Westbay")) == "Found no photos.\nInglenook doesn't look up places.")

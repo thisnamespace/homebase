@@ -34,7 +34,7 @@ public struct Handover: Sendable, Equatable {
 
         var parts: [String] = []
         parts.append("""
-        I'm continuing a conversation from Homebase, my family's calendar app. Please answer here. \
+        I'm continuing a conversation from Inglenook, my family's calendar app. Please answer here. \
         Use British English and keep it brief. Only use facts from the context below; if something \
         is missing, say so.
         """)
@@ -77,10 +77,10 @@ public struct Handover: Sendable, Equatable {
             return "- \(tool.id): \(tool.summary). Arguments: \(args)"
         }.joined(separator: "\n")
         return """
-        If you suggest changes, I'll paste your answer back into Homebase and confirm each one myself. \
+        If you suggest changes, I'll paste your answer back into Inglenook and confirm each one myself. \
         After your answer, add one JSON block like this, and leave it out if there's nothing to change:
         {"actions": [{"tool": "an id from the list", "arguments": {"name": "value"}}], "memories": ["a fact to remember"]}
-        Changes Homebase can make:
+        Changes Inglenook can make:
         \(toolLines)
         """
     }
