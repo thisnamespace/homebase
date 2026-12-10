@@ -26,13 +26,24 @@ public enum AccessLevel: String, Codable, Sendable, CaseIterable, Comparable {
 }
 
 /// How much of a source a cloud brain may see. The on-device brain sees whatever Homebase can read.
-public enum CloudVisibility: String, Codable, Sendable, CaseIterable {
+public enum CloudVisibility: String, Codable, Sendable, CaseIterable, Comparable {
     /// The cloud brain never sees this source.
     case none
     /// Titles and times only, no notes, bodies, attendees or locations.
+    /// For Photos: dates, counts and labels, never pixels, places or text found in a photo.
     case summary
     /// Everything Homebase can read from the source.
     case full
+
+    private var rank: Int {
+        switch self {
+        case .none: 0
+        case .summary: 1
+        case .full: 2
+        }
+    }
+
+    public static func < (lhs: CloudVisibility, rhs: CloudVisibility) -> Bool { lhs.rank < rhs.rank }
 
     public var label: String {
         switch self {
@@ -67,15 +78,23 @@ public struct AccessPolicy: Codable, Sendable, Hashable {
         self.grants = grants
     }
 
+    /// The grant as it applies. The caps are applied here as well as in `set`, so a vault
+    /// saved before a cap existed can't get round it.
     public func grant(for connector: ConnectorID) -> Grant {
-        grants[connector] ?? .off
+        Self.capped(grants[connector] ?? .off, for: connector)
     }
 
     public mutating func set(_ grant: Grant, for connector: ConnectorID) {
+        grants[connector] = Self.capped(grant, for: connector)
+    }
+
+    private static func capped(_ grant: Grant, for connector: ConnectorID) -> Grant {
         var grant = grant
         // A source Homebase cannot read can't be shown to a cloud brain either.
         if grant.access == .off { grant.cloudVisibility = .none }
-        grants[connector] = grant
+        // Some sources never reach a cloud brain in full, whatever the user picks.
+        grant.cloudVisibility = min(grant.cloudVisibility, ConnectorManifest.manifest(for: connector).maxCloudVisibility)
+        return grant
     }
 
     public func allows(_ effect: ToolEffect, on connector: ConnectorID) -> Bool {
