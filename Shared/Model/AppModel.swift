@@ -199,6 +199,25 @@ final class AppModel {
         return EventDraft(title: "", start: start, end: start.addingTimeInterval(3600))
     }
 
+    // MARK: Capture: dates from a letter, screenshot or text you hand over
+
+    var captureOn: Bool { vault.policy.allows(.read, on: .capture) }
+
+    /// Reads dates out of captured text. Nothing is kept: the drafts live in the sheet (rule 6).
+    func captureDrafts(from text: String) -> [CaptureDraft] {
+        CaptureReader.read(text, people: vault.people, now: Date(), calendar: .current, detect: CaptureDetector.dates)
+    }
+
+    /// Your Add tap on the Capture sheet is the confirm a capture always needs (rule 4).
+    /// The grant is checked here, as `confirm` does for anything waiting.
+    func addCaptured(_ draft: CaptureDraft) async -> (message: String, added: Bool) {
+        let action = draft.action
+        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .capture) {
+            return (reason, false)
+        }
+        do { return (try await perform(action).message, true) } catch { return (error.localizedDescription, false) }
+    }
+
     // MARK: Reminders and chores by hand, with no brain
 
     var remindersOn: Bool { vault.policy.allows(.read, on: .reminders) }

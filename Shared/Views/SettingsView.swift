@@ -236,7 +236,7 @@ struct ConnectorView: View {
                         next.access = access
                         Task { await model.setGrant(next, for: manifest.id) }
                     })) {
-                    ForEach(AccessLevel.allCases, id: \.self) { Text($0.label).tag($0) }
+                    ForEach(manifest.accessChoices, id: \.self) { Text($0.label).tag($0) }
                 }
                 .disabled(!ready)
             } footer: {
@@ -272,6 +272,12 @@ struct ConnectorView: View {
                     Text("When the brain proposes a change")
                 } footer: {
                     FooterText("Allow and tell me makes the change, then shows it in Ask with Undo for 5 minutes. It applies to Apple's on-device model unless you let cloud brains too. Deletes, anything from an email, skills and AI apps on a Mac always wait for you.")
+                }
+            }
+
+            if manifest.id == .capture {
+                Section {
+                    FooterText("When it's on, Capture is a button at the top of Today. Paste text, choose a photo or drop something on it, and Homebase proposes the events and reminders it finds. Each waits for your tap, and adding them needs Calendars or Reminders set to read and write.")
                 }
             }
 
