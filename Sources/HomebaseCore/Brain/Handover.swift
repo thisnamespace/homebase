@@ -47,7 +47,13 @@ public struct Handover: Sendable, Equatable {
             parts.append("Our conversation so far:\n" + said.joined(separator: "\n"))
         }
 
-        parts.append("My question:\n" + question.trimmingCharacters(in: .whitespacesAndNewlines))
+        // Once Homebase has answered, the question is already the last thing I said above.
+        let question = question.trimmingCharacters(in: .whitespacesAndNewlines)
+        if turns.last(where: { $0.role == .user })?.text == question {
+            parts.append("Please carry on from my last question above.")
+        } else {
+            parts.append("My question:\n" + question)
+        }
 
         let lines = PromptBuilder.lines(visible)
         parts.append("Context from Homebase (only what I share with cloud AI):\n"

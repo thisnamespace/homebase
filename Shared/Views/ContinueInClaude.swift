@@ -87,9 +87,10 @@ struct HandoverPreview: View {
                     FooterText("Nothing leaves until you tap Share and choose the Claude app. Claude answers there, on your own Claude account. The Sent log notes where it went and which sources, never the text.")
                 }
                 Section("What will be shared") {
+                    // Not selectable: a copy from here would leave no line in the Sent log. The share
+                    // sheet's Copy is logged.
                     Text(handover.text)
                         .font(.callout)
-                        .textSelection(.enabled)
                 }
             }
             .navigationTitle("Continue in Claude")

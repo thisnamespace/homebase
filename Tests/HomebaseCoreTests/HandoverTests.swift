@@ -85,7 +85,18 @@ struct HandoverTests {
         let handover = Handover.make(question: "And Saturday?", conversation: conversation,
                                      context: [], policy: policy)
         #expect(handover.text.contains("Homebase: Ella, on Tuesday"))
+        #expect(handover.text.contains("My question:\nAnd Saturday?"))
         #expect(handover.includesAnswers)
+    }
+
+    @Test func anAnsweredQuestionIsNotAskedTwice() {
+        let policy = policy()
+        var conversation = Conversation()
+        conversation.record(question: "Who has swimming?", reply: "Ella, on Tuesday", brain: .claude, policy: policy)
+        let handover = Handover.make(question: "Who has swimming?", conversation: conversation,
+                                     context: [], policy: policy)
+        #expect(handover.text.components(separatedBy: "Who has swimming?").count == 2)
+        #expect(handover.text.contains("carry on from my last question"))
     }
 
     @Test func answersFromBeforeTheSettingsChangedAreLeftOut() {
