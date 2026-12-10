@@ -14,6 +14,19 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
     public let summary: String
     /// Argument names and what they hold, shown to the brain in its instructions.
     public let arguments: [String: String]
+    /// Always waits for the user's Confirm tap, even with "Ask before every change" off,
+    /// and whichever brain or AI app proposed it. For deletes that are hard to undo.
+    public let alwaysConfirm: Bool
+
+    init(id: String, connector: ConnectorID, effect: ToolEffect, summary: String,
+         arguments: [String: String], alwaysConfirm: Bool = false) {
+        self.id = id
+        self.connector = connector
+        self.effect = effect
+        self.summary = summary
+        self.arguments = arguments
+        self.alwaysConfirm = alwaysConfirm
+    }
 
     public static let all: [ToolDescriptor] = [
         ToolDescriptor(id: "calendar.create", connector: .calendar, effect: .write,
@@ -28,7 +41,16 @@ public struct ToolDescriptor: Sendable, Hashable, Identifiable {
         ToolDescriptor(id: "reminders.complete", connector: .reminders, effect: .write,
                        summary: "Tick off a reminder", arguments: ["reminderID": "id from the context"]),
         ToolDescriptor(id: "memory.save", connector: .memory, effect: .write,
-                       summary: "Remember a fact or preference", arguments: ["text": "one sentence"])
+                       summary: "Remember a fact or preference", arguments: ["text": "one sentence"]),
+        // Answers with photo ids, dates and labels only: never pixels, places or text found in a photo.
+        ToolDescriptor(id: "photos.find", connector: .photos, effect: .read,
+                       summary: "Find photos by date, type or label",
+                       arguments: ["query": "words such as \"screenshots last week\" or \"dog\""]),
+        // iOS shows its own alert as well, and the photos go to Recently Deleted.
+        ToolDescriptor(id: "photos.delete", connector: .photos, effect: .write,
+                       summary: "Move photos to Recently Deleted",
+                       arguments: ["photoIDs": "comma-separated photo ids from photos.find"],
+                       alwaysConfirm: true)
     ]
 
     public static func descriptor(_ id: String) -> ToolDescriptor? {
@@ -90,7 +112,7 @@ public enum ActionValidator {
         }
         // Anything that came from an email waits for a tap, from every brain and the Mac connector.
         if action.fromMail { return .needsConfirmation }
-        if tool.effect == .write && policy.grant(for: tool.connector).confirmWrites {
+        if tool.alwaysConfirm || (tool.effect == .write && policy.grant(for: tool.connector).confirmWrites) {
             return .needsConfirmation
         }
         return .run

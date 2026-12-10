@@ -24,8 +24,9 @@ Working title. Status: builds in CI for all three with Xcode 27, and its tests r
 - Shows a Board: today and tomorrow in large type, one card per family member, clashes and reminders. On iPad it can keep the screen on.
 - On the Mac, lets AI apps such as Claude Desktop use Homebase as a connector (off by default, see below).
 - Gives a morning briefing as a notification and a home screen widget, worked out by plain code on the device. No AI and no push server.
-- Works with Siri: "What's on today in Homebase", "What's left to do in Homebase", "Add a family event in Homebase" and "Add a chore in Homebase". The app's name has to be in the phrase.
+- Works with Siri: "Talk to Homebase", "What's on today in Homebase", "What's left to do in Homebase", "Add a family event in Homebase" and "Add a chore in Homebase". The app's name has to be in the phrase.
 - Listens in Ask: tap the mic and speak. Speech is turned into text on the device, and Homebase refuses rather than send your voice to Apple's servers. It can read answers aloud with the device's own voice (Settings, Brain).
+- Hands-free on iPhone: when you speak in Ask, a pause sends what you said, the answer is read aloud, and Homebase listens again. Tap the mic to stop. It stops by itself after 8 seconds of silence, when Homebase locks, and when you leave the app. "Talk to Homebase" opens Homebase, unlocks it with Face ID and starts listening.
 
 ## Which phones
 
@@ -49,11 +50,13 @@ Every source starts switched off. For each one you choose what Homebase may do (
 | Calendars | Events from every account on the device | Events you confirm | Nothing. iOS syncs your calendars as it does today |
 | Reminders | Open reminders, those ticked off today, and lists | Reminders you add, change, tick off or delete on the To do tab, and those the brain proposes and you confirm | Nothing. A list you share in Apple's Reminders app reaches the family through iCloud, as it does today |
 | Memory | Facts saved in Homebase | Facts you or the brain add | Nothing |
+| Photos (planned, can't be switched on yet) | Dates, places, types and small previews of photos on this device, to find duplicates and blurry shots and to look photos up. Photos only in iCloud are not downloaded | Moves photos you confirm to Recently Deleted (iOS asks too), favourites, and albums you name. A delete always waits for your tap, whatever "Ask before every change" says | Nothing. A cloud brain or AI app gets dates, counts and labels at most, never the photos, places or text in them. Nothing about your photos is kept |
 | Microphone (iPhone and iPad) | Your voice, only after you tap the mic in Ask and until you tap it again | Nothing: the text goes into the question box for you to check | Nothing. On iOS 26 and later, iOS may first need Apple's speech model for your language. Homebase asks before iOS downloads it; no audio or text is sent |
 | On-device brain | Your question, the conversation so far, and what Homebase can read | Nothing | Nothing |
 | Cloud brain (Claude, ChatGPT, Gemini) | Your question, the conversation so far, and only the sources you share with it | Nothing | To that provider's API, with your key. Each send is listed in Settings, Sent log, without its contents |
 | Ollama | As above | Nothing | To the address you type, on your home network |
 | AI apps on your Mac (connector) | Only the sources you share with cloud brains, at the same level | Nothing directly: every proposal waits for you | To the AI app on your Mac, which may send it to its provider. Each read is listed in the Sent log |
+| Google sign-in for Gmail (not in the app yet) | Nothing from mail | The refresh token, into the vault | Only while Gmail is on: the sign-in page at `accounts.google.com`, in Apple's sign-in sheet; the sign-in code, PKCE verifier and tokens to `oauth2.googleapis.com`. Signing out asks `oauth2.googleapis.com` to revoke the token |
 
 Gmail, Photos, Home Assistant and Family sharing are listed in the app as planned and can't be switched on yet.
 

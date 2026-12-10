@@ -11,6 +11,8 @@ final class IntentInbox {
     var pendingPhrase: String?
     /// From "Add a chore in Homebase": a title for the reminder form, which you check and save.
     var pendingChore: String?
+    /// From "Talk to Homebase": Ask starts a hands-free conversation once Homebase is unlocked.
+    var startTalking = false
 }
 
 /// "Add a family event in Homebase". Siri asks for the event, then opens Homebase. The app
@@ -28,6 +30,22 @@ struct AddFamilyEventIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         IntentInbox.shared.pendingPhrase = phrase
+        return .result()
+    }
+}
+
+/// "Talk to Homebase". Opens Homebase, which unlocks with Face ID and starts listening on Ask.
+/// You speak, it answers aloud, then listens again. Siri hands nothing over: the conversation,
+/// the brain and the vault stay in the app (rule 10).
+struct TalkIntent: AppIntent {
+    static let title: LocalizedStringResource = "Talk to Homebase"
+    static let description = IntentDescription(
+        "Opens Homebase and starts a spoken conversation with your assistant.")
+    static let openAppWhenRun = true
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        IntentInbox.shared.startTalking = true
         return .result()
     }
 }
@@ -95,6 +113,14 @@ struct LeftToDoIntent: AppIntent {
 /// The phrases work as soon as the app is installed. The app's name has to be in each one.
 struct HomebaseShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
+        AppShortcut(
+            intent: TalkIntent(),
+            phrases: [
+                "Talk to \(.applicationName)",
+                "Start a conversation with \(.applicationName)"
+            ],
+            shortTitle: "Talk",
+            systemImageName: "waveform")
         AppShortcut(
             intent: TodayBriefingIntent(),
             phrases: [

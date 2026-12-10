@@ -24,9 +24,22 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
     /// True when the user supplies the host (Home Assistant on their own network).
     public let userSuppliedHost: Bool
     public let status: Status
-    /// The most a cloud brain or an AI app on the Mac may ever see of this source, whatever the
-    /// user's grant says. Gmail is Nothing: no mail leaves the device for a brain.
-    public var cloudCeiling: CloudVisibility = .full
+    /// The most a cloud brain, or an AI app through the Mac connector, may ever see of this source.
+    /// `AccessPolicy` holds every grant to it, whatever the user picks. Gmail is Nothing: no mail
+    /// leaves the device for a brain.
+    public let maxCloudVisibility: CloudVisibility
+
+    init(id: ConnectorID, name: String, reads: String, writes: String, hosts: [String],
+         userSuppliedHost: Bool, status: Status, maxCloudVisibility: CloudVisibility = .full) {
+        self.id = id
+        self.name = name
+        self.reads = reads
+        self.writes = writes
+        self.hosts = hosts
+        self.userSuppliedHost = userSuppliedHost
+        self.status = status
+        self.maxCloudVisibility = maxCloudVisibility
+    }
 
     public static let all: [ConnectorManifest] = [
         ConnectorManifest(
@@ -46,15 +59,17 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready),
         ConnectorManifest(
             id: .photos, name: "Photos",
-            reads: "Photo metadata and pixels, to find duplicates and blurry shots",
-            writes: "Deletes you confirm in the iOS dialog",
-            hosts: [], userSuppliedHost: false, status: .planned),
+            reads: "Dates, places, types and small previews of photos on this device, to find duplicates and blurry shots and to look photos up. Photos only in iCloud are not downloaded.",
+            writes: "Moves photos you confirm to Recently Deleted (iOS asks too), favourites, and albums you name.",
+            // Read on the device with PhotoKit and Vision, so no host. A cloud brain gets dates, counts
+            // and labels at most: never pixels, places or text found in a photo. No Private Cloud Compute.
+            hosts: [], userSuppliedHost: false, status: .planned, maxCloudVisibility: .summary),
         ConnectorManifest(
             id: .gmail, name: "Gmail",
             reads: "Messages matching a search over the last 30 days",
             writes: "Archive and label, in batches you approve",
             hosts: ["gmail.googleapis.com", "oauth2.googleapis.com", "accounts.google.com"],
-            userSuppliedHost: false, status: .planned, cloudCeiling: .none),
+            userSuppliedHost: false, status: .planned, maxCloudVisibility: .none),
         ConnectorManifest(
             id: .homeAssistant, name: "Home Assistant",
             reads: "Entity states you pick",

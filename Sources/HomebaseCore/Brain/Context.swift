@@ -7,7 +7,8 @@ public struct ContextItem: Codable, Sendable, Hashable, Identifiable {
     public var title: String
     /// A readable time, such as "Tue 9 Dec 17:00 to 18:00".
     public var when: String?
-    /// Notes, location, attendees, person tag. Dropped for `.summary`.
+    /// Notes, location, attendees, person tag. For a photo, its place and any text found in it.
+    /// Dropped for `.summary`.
     public var detail: String?
 
     public init(id: String, source: ConnectorID, title: String, when: String? = nil, detail: String? = nil) {

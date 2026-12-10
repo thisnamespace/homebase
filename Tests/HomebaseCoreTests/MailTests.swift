@@ -88,7 +88,7 @@ struct MailTests {
         let manifest = ConnectorManifest.manifest(for: .gmail)
         #expect(Vault.fresh.policy.grant(for: .gmail) == .off)
         #expect(manifest.status == .planned)
-        #expect(manifest.cloudCeiling == CloudVisibility.none)
+        #expect(manifest.maxCloudVisibility == CloudVisibility.none)
     }
 
     @Test func mailNeverReachesCloudBrains() {
