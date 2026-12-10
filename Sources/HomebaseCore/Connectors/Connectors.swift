@@ -24,6 +24,9 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
     /// True when the user supplies the host (Home Assistant on their own network).
     public let userSuppliedHost: Bool
     public let status: Status
+    /// The most a cloud brain or an AI app on the Mac may ever see of this source, whatever the
+    /// user's grant says. Gmail is Nothing: no mail leaves the device for a brain.
+    public var cloudCeiling: CloudVisibility = .full
 
     public static let all: [ConnectorManifest] = [
         ConnectorManifest(
@@ -51,7 +54,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             reads: "Messages matching a search over the last 30 days",
             writes: "Archive and label, in batches you approve",
             hosts: ["gmail.googleapis.com", "oauth2.googleapis.com", "accounts.google.com"],
-            userSuppliedHost: false, status: .planned),
+            userSuppliedHost: false, status: .planned, cloudCeiling: .none),
         ConnectorManifest(
             id: .homeAssistant, name: "Home Assistant",
             reads: "Entity states you pick",

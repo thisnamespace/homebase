@@ -26,13 +26,23 @@ public enum AccessLevel: String, Codable, Sendable, CaseIterable, Comparable {
 }
 
 /// How much of a source a cloud brain may see. The on-device brain sees whatever Homebase can read.
-public enum CloudVisibility: String, Codable, Sendable, CaseIterable {
+public enum CloudVisibility: String, Codable, Sendable, CaseIterable, Comparable {
     /// The cloud brain never sees this source.
     case none
     /// Titles and times only, no notes, bodies, attendees or locations.
     case summary
     /// Everything Homebase can read from the source.
     case full
+
+    private var rank: Int {
+        switch self {
+        case .none: 0
+        case .summary: 1
+        case .full: 2
+        }
+    }
+
+    public static func < (lhs: CloudVisibility, rhs: CloudVisibility) -> Bool { lhs.rank < rhs.rank }
 
     public var label: String {
         switch self {
@@ -67,14 +77,19 @@ public struct AccessPolicy: Codable, Sendable, Hashable {
         self.grants = grants
     }
 
+    /// The grant as it applies. Cloud visibility never goes above the source's ceiling, even in a
+    /// vault saved before the ceiling existed.
     public func grant(for connector: ConnectorID) -> Grant {
-        grants[connector] ?? .off
+        var grant = grants[connector] ?? .off
+        grant.cloudVisibility = min(grant.cloudVisibility, ConnectorManifest.manifest(for: connector).cloudCeiling)
+        return grant
     }
 
     public mutating func set(_ grant: Grant, for connector: ConnectorID) {
         var grant = grant
         // A source Homebase cannot read can't be shown to a cloud brain either.
         if grant.access == .off { grant.cloudVisibility = .none }
+        grant.cloudVisibility = min(grant.cloudVisibility, ConnectorManifest.manifest(for: connector).cloudCeiling)
         grants[connector] = grant
     }
 
