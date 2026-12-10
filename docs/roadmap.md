@@ -65,6 +65,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 - [ ] **2.4 Capture from anywhere.** **Waiting on Michael**, design first. Branch `docs/plan-capture`, then `feat/capture`.
   - The idea: share a screenshot, a photo of a school letter, some text or a link to Homebase, and it proposes events and reminders for you to confirm.
   - The hard part: a share extension can't open the vault, and rule 10 allows nothing else outside it. Write `docs/plans/capture.md` first. It should answer how the item reaches the app (held in memory and handed over as the app opens, or a rule change for one short-lived encrypted file), and read text from images on the device with Vision. Ask Michael before building.
+  - Plan in review: `docs/plans/capture.md`, pull request #23. It has 7 decisions for Michael.
 - [ ] **2.5 Mail-style event rows and the Confirm / Skip control from the mockups.** **Waiting on Michael**: offered on 8 Dec, not agreed. Branch `feat/mail-style-rows`.
 
 ## 3. Photos and clean-up
