@@ -73,7 +73,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
   - Fixed limits, now part of rule 4 in `AGENTS.md`: deletes, anything that leaves the house (messages, emails, invites, Shortcuts), anything from an email, and anything from an AI app on the Mac always wait for a tap. "Allow and tell me" applies to Apple's on-device brain; cloud brains get their own choice.
   - An older vault's switch carries over: on becomes Ask each time, off becomes Allow and tell me for the on-device brain only.
   - Done when tests cover each fixed limit, the carry-over, and that no brain can lift a limit.
-- [ ] **2.7 Act for me with a tap.** **Ready** once 2.6 is merged. Agreed with Michael on 10 Dec 2026. Branch `feat/act-for-me`.
+- [x] **2.7 Act for me with a tap.** **In review**, #33. Agreed with Michael on 10 Dec 2026. Branch `feat/act-for-me`.
   - New sources, each off by default: Messages and Mail (iOS's compose sheets, filled in by Homebase, sent only when the user taps Send), event invites (share the event), and Shortcuts (opens a Shortcut from a list the user approved in Homebase). No new hosts: iOS sends messages and email as it does now.
   - Every one of these always waits for a tap (rule 4).
 - [ ] **2.8 Continue in Claude.** **Waiting on Michael** to confirm. Branch `feat/continue-in-claude`.
