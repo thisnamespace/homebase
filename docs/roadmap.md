@@ -33,6 +33,20 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 | #14 | Handoff to Claude in Xcode, and the three research plans |
 | #15 | Info.plist for signed UI test builds |
 | #16 | Mic in Ask with on-device speech, answers read aloud, Siri "What's left to do" and "Add a chore" |
+| #17, #20 | Conversation in Ask; hands-free voice and "Talk to Homebase" |
+| #19 | Footer and header contrast for the accessibility audit (33 findings to 27) |
+| #21, #27, #31, #42, #43 | Photos: rules, clean-up of screenshots and bursts, near-duplicates and blur, look-up, sharing without location |
+| #22, #25, #35 | Email core: rules, Google sign-in requests with PKCE, dates and sender checks |
+| #24, #37 | Nudges, scheduled while unlocked and from the background |
+| #26, #29 | Approval choices per action, and the fixed limits in rule 4 |
+| #28 | The design system, copied from Michael's design page |
+| #30 | TestFlight preparation: privacy manifests and `scripts/testflight.sh` |
+| #32 | Draft of the public page, `docs/page.md` |
+| #33 | Act for me: Messages, Mail, invites and Shortcuts, always with a tap |
+| #34, #36, #38 | Family core: model, encryption, rules |
+| #39 | Continue in Claude |
+| #40 | Calendar and reminder tidy-up |
+| #41, #44, #45 | Capture: in-app, with a brain, and from Shortcuts |
 
 ## 1. Finish what's in flight
 
@@ -55,14 +69,14 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
     3. Add the config from that screen to Claude Desktop's config, then restart Claude Desktop. This briefly drops the cloud session's link to the Mac.
     4. In Homebase on the Mac, switch on "Let AI apps on this Mac use Homebase". Set Calendars and Reminders to read, and give cloud brains at least titles and times.
   - Done when: "What's on this week?" in Claude Desktop answers from Homebase; "Add dentist Thursday at 9 for Sam" lands under "Waiting for you" and not in the calendar; the Sent log lists each read. The README's connector section records the result and the versions used.
-- [x] **2.2 Nudges, scheduled while unlocked.** **In review**, #24. Agreed with Michael on 10 Dec: a new clash, chores overdue (one nudge each morning), and a birthday in the next 3 days with nothing else planned that day, each with its own switch and all off by default. Branch `feat/nudges`.
+- [x] **2.2 Nudges, scheduled while unlocked.** **Done**, #24. Agreed with Michael on 10 Dec: a new clash, chores overdue (one nudge each morning), and a birthday in the next 3 days with nothing else planned that day, each with its own switch and all off by default. Branch `feat/nudges`.
   - Rules in HomebaseCore (`NudgeBuilder`): which nudges are due, worded at the briefing level. At Counts only no title or name appears. Tests for each kind, the wording at each level, and no repeat of a nudge already sent.
   - App: schedule them at each refresh, as `BriefingScheduler` does for the morning briefing. A switch per kind in Settings.
   - The vault's key needs Face ID, so nothing here may run with the vault closed.
-- [x] **2.3 Nudges from the background.** **In review**, #37. Branch `feat/nudges-background`. Hashed keys of the clashes seen sit in `LockScreenSettings`, only while the briefing and new-clash nudges are on: a decision for Michael in the pull request.
+- [x] **2.3 Nudges from the background.** **Done**, #37. Branch `feat/nudges-background`. Hashed keys of the clashes seen sit in `LockScreenSettings`, only while the briefing and new-clash nudges are on: a decision for Michael in the pull request.
   - A `BGAppRefreshTask` that reads only EventKit and `LockScreenSettings`, as the widget does, to catch a clash added while Homebase hasn't been opened. It can't open the vault, run skills or ask a brain.
   - Done when a clash added in Apple's Calendar produces a nudge without opening Homebase, at the briefing level. iOS decides when background tasks run, so the pull request says how it was tested.
-- [ ] **2.4 Capture from anywhere.** Steps 1 and 2 (core rules, in-app capture): #41, merged. Step 3 (brains): #44, merged. Step 4 (Shortcuts action, "Read this in Homebase"): #45, **In review**. Step 5 to come. Built with the plan's recommended answers; Michael to confirm. Branch `docs/plan-capture`, then `feat/capture`.
+- [ ] **2.4 Capture from anywhere.** Steps 1 to 4 **Done**: core rules and in-app capture (#41), brains (#44), the "Read this in Homebase" Shortcuts action (#45). Step 5, the share extension, is **Waiting on Michael**: it needs rule 10 changed. Step 5 to come. Built with the plan's recommended answers; Michael to confirm. Branch `docs/plan-capture`, then `feat/capture`.
   - The idea: share a screenshot, a photo of a school letter, some text or a link to Homebase, and it proposes events and reminders for you to confirm.
   - The hard part: a share extension can't open the vault, and rule 10 allows nothing else outside it. Write `docs/plans/capture.md` first. It should answer how the item reaches the app (held in memory and handed over as the app opens, or a rule change for one short-lived encrypted file), and read text from images on the device with Vision. Ask Michael before building.
   - Plan in review: `docs/plans/capture.md`, pull request #23. It has 7 decisions for Michael.
@@ -73,10 +87,10 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
   - Fixed limits, now part of rule 4 in `AGENTS.md`: deletes, anything that leaves the house (messages, emails, invites, Shortcuts), anything from an email, and anything from an AI app on the Mac always wait for a tap. "Allow and tell me" applies to Apple's on-device brain; cloud brains get their own choice.
   - An older vault's switch carries over: on becomes Ask each time, off becomes Allow and tell me for the on-device brain only.
   - Done when tests cover each fixed limit, the carry-over, and that no brain can lift a limit.
-- [x] **2.7 Act for me with a tap.** **In review**, #33. Agreed with Michael on 10 Dec 2026. Branch `feat/act-for-me`.
+- [x] **2.7 Act for me with a tap.** **Done**, #33. Agreed with Michael on 10 Dec 2026. Branch `feat/act-for-me`.
   - New sources, each off by default: Messages and Mail (iOS's compose sheets, filled in by Homebase, sent only when the user taps Send), event invites (share the event), and Shortcuts (opens a Shortcut from a list the user approved in Homebase). No new hosts: iOS sends messages and email as it does now.
   - Every one of these always waits for a tap (rule 4).
-- [x] **2.8 Continue in Claude.** #39, **In review**. Branch `feat/continue-in-claude`.
+- [x] **2.8 Continue in Claude.** #39, **Done**. Branch `feat/continue-in-claude`.
   - Michael wants Claude on his subscription, not an API key. Anthropic doesn't let other apps sign in with a Claude subscription, so on the iPhone the route is a hand-over: a button in Ask shares the question, the conversation and the context allowed for cloud brains into the Claude app, which answers there. On the Mac the route is the connector (2.1).
   - What Claude proposes comes back only if the user pastes it into Homebase, where it becomes a proposal like any other.
 
@@ -85,19 +99,19 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 Plan: `docs/plans/photos-and-cleanup.md`. **Agreed**: Michael accepted all 9 recommendations on 10 Dec 2026. Each step below is one pull request, in order. Branch names `feat/photos-1-rules` and so on.
 
 - [x] 3.1 Core rules: manifest text, deletes always confirmed, Photos capped at summary for cloud brains, `photos.find` and `photos.delete` tools. #21, **Done**.
-- [x] 3.2 Screenshots and bursts. #27, **In review**.
-- [x] 3.3 Near-duplicates and blur. Measure scan time on Michael's phone and put the number in the pull request. #31, **In review**.
-- [x] 3.4 Look up by date, place, type, text and labels. #42, **In review**.
-- [x] 3.5 Share, with location removed by default. #43, **In review**.
-- [x] 3.6 Calendar and reminder clean-up: duplicate events, stale calendars, old completed reminders, empty lists. Find out on the phone whether iOS lets an app delete a subscribed calendar. #40, **In review**.
+- [x] 3.2 Screenshots and bursts. #27, **Done**.
+- [x] 3.3 Near-duplicates and blur. Measure scan time on Michael's phone and put the number in the pull request. #31, **Done**.
+- [x] 3.4 Look up by date, place, type, text and labels. #42, **Done**.
+- [x] 3.5 Share, with location removed by default. #43, **Done**.
+- [x] 3.6 Calendar and reminder clean-up: duplicate events, stale calendars, old completed reminders, empty lists. Find out on the phone whether iOS lets an app delete a subscribed calendar. #40, **Done**.
 
 ## 4. Email
 
 Plan: `docs/plans/email.md`. Its 7 decisions were agreed on 10 Dec 2026: all the recommendations. **Waiting on Michael** for him to create a Google Cloud project with an iOS OAuth client and the "Personal" audience. Steps 4.1 to 4.3 need no Google setup and can start once he has agreed the design. Branches `feat/mail-1-rules` and so on.
 
-- [x] 4.1 Core: mail types, and the rule that anything from an email always waits for a tap. #22, **In review**.
+- [x] 4.1 Core: mail types, and the rule that anything from an email always waits for a tap. #22, **Done**.
 - [x] 4.2 Core: PKCE and Google OAuth requests, all through `NetworkGuard`. #25, **Done**.
-- [x] 4.3 Core: finding dates, sender checks, the forged-sender test. #35, **In review**.
+- [x] 4.3 Core: finding dates, sender checks, the forged-sender test. #35, **Done**.
 - [ ] 4.4 On-device extraction with Apple's model behind `#available`. The model gets no tools.
 - [ ] 4.5 Clean-up: newsletter groups, archive in approved batches, one-click unsubscribe.
 - [ ] 4.6 Outlook through Microsoft Graph, if Michael chooses it.
@@ -107,9 +121,9 @@ Plan: `docs/plans/email.md`. Its 7 decisions were agreed on 10 Dec 2026: all the
 
 Plan: `docs/plans/family.md`. **Waiting on Michael** for its 8 decisions and for the paid Apple Developer Program: iCloud for this doesn't work with a free account. Branches `feat/family-1-model` and so on.
 
-- [x] 5.1 Family model (core). #34, **In review**. Uses the plan's recommended answers; Michael to confirm.
-- [x] 5.2 Family encryption (core), with test vectors. #36, **In review**. Uses the plan's recommended answers; Michael to confirm.
-- [x] 5.3 Rules (core). #38, **In review**. Uses the plan's recommended answers; Michael to confirm.
+- [x] 5.1 Family model (core). #34, **Done**. Uses the plan's recommended answers; Michael to confirm.
+- [x] 5.2 Family encryption (core), with test vectors. #36, **Done**. Uses the plan's recommended answers; Michael to confirm.
+- [x] 5.3 Rules (core). #38, **Done**. Uses the plan's recommended answers; Michael to confirm.
 - [ ] 5.4 Join a family, with the safety code. Needs two phones.
 - [ ] 5.5 Share person tags, chores and facts.
 - [ ] 5.6 "Please add this" requests between parents.
@@ -142,8 +156,8 @@ Since then, To do and voice have shipped on iPhone, so version 1 on Android is s
 
 ## Maintenance (any time, small)
 
-- [ ] **M1 Accessibility audit (issue #2).** **Ready**. Branch `fix/accessibility-audit`. 30 to 37 findings on iPad on Xcode 27, mostly Dynamic Type on unlabelled elements, and a few contrast findings in footers iOS draws. Fix what is Homebase's own, then make the audit blocking again in `ci.yml`. If what's left is drawn by iOS, list it in the issue and say so.
-- [ ] **M2 Dependabot #3 and #4.** **Ready**. `actions/checkout` 4 to 7, and `swift-crypto` 4.5.2 to 5.2.0. Merge `main` into each, run the tests, and note in the pull request anything the major version changes. Michael merges.
+- [ ] **M1 Accessibility audit (issue #2).** **Waiting on Michael**: #19 fixed Homebase's own footers and headers; 25 of the 27 findings left are iOS's iPad tab bar, and the last two need the accent colour from the design restyle. Branch `fix/accessibility-audit`. 30 to 37 findings on iPad on Xcode 27, mostly Dynamic Type on unlabelled elements, and a few contrast findings in footers iOS draws. Fix what is Homebase's own, then make the audit blocking again in `ci.yml`. If what's left is drawn by iOS, list it in the issue and say so.
+- [x] **M2 Dependabot #3 and #4.** **Done**: both merged on 10 Dec 2026, with swift-crypto 5.2.0 pinned. `actions/checkout` 4 to 7, and `swift-crypto` 4.5.2 to 5.2.0. Merge `main` into each, run the tests, and note in the pull request anything the major version changes. Michael merges.
 - [ ] **M3 Retire the handoff.** **Later**. When 1.1 to 2.1 are done, fold what's still useful from `docs/handoff.md` into `AGENTS.md` or the README, and delete it.
 
 ## Found along the way
