@@ -133,6 +133,20 @@ Run `Homebase` on an iPhone or iPad with iOS 18 or later, or `HomebaseMac` on ma
 
 CI stopped building with Xcode 26 on 8 Dec 2026, so that version is no longer checked.
 
+### Share it through TestFlight
+
+TestFlight needs a paid Apple Developer Program membership. Builds installed from TestFlight last 90 days, rather than 7 from Xcode with a free account.
+
+1. In Xcode, Settings, Accounts, sign in with the Apple Account that holds the membership. Then pick that team (not "Personal Team") for `Homebase` and `HomebaseWidget`, and run `scripts/setup-mac.sh` again.
+2. In [App Store Connect](https://appstoreconnect.apple.com), Apps, add a new iOS app with the bundle id `com.thisnamespace.homebase`. The name must be unique on the App Store; the name on the home screen stays Homebase.
+3. Run `scripts/testflight.sh`. It archives the app with a new build number and uploads it. `scripts/testflight.sh --no-upload` stops after signing, to check it.
+4. In App Store Connect, TestFlight, answer the export compliance question for the build, then add testers:
+   - Internal testers are people in your App Store Connect team. They get builds straight away.
+   - External testers, such as family, get an email or a public link. Apple reviews the first build before they can install it.
+5. Each tester installs Apple's TestFlight app and taps the invitation.
+
+Each phone keeps its own encrypted data. Installing from TestFlight over a build from Xcode starts Homebase afresh on that phone, because the signing team is different.
+
 Core tests run anywhere Swift 6 runs:
 
 ```sh

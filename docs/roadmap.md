@@ -67,7 +67,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
   - The hard part: a share extension can't open the vault, and rule 10 allows nothing else outside it. Write `docs/plans/capture.md` first. It should answer how the item reaches the app (held in memory and handed over as the app opens, or a rule change for one short-lived encrypted file), and read text from images on the device with Vision. Ask Michael before building.
   - Plan in review: `docs/plans/capture.md`, pull request #23. It has 7 decisions for Michael.
 - [ ] **2.5 Mail-style event rows and the Confirm / Skip control from the mockups.** **Waiting on Michael**: offered on 8 Dec, not agreed. Branch `feat/mail-style-rows`.
-- [ ] **2.6 Choose how each action is approved.** **Ready**. Agreed with Michael on 10 Dec 2026. Branch `feat/approvals`.
+- [x] **2.6 Choose how each action is approved.** #29, **Done**. Agreed with Michael on 10 Dec 2026. Branch `feat/approvals`.
   - Replace the single "Ask before every change" switch per source with a choice per kind of action: Ask each time (the default), Allow and tell me, or Never.
   - "Allow and tell me" runs the action, sends a notification and offers undo for a few minutes. Every such action is listed, as sends are in the Sent log.
   - Fixed limits, now part of rule 4 in `AGENTS.md`: deletes, anything that leaves the house (messages, emails, invites, Shortcuts), anything from an email, and anything from an AI app on the Mac always wait for a tap. "Allow and tell me" applies to Apple's on-device brain; cloud brains get their own choice.
@@ -118,7 +118,7 @@ Plan: `docs/plans/family.md`. **Waiting on Michael** for its 8 decisions and for
 
 ## 6. Ship it
 
-- [ ] **6.1 TestFlight.** **Waiting on Michael** (paid program). Archive, upload, invite the family. Add install steps to the README. This also ends the 7-day expiry of builds from Xcode.
+- [ ] **6.1 TestFlight.** **In progress**. Michael's paid membership is active (10 Dec 2026). `scripts/testflight.sh` archives and uploads; the README has the steps. Waiting on Michael to pick the paid team in Xcode, create the app in App Store Connect, answer export compliance, and invite the family. This also ends the 7-day expiry of builds from Xcode.
 - [ ] **6.2 The public page on thisnamespace.com.** **Waiting on Michael**. That site is a different repo, so this item is the text, written here as `docs/page.md` for him to place. Cover:
   - Why it was built: someone close was using a cloud assistant and couldn't tell where their data went. Don't name the person or the product.
   - How it works, and what it would do in a team.
