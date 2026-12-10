@@ -152,6 +152,9 @@ public enum Proposer: Sendable, Equatable {
     case skill
     /// An AI app using Homebase as a connector on the Mac. Always waits (rule 8).
     case macApp
+    /// A "please add this" request from another family member's phone. Always waits, reads
+    /// included: nothing from the family channel runs without the user's tap (rule 4).
+    case family
     /// Plain code reading something you pasted, picked or dropped on the Capture sheet. The text
     /// is someone else's words (a school letter, a screenshot), so every action waits for your tap.
     case capture
@@ -188,11 +191,12 @@ public enum ActionValidator {
         if tool.id == ShortcutLink.tool && policy.allowedShortcut(named: action.arguments["name"] ?? "") == nil {
             return .denied("Shortcuts may only run the Shortcuts on your list in Settings")
         }
-        // The fixed limits (rule 4). Anything from an email or a capture waits for a tap, reads included.
+        // The fixed limits (rule 4). Anything from an email, a capture or another family member's
+        // phone waits for a tap, reads included.
         if proposer == .capture && !policy.allows(.read, on: .capture) {
             return .denied("Capture is off")
         }
-        if action.fromMail || proposer == .capture { return .needsConfirmation }
+        if action.fromMail || proposer == .capture || proposer == .family { return .needsConfirmation }
         // Anything from a pasted answer waits too, reads included: no grant or choice lifts it.
         if proposer == .pastedAnswer { return .needsConfirmation }
         guard tool.effect == .write else { return .run }
@@ -200,7 +204,7 @@ public enum ActionValidator {
         // on the Mac, wait for a tap whatever the choice says.
         if !tool.mayRunWithoutAsking { return .needsConfirmation }
         switch proposer {
-        case .skill, .macApp, .capture, .pastedAnswer: return .needsConfirmation
+        case .skill, .macApp, .family, .capture, .pastedAnswer: return .needsConfirmation
         case .cloudBrain where !grant.cloudMayAct: return .needsConfirmation
         case .onDeviceBrain, .cloudBrain: break
         }
