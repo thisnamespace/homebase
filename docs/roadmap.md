@@ -48,7 +48,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 
 ## 2. Assistant basics
 
-- [ ] **2.1 Test the Mac connector end to end.** **Waiting on Michael** (his password and Claude Desktop's config). Branch `docs/connector-test`, plus a Fix branch for each bug found.
+- [ ] **2.1 Test the Mac connector end to end.** **Later**: Michael chose on 10 Dec 2026 to finish the app first. Needs his password and Claude Desktop's config. Branch `docs/connector-test`, plus a Fix branch for each bug found.
   - Steps, also on the Connect Claude Desktop screen in the Mac app's Settings:
     1. Run `HomebaseMac`.
     2. `swift build -c release --product homebase-mcp`, then copy `.build/release/homebase-mcp` to `/usr/local/bin/`. Michael types his password.
