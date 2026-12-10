@@ -8,3 +8,4 @@ Platforms/*/*.plist
 Platforms/*/*.entitlements
 Config/Local.xcconfig
 .DS_Store
+/build/

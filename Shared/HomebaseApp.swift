@@ -9,6 +9,8 @@ struct HomebaseApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                // A confirmed message, email or invite opens in iOS's own sheet, from any tab.
+                .outboundSheet()
                 .environment(model)
                 #if os(iOS)
                 // Hides content from the app switcher snapshot.

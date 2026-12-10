@@ -1,10 +1,18 @@
+import CoreGraphics
 import Foundation
 import HomebaseCore
 import Photos
+import Vision
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
 /// The photo library, read live with PhotoKit on the device. Homebase reads dates, types, burst marks,
-/// favourites and whether a photo is on this device: never pixels or places, and it downloads nothing
-/// from iCloud. What it finds stays in memory while the Clean up screen is open (rule 6).
+/// favourites and whether a photo is on this device, and for near-duplicates and blur, small local
+/// previews measured with Vision. Never places, and it downloads nothing from iCloud. What it finds
+/// stays in memory while the Clean up screen is open (rule 6).
 /// Deletes run only after `ActionValidator` and the person's tap, and Photos then asks as well.
 @MainActor
 final class PhotoLibrarySource {
@@ -48,6 +56,75 @@ final class PhotoLibrarySource {
             }
             return PhotoCleanupRules.findings(in: photos, now: now)
         }.value
+    }
+
+    /// What the look scan found, and how long it took.
+    struct LookScan {
+        var findings: PhotoLookFindings
+        var summary: PhotoScanSummary
+        var skippedInICloud: Int
+    }
+
+    /// Near-duplicates and blurry shots, decided by `PhotoLookRules`. Reads a preview about 512 pixels
+    /// across for each photo taken within 10 minutes of another, from this device only, and measures it
+    /// with Vision and a sharpness score. Previews and measures are dropped when the scan ends.
+    /// Stops when the task is cancelled, for example when the Clean up screen closes.
+    /// - Parameter progress: photos measured so far and the total, called from a background thread.
+    func scanLooks(progress: @escaping @Sendable (Int, Int) -> Void) async throws -> LookScan {
+        guard allowed else { throw DeviceSourceError.notAllowed("your photos") }
+        let work = Task.detached(priority: .userInitiated) { () throws -> LookScan in
+            let clock = ContinuousClock()
+            let started = clock.now
+            // A normal fetch: hidden photos aren't read, and a burst shows only its cover photo.
+            var photos: [PhotoFacts] = []
+            var assets: [String: PHAsset] = [:]
+            PHAsset.fetchAssets(with: .image, options: nil).enumerateObjects { asset, _, _ in
+                photos.append(Self.facts(for: asset, onDevice: true))
+                assets[asset.localIdentifier] = asset
+            }
+            let groups = PhotoLookRules.groupsToCompare(photos)
+            let total = groups.reduce(0) { $0 + $1.count }
+            progress(0, total)
+
+            let request = GenerateImageFeaturePrintRequest()
+            var looks: [String: PhotoLook] = [:]
+            var skipped = 0
+            var done = 0
+            for photo in groups.joined() {
+                try Task.checkCancellation()
+                defer {
+                    done += 1
+                    progress(done, total)
+                }
+                guard let asset = assets[photo.id] else { continue }
+                guard Self.isOnDevice(asset) else {
+                    skipped += 1
+                    continue
+                }
+                guard let image = Self.preview(of: asset),
+                      let observation = try? await request.perform(on: image),
+                      let print = Self.floats(observation),
+                      let grey = Self.greyscale(image) else { continue }
+                looks[photo.id] = PhotoLook(
+                    id: photo.id, featurePrint: print,
+                    sharpness: PhotoLookRules.sharpness(grey: grey.pixels, width: grey.width, height: grey.height))
+            }
+            let seconds = (clock.now - started) / .seconds(1)
+            return LookScan(
+                findings: PhotoLookRules.findings(groups: groups, looks: looks),
+                summary: PhotoScanSummary(photos: photos.count, compared: total, seconds: seconds),
+                skippedInICloud: skipped)
+        }
+        return try await withTaskCancellationHandler {
+            try await work.value
+        } onCancel: {
+            work.cancel()
+        }
+    }
+
+    /// The ids of these photos still in the library, for after a move.
+    func existing(_ ids: [String]) -> Set<String> {
+        Set(Self.assets(ids).map(\.localIdentifier))
     }
 
     /// `photos.find`: ids, dates and labels only.
@@ -156,6 +233,53 @@ final class PhotoLibrarySource {
         PhotoFacts(id: photo.id, created: photo.created, isScreenshot: photo.isScreenshot, isFavourite: photo.isFavourite,
                    isHidden: photo.isHidden, isEdited: photo.isEdited, burstID: photo.burstID,
                    isBurstUserPick: photo.isBurstUserPick, isBurstAutoPick: photo.isBurstAutoPick, isOnDevice: onDevice)
+    }
+
+    /// A preview about 512 pixels across, from what is on this device. Never downloads.
+    nonisolated private static func preview(of asset: PHAsset) -> CGImage? {
+        let options = PHImageRequestOptions()
+        options.isNetworkAccessAllowed = false
+        options.isSynchronous = true
+        options.deliveryMode = .highQualityFormat
+        options.resizeMode = .fast
+        var preview: CGImage?
+        PHImageManager.default().requestImage(
+            for: asset, targetSize: CGSize(width: 512, height: 512), contentMode: .aspectFit, options: options
+        ) { image, _ in
+            #if os(iOS)
+            preview = image?.cgImage
+            #elseif os(macOS)
+            preview = image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+            #endif
+        }
+        return preview
+    }
+
+    /// The feature print as plain numbers, so the core can compare them.
+    nonisolated private static func floats(_ observation: FeaturePrintObservation) -> [Float]? {
+        switch observation.elementType {
+        case .float:
+            return observation.data.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+        case .double:
+            return observation.data.withUnsafeBytes { $0.bindMemory(to: Double.self).map { Float($0) } }
+        @unknown default:
+            return nil
+        }
+    }
+
+    /// The preview drawn into one byte a pixel of grey, for the sharpness score.
+    nonisolated private static func greyscale(_ image: CGImage) -> (pixels: [UInt8], width: Int, height: Int)? {
+        let width = image.width, height = image.height
+        guard width > 0, height > 0 else { return nil }
+        var pixels = [UInt8](repeating: 0, count: width * height)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width,
+                space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        return drawn ? (pixels, width, height) : nil
     }
 
     /// True when the photo's original is on this device. PhotoKit has no public flag for this, so it asks
