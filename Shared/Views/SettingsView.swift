@@ -247,6 +247,14 @@ struct ConnectorView: View {
                 FooterText(ready ? "Off means Homebase doesn't read it at all." : "This connection is planned for a later version.")
             }
 
+            if manifest.id == .photos && grant.access > .off {
+                Section {
+                    NavigationLink("Clean up") { PhotoCleanupView() }
+                } footer: {
+                    FooterText("Old screenshots and the extra shots in bursts. You choose what goes.")
+                }
+            }
+
             Section {
                 Picker("A cloud brain may see", selection: Binding(
                     get: { grant.cloudVisibility },
@@ -255,7 +263,7 @@ struct ConnectorView: View {
                         next.cloudVisibility = visibility
                         Task { await model.setGrant(next, for: manifest.id) }
                     })) {
-                    ForEach(CloudVisibility.allCases, id: \.self) { Text($0.label).tag($0) }
+                    ForEach(manifest.cloudVisibilityChoices, id: \.self) { Text(manifest.label(for: $0)).tag($0) }
                 }
                 .disabled(!ready || grant.access == .off)
             } footer: {

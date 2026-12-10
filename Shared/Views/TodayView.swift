@@ -136,7 +136,7 @@ struct PendingRow: View {
                 Text("From: \(from)").font(.footnote)
             }
             HStack {
-                Button("Confirm") { onResult(model.confirm(item)) }
+                Button("Confirm") { Task { onResult(await model.confirm(item)) } }
                     .buttonStyle(.borderedProminent)
                 Button("Skip", role: .cancel) { model.skip(item) }
                     .buttonStyle(.bordered)

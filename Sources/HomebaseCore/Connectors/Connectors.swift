@@ -62,7 +62,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             writes: "Moves photos you confirm to Recently Deleted (iOS asks too), favourites, and albums you name.",
             // Read on the device with PhotoKit and Vision, so no host. A cloud brain gets dates, counts
             // and labels at most: never pixels, places or text found in a photo. No Private Cloud Compute.
-            hosts: [], userSuppliedHost: false, status: .planned, maxCloudVisibility: .summary),
+            hosts: [], userSuppliedHost: false, status: .ready, maxCloudVisibility: .summary),
         ConnectorManifest(
             id: .gmail, name: "Gmail",
             reads: "Messages matching a search over the last 30 days",
@@ -82,6 +82,17 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             // end-to-end encrypted, and its traffic is iOS's, so it is listed here when it is built.
             hosts: [], userSuppliedHost: false, status: .planned)
     ]
+
+    /// What the cloud brain picker offers: nothing above this source's cap.
+    public var cloudVisibilityChoices: [CloudVisibility] {
+        CloudVisibility.allCases.filter { $0 <= maxCloudVisibility }
+    }
+
+    /// The picker's wording for this source. A photo has no title or time, so its summary is named for what it holds.
+    public func label(for visibility: CloudVisibility) -> String {
+        if id == .photos && visibility == .summary { return "Dates, counts and labels" }
+        return visibility.label
+    }
 
     public static func manifest(for id: ConnectorID) -> ConnectorManifest {
         // `all` lists every case, so this cannot fail; the test suite checks it.

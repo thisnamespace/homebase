@@ -73,7 +73,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 Plan: `docs/plans/photos-and-cleanup.md`. **Agreed**: Michael accepted all 9 recommendations on 10 Dec 2026. Each step below is one pull request, in order. Branch names `feat/photos-1-rules` and so on.
 
 - [x] 3.1 Core rules: manifest text, deletes always confirmed, Photos capped at summary for cloud brains, `photos.find` and `photos.delete` tools. #21, **Done**.
-- [ ] 3.2 Screenshots and bursts.
+- [x] 3.2 Screenshots and bursts. #27, **In review**.
 - [ ] 3.3 Near-duplicates and blur. Measure scan time on Michael's phone and put the number in the pull request.
 - [ ] 3.4 Look up by date, place, type, text and labels.
 - [ ] 3.5 Share, with location removed by default.
