@@ -6,6 +6,7 @@ struct TodayView: View {
     @State private var message: String?
     @State private var editor: EditorSeed?
     @State private var capturing = false
+    @State private var captureOff = false
 
     private var calendarOn: Bool { model.vault.policy.grant(for: .calendar).access >= .read }
 
@@ -84,6 +85,21 @@ struct TodayView: View {
                 EventEditorView(seed: seed)
             }
             .sheet(isPresented: $capturing) { CaptureView() }
+            // "Read this in Homebase": Capture picks the item up. If Capture is off, it is dropped unread.
+            .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
+                guard pending else { return }
+                if model.captureOn {
+                    capturing = true
+                } else {
+                    IntentInbox.shared.pendingCapture = nil
+                    captureOff = true
+                }
+            }
+            .alert("Capture is off", isPresented: $captureOff) {
+                Button("OK") {}
+            } message: {
+                Text("Homebase didn't read what you shared and hasn't kept it. To use Read this in Homebase, turn on Capture in Settings, Connections.")
+            }
             .refreshable { await model.refresh() }
             .alert("Done", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button("OK") { message = nil }

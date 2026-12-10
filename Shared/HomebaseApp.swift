@@ -100,6 +100,10 @@ struct MainTabs: View {
         .onChange(of: IntentInbox.shared.pendingChore, initial: true) { _, chore in
             if chore != nil { selection = .toDo }
         }
+        // "Read this in Homebase" handed something over: show Today, which opens Capture.
+        .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
+            if pending { selection = .today }
+        }
     }
 }
 
