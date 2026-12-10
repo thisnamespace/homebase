@@ -67,6 +67,18 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
   - The hard part: a share extension can't open the vault, and rule 10 allows nothing else outside it. Write `docs/plans/capture.md` first. It should answer how the item reaches the app (held in memory and handed over as the app opens, or a rule change for one short-lived encrypted file), and read text from images on the device with Vision. Ask Michael before building.
   - Plan in review: `docs/plans/capture.md`, pull request #23. It has 7 decisions for Michael.
 - [ ] **2.5 Mail-style event rows and the Confirm / Skip control from the mockups.** **Waiting on Michael**: offered on 8 Dec, not agreed. Branch `feat/mail-style-rows`.
+- [ ] **2.6 Choose how each action is approved.** **Ready**. Agreed with Michael on 10 Dec 2026. Branch `feat/approvals`.
+  - Replace the single "Ask before every change" switch per source with a choice per kind of action: Ask each time (the default), Allow and tell me, or Never.
+  - "Allow and tell me" runs the action, sends a notification and offers undo for a few minutes. Every such action is listed, as sends are in the Sent log.
+  - Fixed limits, now part of rule 4 in `AGENTS.md`: deletes, anything that leaves the house (messages, emails, invites, Shortcuts), anything from an email, and anything from an AI app on the Mac always wait for a tap. "Allow and tell me" applies to Apple's on-device brain; cloud brains get their own choice.
+  - An older vault's switch carries over: on becomes Ask each time, off becomes Allow and tell me for the on-device brain only.
+  - Done when tests cover each fixed limit, the carry-over, and that no brain can lift a limit.
+- [ ] **2.7 Act for me with a tap.** **Ready** once 2.6 is merged. Agreed with Michael on 10 Dec 2026. Branch `feat/act-for-me`.
+  - New sources, each off by default: Messages and Mail (iOS's compose sheets, filled in by Homebase, sent only when the user taps Send), event invites (share the event), and Shortcuts (opens a Shortcut from a list the user approved in Homebase). No new hosts: iOS sends messages and email as it does now.
+  - Every one of these always waits for a tap (rule 4).
+- [ ] **2.8 Continue in Claude.** **Waiting on Michael** to confirm. Branch `feat/continue-in-claude`.
+  - Michael wants Claude on his subscription, not an API key. Anthropic doesn't let other apps sign in with a Claude subscription, so on the iPhone the route is a hand-over: a button in Ask shares the question, the conversation and the context allowed for cloud brains into the Claude app, which answers there. On the Mac the route is the connector (2.1).
+  - What Claude proposes comes back only if the user pastes it into Homebase, where it becomes a proposal like any other.
 
 ## 3. Photos and clean-up
 
@@ -135,6 +147,8 @@ Since then, To do and voice have shipped on iPhone, so version 1 on Android is s
 - [ ] **M3 Retire the handoff.** **Later**. When 1.1 to 2.1 are done, fold what's still useful from `docs/handoff.md` into `AGENTS.md` or the README, and delete it.
 
 ## Found along the way
+
+- Deletes always need a tap from 2.6 onwards, calendar events included. Until then a calendar delete runs without one when "Ask before every change" is off (found in #21).
 
 - Ticking off a repeating reminder through EventKit moves it to its next due date, as Apple's Reminders app does (found in #15, simulator).
 - Apps can't read or set who a reminder is assigned to in Apple's Reminders. Family connecting has to carry "who does this chore" itself.

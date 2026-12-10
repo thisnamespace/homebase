@@ -7,7 +7,7 @@ Read this before changing anything.
 1. No Homebase server, ever. Data leaves the device only through a channel the user switched on: Apple (iCloud, device to device), a provider's own API with the user's key, or the user's home network.
 2. Every network request goes through `NetworkGuard` (`GuardedHTTP.send` in the app). Never call `URLSession` anywhere else.
 3. A new source is a `ConnectorManifest` entry with its hosts declared. Its default is off.
-4. The brain proposes; Homebase decides. Every action passes `ActionValidator` against the user's grant. Never add a path where model output runs without that check.
+4. The brain proposes; Homebase decides. Every action passes `ActionValidator` against the user's grant. Never add a path where model output runs without that check. Some actions always wait for the user's tap, whatever the grant says: deletes, anything that leaves the house (a message, an email, an invite, running a Shortcut), anything that came from an email, and anything an AI app on the Mac proposes (rule 8). The user may let other actions run without asking, but only for Apple's on-device brain unless they choose otherwise for cloud brains, and Homebase then tells them and offers undo.
 5. Skills are data. No downloaded or generated code, no `JavaScriptCore`, no dynamic loading. App Store guideline 2.5.2 forbids it, and it would break rule 4.
 6. Never store calendar, reminder, email or photo contents in the vault. Read them live.
 7. No real family data in the repository, tests or screenshots. Invent names and dates.
