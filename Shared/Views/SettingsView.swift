@@ -337,7 +337,11 @@ struct ConnectorView: View {
                     }
                     .disabled(!ready || grant.access == .off)
                 } footer: {
-                    FooterText("Applies to Claude, ChatGPT, Gemini and Ollama. Apple's on-device brain sees what Inglenook can read, because it never leaves the device.")
+                    if manifest.onlyForYourKey(grant.cloudVisibility) {
+                        FooterText("\(manifest.label(for: grant.cloudVisibility)) goes only to Claude, ChatGPT or Gemini on your own key, because you chose that account. Private Cloud Compute, Ollama, the Claude app and AI apps on the Mac still get \(manifest.label(for: manifest.maxCloudVisibility).lowercased()). Apple's on-device brain sees what Inglenook can read.")
+                    } else {
+                        FooterText("Applies to every brain that leaves the device: Claude, ChatGPT, Gemini, Private Cloud Compute and Ollama. Apple's on-device brain sees what Inglenook can read, because it never leaves the device.")
+                    }
                 }
             }
         }

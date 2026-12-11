@@ -49,14 +49,18 @@ struct CaptureTests {
     }
 
     @Test(arguments: AccessLevel.allCases, CloudVisibility.allCases)
-    func captureOnlyReadsAndCloudBrainsSeeAtMostDatedLines(access: AccessLevel, visibility: CloudVisibility) {
+    func captureOnlyReadsAndBrainsNotOnYourKeySeeAtMostDatedLines(access: AccessLevel, visibility: CloudVisibility) {
         var policy = AccessPolicy()
         policy.set(Grant(access: access, cloudVisibility: visibility), for: .capture)
         #expect(policy.grant(for: .capture).access <= .read)
-        #expect(policy.grant(for: .capture).cloudVisibility <= .summary)
-        if access == .off { #expect(policy.grant(for: .capture).cloudVisibility == .none) }
+        #expect(policy.cloudVisibility(for: .capture, yourKey: false) <= .summary)
+        #expect(MCPHandler.visibility(.capture, policy) <= .summary)
+        if access == .off {
+            #expect(policy.grant(for: .capture).cloudVisibility == .none)
+            #expect(policy.cloudVisibility(for: .capture, yourKey: true) == .none)
+        }
         #expect(ConnectorManifest.manifest(for: .capture).accessChoices == [.off, .read])
-        #expect(ConnectorManifest.manifest(for: .capture).cloudVisibilityChoices == [.none, .summary])
+        #expect(ConnectorManifest.manifest(for: .capture).cloudVisibilityChoices == [.none, .summary, .full])
     }
 
     @Test func captureStartsSharingNothingWithCloudBrains() {
@@ -65,7 +69,9 @@ struct CaptureTests {
         #expect(policy.grant(for: .capture).cloudVisibility == .none)
         #expect(MCPHandler.visibility(.capture, policy) == .none)
         let manifest = ConnectorManifest.manifest(for: .capture)
-        #expect(manifest.cloudVisibilityChoices.map(manifest.label(for:)) == ["Nothing", "Only lines with a date"])
+        #expect(manifest.cloudVisibilityChoices.map(manifest.label(for:)) == ["Nothing", "Only lines with a date", "All of it"])
+        #expect(!manifest.onlyForYourKey(.summary))
+        #expect(manifest.onlyForYourKey(.full))
     }
 
     /// Everything allowed, every action set to "Allow and tell me", cloud brains allowed to act:

@@ -141,7 +141,9 @@ struct ConversationThread: View {
                 }
 
                 #if os(iOS)
-                if !model.exchanges.isEmpty {
+                // With Claude, ChatGPT or Gemini on your own key, Inglenook already has a strong brain,
+                // so there's no point offering to carry on in the Claude app.
+                if !model.exchanges.isEmpty && !model.hasBrainOnYourKey {
                     ContinueInClaudeSection(disabled: thinking)
                 }
                 #endif

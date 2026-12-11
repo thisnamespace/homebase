@@ -71,7 +71,7 @@ public enum CaptureBrain {
                              detect: (String) -> [DetectedDate] = { _ in [] }) throws(Refusal) -> Share {
         guard brain.leavesDevice else { throw .onDevice }
         guard policy.allows(.read, on: .capture) else { throw .captureOff }
-        let visibility = policy.grant(for: .capture).cloudVisibility
+        let visibility = policy.cloudVisibility(for: .capture, yourKey: brain.usesYourKey)
         let text = String(text.prefix(CaptureReader.maxCharacters))
         let sent: String
         switch visibility {

@@ -163,9 +163,9 @@ public struct MCPHandler: Sendable {
         return min(max(asked, 1), 14)
     }
 
+    /// AI apps on the Mac aren't on the user's key, so they get the standard limits (rule 8).
     static func visibility(_ id: ConnectorID, _ policy: AccessPolicy) -> CloudVisibility {
-        let grant = policy.grant(for: id)
-        return grant.access >= .read ? grant.cloudVisibility : .none
+        policy.cloudVisibility(for: id, yourKey: false)
     }
 
     static func hidden(_ id: ConnectorID) -> String {

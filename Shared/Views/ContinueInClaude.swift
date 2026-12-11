@@ -54,7 +54,7 @@ struct HandoverPreview: View {
         guard !handover.sources.isEmpty else { return "Only your words. No calendar, reminder or memory items." }
         let policy = model.vault.policy
         return "From Inglenook: " + handover.sources.map { id in
-            "\(ConnectorManifest.manifest(for: id).name) (\(policy.grant(for: id).cloudVisibility.label.lowercased()))"
+            "\(ConnectorManifest.manifest(for: id).name) (\(policy.cloudVisibility(for: id, yourKey: false).label.lowercased()))"
         }.joined(separator: ", ") + "."
     }
 

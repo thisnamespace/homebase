@@ -34,6 +34,10 @@ public enum BrainKind: String, Codable, Sendable, CaseIterable {
     /// What the Sent log names as the destination when the brain has no host of its own.
     public static let privateCloudDestination = "Apple Private Cloud Compute"
 
+    /// True for a brain on the user's own account: Claude, ChatGPT or Gemini with their key.
+    /// These may see a source up to `ownKeyMaxCloudVisibility`, because the user chose that account.
+    public var usesYourKey: Bool { needsAPIKey }
+
     public var needsAPIKey: Bool {
         switch self {
         case .claude, .openAI, .gemini: true

@@ -13,9 +13,6 @@ public struct Handover: Sendable, Equatable {
     /// them and may have used more than cloud brains are allowed to see.
     public let includesAnswers: Bool
 
-    /// Who the hand-over is checked as. The Claude app runs in Anthropic's cloud.
-    public static let brain: BrainKind = .claude
-
     /// - Parameters:
     ///   - question: the latest question in Ask.
     ///   - conversation: the conversation so far.
@@ -24,7 +21,9 @@ public struct Handover: Sendable, Equatable {
                             policy: AccessPolicy) -> Handover {
         // Gmail never leaves the device for a brain. Its manifest caps it at Nothing already; this is
         // the same rule again, so a future cap change can't put mail into a hand-over by itself.
-        let visible = ContextGate.filter(context, policy: policy, brain: brain).filter { $0.source != .gmail }
+        // The Claude app isn't on the user's key, so it gets the standard limits.
+        let visible = ContextGate.filter(context, policy: policy, leavesDevice: true, yourKey: false)
+            .filter { $0.source != .gmail }
 
         // Homebase's answers are made of what its brain read. An answer from a cloud brain under the
         // same settings only holds what Claude may see; one from Apple's model may hold more.
