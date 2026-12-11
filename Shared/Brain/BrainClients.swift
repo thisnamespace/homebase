@@ -91,10 +91,12 @@ enum PrivateCloudBrain {
     }
 
     /// How many events, reminders and facts go into one question, from the window Apple reports.
-    static var contextItemLimit: Int {
+    /// Apple asks the service for the window, so this waits, and falls back to the safe size if it can't tell.
+    static func contextItemLimit() async -> Int {
         #if canImport(FoundationModels)
         if #available(iOS 27.0, macOS 27.0, *) {
-            return OnDeviceBudget.itemLimit(contextSize: PrivateCloudComputeLanguageModel().contextSize)
+            let size = try? await PrivateCloudComputeLanguageModel().contextSize
+            return OnDeviceBudget.itemLimit(contextSize: size)
         }
         #endif
         return OnDeviceBudget.itemLimit(contextSize: nil)

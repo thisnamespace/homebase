@@ -484,7 +484,7 @@ final class AppModel {
         // Apple's on-device model has a small context window, so it gets the nearest items first.
         // How many depends on the phone: see OnDeviceBudget.
         if vault.brain.kind == .onDevice { visible = Array(visible.prefix(OnDeviceBrain.contextItemLimit)) }
-        if vault.brain.kind == .privateCloud { visible = Array(visible.prefix(PrivateCloudBrain.contextItemLimit)) }
+        if vault.brain.kind == .privateCloud { visible = Array(visible.prefix(await PrivateCloudBrain.contextItemLimit())) }
 
         let system = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current)
         // Apple's models take one prompt, so they get the earlier turns written into it.
