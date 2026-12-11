@@ -110,10 +110,23 @@ struct CaptureBrainTests {
         #expect(lines == ["Swimming next Tues"])
     }
 
-    @Test func everythingIsCappedAtDatedLines() throws {
-        // The manifest caps Capture at Titles and times, so the whole text never goes.
+    @Test(arguments: BrainKind.allCases.filter { $0.leavesDevice && !$0.usesYourKey })
+    func everythingIsCappedAtDatedLinesForBrainsNotOnYourKey(brain: BrainKind) throws {
+        // The manifest caps Capture at Titles and times for these, so the whole text never goes.
         #expect(ConnectorManifest.manifest(for: .capture).maxCloudVisibility == .summary)
-        #expect(try share(policy(capture: .full)).visibility == .summary)
+        let shared = try share(policy(capture: .full), brain: brain)
+        #expect(shared.visibility == .summary)
+        #expect(!shared.text.contains("Example Road"))
+    }
+
+    @Test(arguments: BrainKind.allCases.filter(\.usesYourKey))
+    func yourKeyGetsAllOfItWhenYouChooseEverything(brain: BrainKind) throws {
+        #expect(ConnectorManifest.manifest(for: .capture).ownKeyMaxCloudVisibility == .full)
+        let shared = try share(policy(capture: .full), brain: brain)
+        #expect(shared.visibility == .full)
+        #expect(shared.text.contains("Example Road"))
+        // At Titles and times it's still only the dated lines.
+        #expect(!(try share(policy(capture: .summary), brain: brain).text.contains("Example Road")))
     }
 
     @Test func aCloudSendIsRefusedWhileVisibilityIsNothing() {

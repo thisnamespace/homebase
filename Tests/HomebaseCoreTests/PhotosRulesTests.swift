@@ -3,7 +3,8 @@ import Testing
 @testable import HomebaseCore
 
 /// The rules agreed for Photos before any PhotoKit code exists: off until switched on, no network,
-/// cloud brains capped at dates, counts and labels, deletes always confirmed, nothing kept.
+/// cloud brains capped at dates, counts and labels (on the user's own key too), deletes always confirmed,
+/// nothing kept.
 @Suite("Photos rules")
 struct PhotosRulesTests {
     static let delete = ProposedAction(tool: "photos.delete", arguments: ["photoIDs": "p1,p2,p3"])
@@ -31,16 +32,18 @@ struct PhotosRulesTests {
         #expect(manifest.reads.contains("Photos only in iCloud are not downloaded"))
         #expect(manifest.writes.contains("Recently Deleted"))
         #expect(manifest.maxCloudVisibility == .summary)
+        #expect(manifest.ownKeyMaxCloudVisibility == .summary)
     }
 
     // MARK: Cloud brains
 
     @Test(arguments: CloudVisibility.allCases)
-    func cloudBrainsNeverSeeMoreThanSummary(asked: CloudVisibility) {
+    func brainsNotOnYourKeyNeverSeeMoreThanSummary(asked: CloudVisibility) {
         var policy = AccessPolicy()
         policy.set(Grant(access: .readWrite, cloudVisibility: asked), for: .photos)
-        #expect(policy.grant(for: .photos).cloudVisibility <= .summary)
+        #expect(policy.cloudVisibility(for: .photos, yourKey: false) <= .summary)
         #expect(MCPHandler.visibility(.photos, policy) <= .summary)
+        #expect(policy.cloudVisibility(for: .photos, yourKey: true) <= .summary)
     }
 
     @Test func theCapOnlyAppliesToPhotos() {
@@ -53,7 +56,8 @@ struct PhotosRulesTests {
         // A vault written by hand, or before the cap existed, asking for everything.
         let json = #"{"grants":{"photos":{"access":"readWrite","cloudVisibility":"full","confirmWrites":false}}}"#
         let policy = try JSONDecoder().decode(AccessPolicy.self, from: Data(json.utf8))
-        #expect(policy.grant(for: .photos).cloudVisibility == .summary)
+        #expect(policy.cloudVisibility(for: .photos, yourKey: false) == .summary)
+        #expect(MCPHandler.visibility(.photos, policy) == .summary)
     }
 
     @Test(arguments: BrainKind.allCases.filter(\.leavesDevice))

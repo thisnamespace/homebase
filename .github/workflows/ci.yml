@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: swift test
-      - name: Connector helper answers when Homebase isn't running
+      - name: Connector helper answers when Inglenook isn't running
         run: |
           swift build --product homebase-mcp
           printf '%s\n' \
@@ -30,7 +30,7 @@ jobs:
             '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"homebase_upcoming","arguments":{}}}' \
             | .build/debug/homebase-mcp --socket /tmp/no-homebase-here.sock | tee helper.out
           grep -q '"name":"homebase"' helper.out
-          grep -q "Homebase isn't available" helper.out
+          grep -q "Inglenook isn't available" helper.out
           test "$(wc -l < helper.out)" -eq 2
 
   apple:

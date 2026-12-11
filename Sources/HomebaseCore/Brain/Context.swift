@@ -25,11 +25,15 @@ public enum ContextGate {
     /// Sources Homebase can't read are always dropped. A brain that leaves the device
     /// also gets each source cut to its cloud visibility.
     public static func filter(_ items: [ContextItem], policy: AccessPolicy, brain: BrainKind) -> [ContextItem] {
+        filter(items, policy: policy, leavesDevice: brain.leavesDevice, yourKey: brain.usesYourKey)
+    }
+
+    /// The same cut for something that isn't one of Inglenook's brains, such as the Claude app.
+    static func filter(_ items: [ContextItem], policy: AccessPolicy, leavesDevice: Bool, yourKey: Bool) -> [ContextItem] {
         items.compactMap { item in
-            let grant = policy.grant(for: item.source)
-            guard grant.access >= .read else { return nil }
-            guard brain.leavesDevice else { return item }
-            switch grant.cloudVisibility {
+            guard policy.grant(for: item.source).access >= .read else { return nil }
+            guard leavesDevice else { return item }
+            switch policy.cloudVisibility(for: item.source, yourKey: yourKey) {
             case .none:
                 return nil
             case .summary:
@@ -104,14 +108,14 @@ public enum PromptBuilder {
         let family = people.isEmpty ? "not set yet" : people.joined(separator: ", ")
 
         return """
-        You are Homebase, a family assistant. You help one family keep on top of calendars, reminders and chores.
+        You are Inglenook, a family assistant. You help one family keep on top of calendars, reminders and chores.
         Now: \(formatter.string(from: now)) (\(timeZone.identifier)). Family members: \(family).
         Use British English. Be brief. Only use facts from the context; if something is missing, say so.
 
         Actions you may propose. The family confirms them before anything changes:
         \(toolLines)\(shortcutLine)
 
-        You may also propose a skill: a routine Homebase runs on a schedule, such as checking next week for clashes
+        You may also propose a skill: a routine Inglenook runs on a schedule, such as checking next week for clashes
         every Sunday. A skill is an instruction to you plus the actions it may use. The family approves it first.
         You may propose short facts to remember, such as who drives on Tuesdays.
 
@@ -132,7 +136,7 @@ public enum PromptBuilder {
         let block = lines.isEmpty ? "(no context shared)" : lines.joined(separator: "\n")
         var prompt = "Context:\n\(block)\n\n"
         if !history.isEmpty {
-            let said = history.map { ($0.role == .user ? "Family: " : "Homebase: ") + $0.promptText }
+            let said = history.map { ($0.role == .user ? "Family: " : "Inglenook: ") + $0.promptText }
             prompt += "Earlier in this conversation:\n" + said.joined(separator: "\n") + "\n\n"
         }
         return prompt + "Question: \(question)"

@@ -92,8 +92,8 @@ final class SpeechInput {
     private let engine = AVAudioEngine()
     private var finish: (() async -> Void)?
 
-    static let noOnDevice = "This iPhone can't turn speech into text on the device, and Homebase won't send your voice to Apple's servers. Type your question instead."
-    static let noMicrophone = "Microphone access is off for Homebase. Turn it on in the Settings app, under Privacy & Security, Microphone."
+    static let noOnDevice = "This iPhone can't turn speech into text on the device, and Inglenook won't send your voice to Apple's servers. Type your question instead."
+    static let noMicrophone = "Microphone access is off for Inglenook. Turn it on in the Settings app, under Privacy & Security, Microphone."
 
     func start() async {
         guard phase != .listening else { return }
@@ -223,7 +223,7 @@ final class SpeechInput {
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
         guard status == .authorized else {
-            phase = .unavailable("Speech recognition is off for Homebase. Turn it on in the Settings app, under Privacy & Security.")
+            phase = .unavailable("Speech recognition is off for Inglenook. Turn it on in the Settings app, under Privacy & Security.")
             return
         }
         guard let recognizer = SFSpeechRecognizer(locale: .current), recognizer.supportsOnDeviceRecognition else {

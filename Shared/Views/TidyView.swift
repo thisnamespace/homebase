@@ -104,7 +104,7 @@ struct TidyView: View {
             } header: {
                 Text("Unused calendars: \(findings.staleCalendars.count)").foregroundStyle(Color.primary)
             } footer: {
-                FooterText("Nothing in them from a year ago to a year ahead. Your default calendar and each account's last calendar stay. If iOS won't remove a subscribed calendar, Homebase shows you where to do it.")
+                FooterText("Nothing in them from a year ago to a year ahead. Your default calendar and each account's last calendar stay. If iOS won't remove a subscribed calendar, Inglenook shows you where to do it.")
             }
         }
 
@@ -193,7 +193,7 @@ struct TidyView: View {
 
     private func warning(_ batch: Batch) -> String {
         switch batch {
-        case .events, .reminders: "They go from every device signed in to the same account. Homebase can't bring them back."
+        case .events, .reminders: "They go from every device signed in to the same account. Inglenook can't bring them back."
         case .calendars, .lists: "They go from every device signed in to the same account."
         }
     }

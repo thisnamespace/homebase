@@ -36,7 +36,7 @@ struct PhotoFindView: View {
                 Button("Find", action: start)
                     .disabled(line.trimmingCharacters(in: .whitespaces).isEmpty)
             } footer: {
-                FooterText("Dates, screenshots, selfies and favourites are found across your photos. Things in photos, like a dog or a beach, and words in them are looked for on this device, over the dates you type or else the range above. Homebase doesn't recognise faces or look up places.")
+                FooterText("Dates, screenshots, selfies and favourites are found across your photos. Things in photos, like a dog or a beach, and words in them are looked for on this device, over the dates you type or else the range above. Inglenook doesn't recognise faces or look up places.")
             }
 
             if let failure {
@@ -86,7 +86,7 @@ struct PhotoFindView: View {
                 notes.append("Looked inside \(search.lookedInside) \(search.lookedInside == 1 ? "photo" : "photos") in \(time < 1 ? "under a second" : "\(time) \(time == 1 ? "second" : "seconds")").")
             }
             if search.skippedInICloud > 0 {
-                notes.append("\(search.skippedInICloud) \(search.skippedInICloud == 1 ? "photo is" : "photos are") only in iCloud, so Homebase didn't look inside \(search.skippedInICloud == 1 ? "it" : "them").")
+                notes.append("\(search.skippedInICloud) \(search.skippedInICloud == 1 ? "photo is" : "photos are") only in iCloud, so Inglenook didn't look inside \(search.skippedInICloud == 1 ? "it" : "them").")
             }
             return (search.photos, notes)
         }

@@ -12,11 +12,11 @@ enum DeviceSourceError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .notAllowed(let what): "iOS hasn't given Homebase access to \(what). You can change this in the Settings app."
+        case .notAllowed(let what): "iOS hasn't given Inglenook access to \(what). You can change this in the Settings app."
         case .badArgument(let what): "The brain sent an unusable \(what)."
         case .notFound: "That item no longer exists."
-        case .readOnly: "Calendars are set to read only in Homebase. Change it in Settings, Connections, to add events."
-        case .remindersReadOnly: "Reminders aren't set to read and write in Homebase. Change it in Settings, Connections."
+        case .readOnly: "Calendars are set to read only in Inglenook. Change it in Settings, Connections, to add events."
+        case .remindersReadOnly: "Reminders aren't set to read and write in Inglenook. Change it in Settings, Connections."
         case .invalid(let why): why
         }
     }

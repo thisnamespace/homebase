@@ -11,7 +11,7 @@ enum CapturePDFText {
     enum Failure: LocalizedError {
         case unreadable
 
-        var errorDescription: String? { "Homebase couldn't open that PDF." }
+        var errorDescription: String? { "Inglenook couldn't open that PDF." }
     }
 
     static func text(in pdf: Data) async throws -> String {

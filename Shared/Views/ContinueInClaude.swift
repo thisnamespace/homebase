@@ -53,8 +53,8 @@ struct HandoverPreview: View {
     private var shared: String {
         guard !handover.sources.isEmpty else { return "Only your words. No calendar, reminder or memory items." }
         let policy = model.vault.policy
-        return "From Homebase: " + handover.sources.map { id in
-            "\(ConnectorManifest.manifest(for: id).name) (\(policy.grant(for: id).cloudVisibility.label.lowercased()))"
+        return "From Inglenook: " + handover.sources.map { id in
+            "\(ConnectorManifest.manifest(for: id).name) (\(policy.cloudVisibility(for: id, yourKey: false).label.lowercased()))"
         }.joined(separator: ", ") + "."
     }
 
@@ -65,7 +65,7 @@ struct HandoverPreview: View {
                     BoundaryBadge(leavesTo: "Claude app")
                     Text(shared)
                     if !handover.includesAnswers {
-                        Text("Homebase's answers are left out: they were worked out on this device and may use more than you share with cloud brains.")
+                        Text("Inglenook's answers are left out: they were worked out on this device and may use more than you share with cloud brains.")
                     }
                 } footer: {
                     FooterText("Nothing leaves until you tap Share and choose the Claude app. Claude answers there, on your own Claude account. The Sent log notes where it went and which sources, never the text.")
@@ -141,7 +141,7 @@ struct PasteAnswerSheet: View {
                         Task { @MainActor in text = strings.joined(separator: "\n") }
                     }
                 } footer: {
-                    FooterText("Copy Claude's whole answer in the Claude app and paste it here. Homebase reads it on this device without a brain. Any change it suggests waits under Waiting for you until you tap Confirm.")
+                    FooterText("Copy Claude's whole answer in the Claude app and paste it here. Inglenook reads it on this device without a brain. Any change it suggests waits under Waiting for you until you tap Confirm.")
                 }
             }
             .navigationTitle("Paste Claude's answer")

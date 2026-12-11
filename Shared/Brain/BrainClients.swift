@@ -55,6 +55,78 @@ enum OnDeviceBrain {
     }
 }
 
+/// Apple's larger model on Private Cloud Compute (iOS 27). Apple's framework makes the connection,
+/// as iOS does for iCloud, so nothing here calls URLSession and the network guard allows no new host.
+/// It needs Apple's managed entitlement on the developer account; without it Apple refuses, and the
+/// family sees PrivateCloudStatus.unknown.
+enum PrivateCloudBrain {
+    static var isAvailable: Bool { status == .ready }
+
+    static var status: PrivateCloudStatus {
+        #if canImport(FoundationModels)
+        if #available(iOS 27.0, macOS 27.0, *) {
+            let model = PrivateCloudComputeLanguageModel()
+            switch model.availability {
+            case .available:
+                return model.quotaUsage.isLimitReached ? .dailyLimitReached : .ready
+            case .unavailable(let reason):
+                switch reason {
+                case .deviceNotEligible: return .deviceNotEligible
+                case .systemNotReady: return .notReady
+                default: return .unknown
+                }
+            }
+        }
+        #endif
+        return .needsNewerSystem
+    }
+
+    static var unavailableReason: String {
+        #if canImport(FoundationModels)
+        if #available(iOS 27.0, macOS 27.0, *), status == .dailyLimitReached {
+            return PrivateCloudStatus.dailyLimitMessage(resetsAt: PrivateCloudComputeLanguageModel().quotaUsage.resetDate, now: Date())
+        }
+        #endif
+        return status.message
+    }
+
+    /// How many events, reminders and facts go into one question, from the window Apple reports.
+    /// Apple asks the service for the window, so this waits, and falls back to the safe size if it can't tell.
+    static func contextItemLimit() async -> Int {
+        #if canImport(FoundationModels)
+        if #available(iOS 27.0, macOS 27.0, *) {
+            let size = try? await PrivateCloudComputeLanguageModel().contextSize
+            return OnDeviceBudget.itemLimit(contextSize: size)
+        }
+        #endif
+        return OnDeviceBudget.itemLimit(contextSize: nil)
+    }
+
+    static func respond(system: String, user: String) async throws -> String {
+        #if canImport(FoundationModels)
+        if #available(iOS 27.0, macOS 27.0, *) {
+            let model = PrivateCloudComputeLanguageModel()
+            let session = LanguageModelSession(model: model, instructions: system)
+            do {
+                return try await session.respond(to: user).content
+            } catch let error as PrivateCloudComputeLanguageModel.Error {
+                let status: PrivateCloudStatus
+                switch error {
+                case .quotaLimitReached:
+                    throw BrainError.unreadableResponse(
+                        PrivateCloudStatus.dailyLimitMessage(resetsAt: model.quotaUsage.resetDate, now: Date()))
+                case .networkFailure: status = .networkFailure
+                case .serviceUnavailable: status = .serviceUnavailable
+                default: status = .unknown
+                }
+                throw BrainError.unreadableResponse(status.message)
+            }
+        }
+        #endif
+        throw BrainError.unreadableResponse(PrivateCloudStatus.needsNewerSystem.message)
+    }
+}
+
 /// Every network request in the app goes through here, and here only.
 enum GuardedHTTP {
     struct Result {

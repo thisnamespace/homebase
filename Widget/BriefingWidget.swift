@@ -41,10 +41,10 @@ struct BriefingProvider: TimelineProvider {
     static func entries(from now: Date, until: Date) -> [BriefingEntry] {
         let settings = LockScreenStore.load()
         if settings.level == .off {
-            return [BriefingEntry(date: now, board: nil, message: "Choose what to show in Homebase: Settings, Briefing.")]
+            return [BriefingEntry(date: now, board: nil, message: "Choose what to show in Inglenook: Settings, Briefing.")]
         }
         guard let snapshot = BriefingReader.widgetSnapshot(settings: settings, now: now) else {
-            return [BriefingEntry(date: now, board: nil, message: "Open Homebase to allow calendar access.")]
+            return [BriefingEntry(date: now, board: nil, message: "Open Inglenook to allow calendar access.")]
         }
         let calendar = Calendar.current
         let dates = [now] + WidgetBoardBuilder.changeDates(now: now, until: until, events: snapshot.events, calendar: calendar)
@@ -377,7 +377,7 @@ struct BriefingWidgetView: View {
             }
         } else {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Homebase")
+                Text("Inglenook")
                     .font(.headline)
                 Text(entry.message)
                     .font(.subheadline)
@@ -396,7 +396,7 @@ struct BriefingWidget: Widget {
                 .containerBackground(.background, for: .widget)
         }
         .configurationDisplayName("Family briefing")
-        .description("Today and what's next, at the level you chose in Homebase.")
+        .description("Today and what's next, at the level you chose in Inglenook.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
