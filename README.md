@@ -2,6 +2,8 @@
 
 A family assistant for iPhone, iPad and Mac that orchestrates your calendars, reminders and the AI you choose. It lives on the device. There is no Inglenook server.
 
+**The promise.** We never see your data. Inglenook keeps and learns what makes it better for your family, encrypted on your devices, and you can see, correct and delete all of it. You decide, source by source and brain by brain, what sees your data, and action by action, what it can do.
+
 Renamed from Homebase on 10 Dec 2026, because Homebase is also a UK DIY chain. The app's name, Siri phrases and words on screen say Inglenook. The Xcode project, targets, Swift modules, bundle ids and the `homebase-mcp` helper keep the old name for now. Status: builds in CI for all three with Xcode 27, and its tests run on an iPhone 17 Pro simulator. It first ran on a real phone, an iPhone 17 Pro, on 8 Dec 2026; [First run on an iPhone](docs/first-run-iphone.md) lists what has been checked there. It is not on TestFlight.
 
 | Build | Scheme | For |
@@ -97,7 +99,7 @@ For "Add a family event", Siri passes what you said to Inglenook, which unlocks 
 
 - `NetworkGuard` is the only way the app reaches the network. A host is allowed only while a switched-on source or the chosen brain declares it. `swift test` checks that a fresh install allows no host at all, and that each source and brain adds only its own.
 - The vault (grants, skills, memory, sent log) is sealed with AES-256-GCM. Its key is in the Keychain, readable only after Face ID, Touch ID or the passcode, only on this device, never synced. The file also has iOS complete file protection and is excluded from backups. Tests check the sealed bytes don't contain the plain text and that another key can't open them.
-- Calendar and reminder data are never copied into the vault. They are read live from iOS each time.
+- Calendar and reminder data are never copied into the vault. They are read live from iOS each time. What Inglenook learns from them is kept as short facts you can see and delete, never as copies.
 - `swift test` checks the no-AI entry path too: how a typed line is split into title, time and person, and that only known family members are picked out.
 - `swift test` checks Capture with invented school letters: it starts off with no host, British dates such as "Friday 9 January" and 9/1/2027 resolve to 9 January, and no capture action ever runs without your tap. For brains it checks that the prompt fences the captured text as data and the text can't close the fence, that a cloud send is refused while Capture's cloud visibility is Nothing, that at "Only lines with a date" the request holds only the dated lines, and that drafts from any brain still wait for your tap. It also checks what the Shortcuts action accepts: text cut to 20,000 characters, pictures and PDFs told apart by their first bytes, and nothing over 20 MB.
 - `swift test` checks that a fresh install keeps nothing outside the vault, that Counts only keeps and shows no titles or names, and that the briefing is off whenever Calendars are off. It checks that every nudge starts off, that none is sent with the briefing off or twice, that at Counts only a nudge has no titles or names, and that what is kept about sent nudges is only hashed keys. For the background check it tests that nothing is kept outside the vault unless the briefing and new-clash nudges are both on, that the file holds only hashed clash keys, that the background and the unlocked app make the same keys, and that neither repeats a nudge the other sent.
