@@ -93,6 +93,11 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 - [x] **2.8 Continue in Claude.** #39, **Done**. Branch `feat/continue-in-claude`.
   - Michael wants Claude on his subscription, not an API key. Anthropic doesn't let other apps sign in with a Claude subscription, so on the iPhone the route is a hand-over: a button in Ask shares the question, the conversation and the context allowed for cloud brains into the Claude app, which answers there. On the Mac the route is the connector (2.1).
   - What Claude proposes comes back only if the user pastes it into Homebase, where it becomes a proposal like any other.
+- [ ] **2.9 Apple's Private Cloud Compute as a brain.** **In review**. Asked for by Michael on 11 Dec 2026. Branch `feat/pcc-brain`.
+  - A new brain choice: Apple's larger model on Private Cloud Compute, through the Foundation Models framework on iOS and macOS 27. No API key and no cost to the family within Apple's daily allowance.
+  - It counts as a cloud brain everywhere privacy is decided: sources cut to their cloud visibility, no mail, no photo places or text, its changes always proposed as a cloud brain's, and a Sent log line for each send. It opens no connection of Inglenook's own, so the network guard allows no new host.
+  - **Waiting on Michael** before it can answer on a phone: Apple gives it only to developers in the App Store Small Business Program (which needs the paid Apple Developer Program) with its managed entitlement assigned; request the entitlement at developer.apple.com/private-cloud-compute, then add it to the app's entitlements. Testing is through TestFlight or ad hoc builds. Until then the app shows why it can't answer.
+  - Done when a question on Michael's phone is answered through it and appears in the Sent log, and the pull request says on which phone.
 
 ## 3. Photos and clean-up
 

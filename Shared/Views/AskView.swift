@@ -72,6 +72,9 @@ struct AskView: View {
         if brain.kind == .onDevice {
             return "Answered on this device by Apple's model. Nothing is sent anywhere."
         }
+        if brain.kind == .privateCloud {
+            return "Answered by Apple's larger model on Private Cloud Compute. Your question and only the sources you've shared with cloud brains go to Apple's servers, which Apple says keep nothing. Every send is listed in Settings, Sent log."
+        }
         let hosts = brain.hosts.joined(separator: ", ")
         return "Answered by \(brain.kind.name). Your question and only the sources you've shared with it are sent to \(hosts). Every send is listed in Settings, Sent log."
     }

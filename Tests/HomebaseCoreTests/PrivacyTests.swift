@@ -40,6 +40,7 @@ struct NetworkGuardTests {
         let hosts = NetworkGuard(policy: AccessPolicy(), brain: brain).allowedHosts
         switch kind {
         case .onDevice: #expect(hosts.isEmpty)
+        case .privateCloud: #expect(hosts.isEmpty)
         case .claude: #expect(hosts == ["api.anthropic.com"])
         case .openAI: #expect(hosts == ["api.openai.com"])
         case .gemini: #expect(hosts == ["generativelanguage.googleapis.com"])
