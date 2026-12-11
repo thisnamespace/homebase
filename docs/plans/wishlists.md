@@ -14,12 +14,12 @@
 - the last price seen, the lowest seen, and where;
 - when it was last checked.
 
-These are Inglenook's own data, not the reminder's contents.
+These are Inglenook's own data, not the reminder's contents. They appear in What Inglenook knows, like everything it learns.
 
 ## 2. Keeping gifts a surprise
 
 Wishlists are shared, but gifts mustn't be:
-- **Gift ideas** are a separate list per person, private to whoever makes them, and never shared or synced to that person's devices. They could be in a private Reminders list, or in the vault if you'd rather they never touch iCloud (question 1).
+- **Gift ideas** are kept in the vault by default (rule 6 allows it: they're Inglenook's own data), private to whoever makes them, and never shared or synced to that person's devices. A private Reminders list is an option if you want them in Reminders too (question 1).
 - **Buying something off someone's wishlist** is never ticked on their shared list, because they'd see it. Inglenook marks it "Got it" in your private gift notes instead, and hides it from your view of their list.
 - When family connecting is built, gift ideas and "Got it" marks stay out of the family zone. The tests check that.
 
@@ -67,6 +67,6 @@ A new source, **Wishlists**, off by default. Its cloud choices are Nothing, or "
 
 ## 7. Questions for Michael
 
-1. Gift ideas: a private Reminders list (on all your devices, held by iCloud), or the vault only (this phone, never iCloud)?
+1. Gift ideas: in the vault (the default; this phone, and your other devices once the Mac companion or family channel syncs them, sealed), or also in a private Reminders list?
 2. Is "Item names and prices" all right to send to your brain's provider for price checks?
 3. How often: weekly, plus twice a week before occasions?

@@ -20,7 +20,10 @@ One profile per family member, kept in the vault. It's Inglenook's own data, not
 Family-wide settings: a home area (a town or postcode district, not an address), how far you'll travel for a day out, and a budget level (free, low, any).
 
 - **Who edits a profile.** You make and edit everyone's to start with. Once family connecting is built, each adult edits their own on their own phone, and it's shared through the family zone, sealed as that plan describes. Children's profiles are kept by a parent.
-- **How a profile grows.** Inglenook never learns silently. After a day out it can ask "How was the Natural History Museum?", with a thumbs up or down for each person who went. A thumbs up might lead to a proposal: "Add 'museums' to Sam's likes?" You confirm it like any other change. Only the tag is kept, never the event.
+- **How a profile grows.** Inglenook learns, on the phone, under the switch rule 6 gives each source (Off, Ask me, or Learn and show me). It starts at Ask me.
+  - At **Ask me**, after a day out it asks "How was the Natural History Museum?", with a thumbs up or down for each person who went. A thumbs up leads to a proposal, such as "Add 'museums' to Sam's likes?", which you confirm.
+  - At **Learn and show me**, it also notices patterns in the calendar, such as three climbing sessions in a month, and adds "climbing" itself. It then tells you, with Undo.
+  - Everything learned appears in Settings, What Inglenook knows, with where it came from ("from Sam's calendar, Nov 2026"). Only the fact is kept, never the event.
 
 ## 2. What a brain may see of profiles
 
@@ -82,4 +85,4 @@ Each of these is a new source, off by default, with its hosts declared and every
 3. Rule 1, decided once for all the plans:
    - Add Apple Maps and Apple Weather to its list of Apple channels.
    - Ticketmaster (like TfL) needs a key for the app, not each user's own. Allow public-data services on the app's key, sending nothing personal beyond an area and dates? Or ask each user for their own free key?
-4. Should "How was it?" be on by default once Things to do is switched on, or opt in?
+4. Learning from calendars for profiles starts at Ask me. Is that the right default, or should it start at Learn and show me?
