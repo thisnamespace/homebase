@@ -473,6 +473,11 @@ final class AppModel {
         }
     }
 
+    /// True when the brain is Claude, ChatGPT or Gemini and its key is saved.
+    var hasBrainOnYourKey: Bool {
+        vault.brain.kind.usesYourKey && apiKeys.key(for: vault.brain.kind.rawValue) != nil
+    }
+
     func newConversation() {
         conversation.clear()
         exchanges = []

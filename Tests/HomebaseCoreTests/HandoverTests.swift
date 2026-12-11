@@ -59,6 +59,7 @@ struct HandoverTests {
         #expect(!handover.sources.contains(.gmail))
     }
 
+    /// The Claude app isn't on the user's key, so it keeps the standard limits even when they chose more.
     @Test func photosAreCappedAtTitlesAndTimes() {
         let handover = Handover.make(question: "Old screenshots?", conversation: Conversation(),
                                      context: everything, policy: policy())

@@ -25,11 +25,15 @@ public enum ContextGate {
     /// Sources Homebase can't read are always dropped. A brain that leaves the device
     /// also gets each source cut to its cloud visibility.
     public static func filter(_ items: [ContextItem], policy: AccessPolicy, brain: BrainKind) -> [ContextItem] {
+        filter(items, policy: policy, leavesDevice: brain.leavesDevice, yourKey: brain.usesYourKey)
+    }
+
+    /// The same cut for something that isn't one of Inglenook's brains, such as the Claude app.
+    static func filter(_ items: [ContextItem], policy: AccessPolicy, leavesDevice: Bool, yourKey: Bool) -> [ContextItem] {
         items.compactMap { item in
-            let grant = policy.grant(for: item.source)
-            guard grant.access >= .read else { return nil }
-            guard brain.leavesDevice else { return item }
-            switch grant.cloudVisibility {
+            guard policy.grant(for: item.source).access >= .read else { return nil }
+            guard leavesDevice else { return item }
+            switch policy.cloudVisibility(for: item.source, yourKey: yourKey) {
             case .none:
                 return nil
             case .summary:

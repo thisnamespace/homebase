@@ -187,6 +187,16 @@ public struct AccessPolicy: Codable, Sendable, Hashable {
         Self.capped(grants[connector] ?? .off, for: connector)
     }
 
+    /// How much of a source a brain that leaves the device may see. Nothing unless Inglenook can read it.
+    /// - Parameter yourKey: true for Claude, ChatGPT or Gemini on the user's own key. False for
+    ///   Private Cloud Compute, Ollama, the Claude app and AI apps through the Mac connector.
+    public func cloudVisibility(for connector: ConnectorID, yourKey: Bool) -> CloudVisibility {
+        let grant = grant(for: connector)
+        guard grant.access >= .read else { return .none }
+        let manifest = ConnectorManifest.manifest(for: connector)
+        return min(grant.cloudVisibility, yourKey ? manifest.ownKeyMaxCloudVisibility : manifest.maxCloudVisibility)
+    }
+
     public mutating func set(_ grant: Grant, for connector: ConnectorID) {
         grants[connector] = Self.capped(grant, for: connector)
     }
@@ -197,8 +207,10 @@ public struct AccessPolicy: Codable, Sendable, Hashable {
         grant.access = min(grant.access, manifest.maxAccess)
         // A source Homebase cannot read can't be shown to a cloud brain either.
         if grant.access == .off { grant.cloudVisibility = .none }
-        // Some sources never reach a cloud brain in full, whatever the user picks.
-        grant.cloudVisibility = min(grant.cloudVisibility, manifest.maxCloudVisibility)
+        // Some sources never reach a cloud brain in full, whatever the user picks. The grant keeps
+        // the user's choice up to what a brain on their own key may see; `cloudVisibility(for:yourKey:)`
+        // cuts it further for every other brain.
+        grant.cloudVisibility = min(grant.cloudVisibility, manifest.ownKeyMaxCloudVisibility)
         // "Allow and tell me" is only kept on actions that may have it (rule 4). Unknown ids are dropped.
         for (tool, choice) in grant.approvals {
             guard let descriptor = ToolDescriptor.descriptor(tool), descriptor.connector == connector else {
