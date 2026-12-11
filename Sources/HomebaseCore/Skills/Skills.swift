@@ -97,7 +97,7 @@ public enum SkillBook {
         if !draft.schedule.isValid { problems.append("Its schedule is not a real time") }
         for id in draft.tools {
             guard let tool = ToolDescriptor.descriptor(id) else {
-                problems.append("It uses an action Homebase doesn't have: \(id)")
+                problems.append("It uses an action Inglenook doesn't have: \(id)")
                 continue
             }
             if !policy.allows(tool.effect, on: tool.connector) {

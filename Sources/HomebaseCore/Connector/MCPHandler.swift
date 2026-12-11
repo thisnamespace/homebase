@@ -34,7 +34,7 @@ public protocol ConnectorSource: Sendable {
 /// the user in Homebase, whatever the source's approval choices (rule 8).
 public struct MCPHandler: Sendable {
     public static let supportedVersions = ["2025-06-18", "2025-03-26", "2024-11-05"]
-    public static let lockedMessage = "Homebase isn't available. Open Homebase on this Mac, unlock it, and switch on \"Let AI apps on this Mac use Homebase\" in Settings."
+    public static let lockedMessage = "Inglenook isn't available. Open Inglenook on this Mac, unlock it, and switch on \"Let AI apps on this Mac use Inglenook\" in Settings."
 
     let source: ConnectorSource?
     let version: String
@@ -65,7 +65,7 @@ public struct MCPHandler: Sendable {
                 "protocolVersion": Self.supportedVersions.contains(asked) ? asked : Self.supportedVersions[0],
                 "capabilities": ["tools": ["listChanged": false]],
                 "serverInfo": ["name": "homebase", "version": version],
-                "instructions": "Homebase holds one family's calendars, reminders and saved facts, on their own devices. Read with the homebase_ tools. To change anything, use homebase_propose_action: the family confirms it in Homebase."
+                "instructions": "Inglenook holds one family's calendars, reminders and saved facts, on their own devices. Read with the homebase_ tools. To change anything, use homebase_propose_action: the family confirms it in Inglenook."
             ]
         case "ping":
             result = [:]
@@ -94,7 +94,7 @@ public struct MCPHandler: Sendable {
         tool("homebase_reminders", "Open reminders, shared lists included.", [:]),
         tool("homebase_memory", "Facts and preferences the family has saved, such as who drives on Tuesdays.", [:]),
         tool("homebase_propose_action",
-             "Propose a change. Nothing happens until the family confirms it in Homebase. Actions: " +
+             "Propose a change. Nothing happens until the family confirms it in Inglenook. Actions: " +
              ToolDescriptor.all.map { "\($0.id) (\($0.arguments.keys.sorted().joined(separator: ", ")))" }.joined(separator: "; "),
              ["tool": ["type": "string", "enum": ToolDescriptor.all.map(\.id)],
               "arguments": ["type": "object", "additionalProperties": ["type": "string"]]],
@@ -169,7 +169,7 @@ public struct MCPHandler: Sendable {
     }
 
     static func hidden(_ id: ConnectorID) -> String {
-        "The family hasn't shared \(ConnectorManifest.manifest(for: id).name) with AI apps. They can change this in Homebase, Settings, Connections."
+        "The family hasn't shared \(ConnectorManifest.manifest(for: id).name) with AI apps. They can change this in Inglenook, Settings, Connections."
     }
 
     static func hiddenOrEmpty(_ id: ConnectorID, _ policy: AccessPolicy, _ empty: String) -> String {

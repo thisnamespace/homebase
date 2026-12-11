@@ -55,7 +55,7 @@ struct PhotoShareSection: View {
     private var footer: String {
         var lines: [String] = []
         lines.append(model.vault.removeLocationWhenSharing
-            ? "Homebase shares copies with where each photo was taken removed. The photos in your library don't change."
+            ? "Inglenook shares copies with where each photo was taken removed. The photos in your library don't change."
             : "The copies keep where each photo was taken, so whoever gets them can see the place.")
         lines.append("The copies are deleted when the share sheet closes. Photos only in iCloud are left out.")
         if !canWrite { lines.append("Set Photos to Read and write to put photos in an album.") }
@@ -68,7 +68,7 @@ struct PhotoShareSection: View {
         do {
             let made = try await model.photos.shareCopies(Array(ids), removeLocation: model.vault.removeLocationWhenSharing)
             let count = made.skippedInICloud
-            result = count == 0 ? nil : "\(count) \(count == 1 ? "photo is" : "photos are") only in iCloud, so Homebase left \(count == 1 ? "it" : "them") out."
+            result = count == 0 ? nil : "\(count) \(count == 1 ? "photo is" : "photos are") only in iCloud, so Inglenook left \(count == 1 ? "it" : "them") out."
             copies = made
         } catch {
             result = error.localizedDescription

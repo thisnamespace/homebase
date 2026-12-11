@@ -53,7 +53,7 @@ struct EventEditorView: View {
             Form {
                 if !model.canWriteCalendar {
                     Section {
-                        Label("Calendars aren't set to read and write in Homebase. Change it in Settings, Connections, to add events.",
+                        Label("Calendars aren't set to read and write in Inglenook. Change it in Settings, Connections, to add events.",
                               systemImage: "lock")
                     }
                 }

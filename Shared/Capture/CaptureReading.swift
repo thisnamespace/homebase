@@ -8,7 +8,7 @@ enum CaptureImageText {
     enum Failure: LocalizedError {
         case noText
 
-        var errorDescription: String? { "Homebase couldn't find any text in that picture." }
+        var errorDescription: String? { "Inglenook couldn't find any text in that picture." }
     }
 
     static func text(in image: Data) async throws -> String {

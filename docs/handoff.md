@@ -11,7 +11,7 @@ You are on Michael's MacBook, next to Xcode and his iPhone 17 Pro. Unlike the cl
 3. `docs/first-run-iphone.md`: the 13 checks for a real phone.
 4. `docs/roadmap.md`: what to do next.
 5. `docs/plans/`: research plans for photos and clean-up, email, and family connecting, written 9 Dec 2026. Each lists decisions Michael hasn't made yet. Don't build from them until he has.
-6. `docs/design/README.md`: the design system, copied on 10 Dec 2026 from Michael's design page in claude.ai. Two things are decided: the apps stay native first, and the assistant's face is the mark. The name (Inglenook is proposed) and when to apply it are not. Don't restyle the app from it until Michael asks.
+6. `docs/design/README.md`: the design system, copied on 10 Dec 2026 from Michael's design page in claude.ai. Two things are decided: the apps stay native first, and the assistant's face is the mark. The name is Inglenook, decided on 10 Dec 2026: see "The name" in `AGENTS.md`. When to restyle is not decided, so don't restyle the app from it until Michael asks.
 
 ## How Michael wants work done
 

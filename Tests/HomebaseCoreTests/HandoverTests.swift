@@ -84,7 +84,7 @@ struct HandoverTests {
         conversation.record(question: "Who has swimming?", reply: "Ella, on Tuesday", brain: .openAI, policy: policy)
         let handover = Handover.make(question: "And Saturday?", conversation: conversation,
                                      context: [], policy: policy)
-        #expect(handover.text.contains("Homebase: Ella, on Tuesday"))
+        #expect(handover.text.contains("Inglenook: Ella, on Tuesday"))
         #expect(handover.text.contains("My question:\nAnd Saturday?"))
         #expect(handover.includesAnswers)
     }

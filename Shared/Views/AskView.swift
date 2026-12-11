@@ -62,7 +62,7 @@ struct AskView: View {
             } header: {
                 Text("Quick add")
             } footer: {
-                FooterText("This phone can't run Apple's on-device AI, so Homebase reads the date and time itself and shows you the event to check before it's added. For questions, choose another brain in Settings.")
+                FooterText("This phone can't run Apple's on-device AI, so Inglenook reads the date and time itself and shows you the event to check before it's added. For questions, choose another brain in Settings.")
             }
         }
     }
@@ -100,7 +100,7 @@ struct ConversationThread: View {
             List {
                 if model.exchanges.isEmpty {
                     Section {
-                        Text("Ask about the week, then follow up: \u{201C}And Saturday?\u{201D} Homebase remembers the conversation until it locks.")
+                        Text("Ask about the week, then follow up: \u{201C}And Saturday?\u{201D} Inglenook remembers the conversation until it locks.")
                     } footer: {
                         FooterText(footer)
                     }
@@ -119,7 +119,7 @@ struct ConversationThread: View {
                         if let result = exchange.result {
                             Text(result.reply.isEmpty ? "No answer." : result.reply)
                                 .textSelection(.enabled)
-                                .accessibilityLabel("\(exchange.pasted ? "Claude" : "Homebase"): \(result.reply.isEmpty ? "No answer." : result.reply)")
+                                .accessibilityLabel("\(exchange.pasted ? "Claude" : "Inglenook"): \(result.reply.isEmpty ? "No answer." : result.reply)")
                             // By position: the same message can come back twice, such as two unusable facts.
                             ForEach(Array(result.done.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
                             // Made without asking, because the user chose "Allow and tell me".

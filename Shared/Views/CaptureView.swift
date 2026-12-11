@@ -48,7 +48,7 @@ struct CaptureView: View {
                         Label("Choose Photo", systemImage: "photo")
                     }
                 } footer: {
-                    FooterText("Or drop a picture, text or a link here. Homebase reads it on this device and keeps none of it. Links are never opened: a link goes in the event's notes.")
+                    FooterText("Or drop a picture, text or a link here. Inglenook reads it on this device and keeps none of it. Links are never opened: a link goes in the event's notes.")
                 }
 
                 if reading {
@@ -76,7 +76,7 @@ struct CaptureView: View {
                 } else if hasRead && !reading {
                     Section {
                         EmptyState(title: "No dates found", systemImage: "calendar.badge.questionmark",
-                                   message: "Homebase looks for dates such as Friday 9 January or 9/1/2027.")
+                                   message: "Inglenook looks for dates such as Friday 9 January or 9/1/2027.")
                     }
                 }
 
@@ -202,7 +202,7 @@ struct CaptureView: View {
         do {
             merge(try await model.captureDraftsOnDevice(from: text))
         } catch {
-            note = "Apple's model couldn't read it, so these are from Homebase's own reading. \(error.localizedDescription)"
+            note = "Apple's model couldn't read it, so these are from Inglenook's own reading. \(error.localizedDescription)"
         }
     }
 

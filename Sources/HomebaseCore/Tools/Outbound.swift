@@ -121,7 +121,7 @@ public enum InviteFile {
         var lines = [
             "BEGIN:VCALENDAR",
             "VERSION:2.0",
-            "PRODID:-//Homebase//Homebase//EN",
+            "PRODID:-//Inglenook//Inglenook//EN",
             "METHOD:PUBLISH",
             "BEGIN:VEVENT",
             "UID:\(uid)",

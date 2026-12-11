@@ -22,13 +22,13 @@ public enum OnDeviceStatus: String, Sendable, Equatable, CaseIterable {
         case .ready:
             return "Apple's model on this device. Free, and nothing leaves the device."
         case .deviceNotEligible:
-            return "This device can't run Apple's on-device model. That needs an iPhone 15 Pro or newer on iOS 26, with Apple Intelligence switched on. Homebase works without it: add events by hand, or choose another brain in Settings."
+            return "This device can't run Apple's on-device model. That needs an iPhone 15 Pro or newer on iOS 26, with Apple Intelligence switched on. Inglenook works without it: add events by hand, or choose another brain in Settings."
         case .switchedOff:
             return "This device can run Apple's on-device model, but Apple Intelligence is switched off. Turn it on in the Settings app under Apple Intelligence & Siri, then come back. Until then you can add events by hand."
         case .notReady:
             return "Apple's on-device model isn't ready yet. iOS is still downloading or loading it, which can take a while on Wi-Fi after Apple Intelligence is first switched on. Until then you can add events by hand."
         case .unknown:
-            return "Apple's on-device model isn't available right now. Homebase works without it: add events by hand, or choose another brain in Settings."
+            return "Apple's on-device model isn't available right now. Inglenook works without it: add events by hand, or choose another brain in Settings."
         }
     }
 }

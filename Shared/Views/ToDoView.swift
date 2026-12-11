@@ -34,7 +34,7 @@ struct ToDoView: View {
                         EmptyState(
                             title: "Reminders are off",
                             systemImage: "checklist",
-                            message: "Turn them on in Settings, Connections. Homebase reads them on this device only.")
+                            message: "Turn them on in Settings, Connections. Inglenook reads them on this device only.")
                     }
                 } else {
                     if !filters.isEmpty {
@@ -72,7 +72,7 @@ struct ToDoView: View {
 
                     if !model.canWriteReminders {
                         Section {
-                            Label("Reminders are set to read only in Homebase, so nothing can be added or ticked off here. Change it in Settings, Connections.",
+                            Label("Reminders are set to read only in Inglenook, so nothing can be added or ticked off here. Change it in Settings, Connections.",
                                   systemImage: "lock")
                         }
                     }
@@ -99,7 +99,7 @@ struct ToDoView: View {
                 if model.canWriteReminders {
                     seed = ReminderSeed(title: chore, repeats: .weekly)
                 } else {
-                    error = "Homebase can't add reminders. Set Reminders to Read and write in Settings, Connections."
+                    error = "Inglenook can't add reminders. Set Reminders to Read and write in Settings, Connections."
                 }
             }
             .alert("That didn't work", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
@@ -217,7 +217,7 @@ struct ReminderEditorView: View {
             Form {
                 if !model.canWriteReminders {
                     Section {
-                        Label("Reminders aren't set to read and write in Homebase. Change it in Settings, Connections.",
+                        Label("Reminders aren't set to read and write in Inglenook. Change it in Settings, Connections.",
                               systemImage: "lock")
                     }
                 }
@@ -252,7 +252,7 @@ struct ReminderEditorView: View {
                             }
                         }
                     } footer: {
-                        FooterText("A list you share in Apple's Reminders app reaches the family through iCloud. Homebase sends nothing itself.")
+                        FooterText("A list you share in Apple's Reminders app reaches the family through iCloud. Inglenook sends nothing itself.")
                     }
                 }
 

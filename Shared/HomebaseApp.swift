@@ -49,7 +49,7 @@ struct PrivacyCover: View {
     var body: some View {
         ZStack {
             Rectangle().fill(.background)
-            Label("Homebase", systemImage: "lock.fill")
+            Label("Inglenook", systemImage: "lock.fill")
                 .font(.title2.weight(.semibold))
         }
         .ignoresSafeArea()
@@ -118,7 +118,7 @@ struct LockView: View {
                 .imageScale(.large)
                 .foregroundStyle(.tint)
                 .accessibilityHidden(true)
-            Text("Homebase is locked")
+            Text("Inglenook is locked")
                 .font(.title.weight(.semibold))
             Text("Your family's data is encrypted on this device. Unlock with Face ID, Touch ID or your passcode.")
                 .multilineTextAlignment(.center)

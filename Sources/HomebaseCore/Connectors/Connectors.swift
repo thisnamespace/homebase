@@ -68,7 +68,7 @@ public struct ConnectorManifest: Sendable, Hashable, Identifiable {
             hosts: [], userSuppliedHost: false, status: .ready),
         ConnectorManifest(
             id: .memory, name: "Memory",
-            reads: "Facts and preferences Homebase has saved",
+            reads: "Facts and preferences Inglenook has saved",
             writes: "New facts the brain proposes",
             hosts: [], userSuppliedHost: false, status: .ready),
         ConnectorManifest(
