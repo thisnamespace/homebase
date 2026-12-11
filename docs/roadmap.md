@@ -98,6 +98,24 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
   - It counts as a cloud brain everywhere privacy is decided: sources cut to their cloud visibility, no mail, no photo places or text, its changes always proposed as a cloud brain's, and a Sent log line for each send. It opens no connection of Inglenook's own, so the network guard allows no new host.
   - **Waiting on Michael** before it can answer on a phone: Apple gives it only to developers in the App Store Small Business Program (which needs the paid Apple Developer Program) with its managed entitlement assigned; request the entitlement at developer.apple.com/private-cloud-compute, then add it to the app's entitlements. Testing is through TestFlight or ad hoc builds. Until then the app shows why it can't answer.
   - Done when a question on Michael's phone is answered through it and appears in the Sent log, and the pull request says on which phone.
+  - Merged in #50. 11 Dec: Michael is in the Developer Program and has applied to the Small Business Program; next, request the entitlement.
+- [ ] **2.10 Your key, your choice.** **In review**, #51. Asked for by Michael on 11 Dec 2026. Branch `feat/your-key-your-choice`.
+  - Continue in Claude is hidden once a brain on your own key is set up.
+  - Each source gets a second ceiling, `ownKeyMaxCloudVisibility`, for Claude, ChatGPT or Gemini on your key. Capture can go to "All of it"; Photos and Gmail keep their caps. Everything else, Mac apps included, keeps the standard limits.
+  - `docs/privacy-tiers.md`: what each brain sees, what each provider keeps, six gaps (a consent screen first), and the email plan that earns trust.
+- [ ] **2.11 Out and about.** **Plan in review**. Asked for by Michael on 11 Dec 2026. Branch `docs/plan-out-and-about`, then `feat/journey-handoff`.
+  - Apple Maps works out leave-by times; the journey opens in Citymapper for public transport in London, Google Maps for other public transport and driving, and Apple Maps for walking and cycling, each a setting.
+  - Then London transport warnings (TfL), booking hand-off proposals and National Trust places through Apple Maps.
+  - Plan: `docs/plans/out-and-about.md`. It has 4 questions for Michael, two of them about rule 1.
+- [ ] **2.12 Things to do, and family profiles.** **Plan in review**. Asked for by Michael on 11 Dec 2026. Branch `docs/plan-out-and-about`, then `feat/profiles`.
+  - A profile per family member in the vault: age (month and year), likes, dislikes, food, access, memberships, notes. A new Profiles source: Nothing, "Ages and interests, no names" (labels like "Child B, 9"), or Everything on your own key.
+  - Suggestions: who's free, the weather, Apple Maps places, Ticketmaster events and your brain's web search, scored against everyone's profile, as proposal cards with leave-by, directions and booking links.
+  - Profiles grow only through proposals you confirm, after "How was it?".
+  - Plan: `docs/plans/things-to-do.md`, with 4 questions for Michael.
+- [ ] **2.13 Wishlists and deals.** **Plan in review**. Asked for by Michael on 11 Dec 2026. Branch `docs/plan-out-and-about`, then `feat/wishlists`.
+  - A Reminders list per person ("Wishlist: Sam"), with target prices and prices seen kept in the vault. Gift ideas and "Got it" marks stay private, never on the person's shared list.
+  - Deals: your brain's web search checks item names and target prices, weekly when the app opens and more often before birthdays and Christmas. Cards open the shop's page; Inglenook never buys, and has no affiliate links.
+  - Plan: `docs/plans/wishlists.md`, with 3 questions for Michael.
 
 ## 3. Photos and clean-up
 
