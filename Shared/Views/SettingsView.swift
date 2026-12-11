@@ -140,7 +140,7 @@ struct BrainSettingsView: View {
                 FooterText(footer(for: brain.kind))
             }
 
-            if brain.kind != .onDevice {
+            if !brain.kind.runsOnAppleModels {
                 Section("Model") {
                     TextField("Model", text: Binding(
                         get: { brain.model },
@@ -199,6 +199,8 @@ struct BrainSettingsView: View {
         switch kind {
         case .onDevice:
             return OnDeviceBrain.status.message
+        case .privateCloud:
+            return PrivateCloudBrain.status == .ready ? PrivateCloudStatus.ready.message : PrivateCloudBrain.unavailableReason
         case .claude, .openAI, .gemini:
             return "Uses your own API key and is billed by the provider. Questions, plus the sources you share with it, go to that company's servers."
         case .ollama:

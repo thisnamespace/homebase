@@ -5,6 +5,9 @@ import FoundationNetworking
 
 public enum BrainKind: String, Codable, Sendable, CaseIterable {
     case onDevice
+    /// Apple's larger model on Private Cloud Compute (iOS 27). Apple's framework makes the
+    /// connection, so Inglenook opens none and declares no host, but it counts as leaving the device.
+    case privateCloud
     case claude
     case openAI
     case gemini
@@ -13,6 +16,7 @@ public enum BrainKind: String, Codable, Sendable, CaseIterable {
     public var name: String {
         switch self {
         case .onDevice: "On this device (Apple)"
+        case .privateCloud: "Apple Private Cloud Compute"
         case .claude: "Claude (Anthropic)"
         case .openAI: "ChatGPT (OpenAI)"
         case .gemini: "Gemini (Google)"
@@ -23,17 +27,24 @@ public enum BrainKind: String, Codable, Sendable, CaseIterable {
     /// True for every brain except Apple's on-device model.
     public var leavesDevice: Bool { self != .onDevice }
 
+    /// True for Apple's two models, which the app reaches through Apple's framework, not HTTP.
+    /// They take one prompt per question, so earlier turns are written into it.
+    public var runsOnAppleModels: Bool { self == .onDevice || self == .privateCloud }
+
+    /// What the Sent log names as the destination when the brain has no host of its own.
+    public static let privateCloudDestination = "Apple Private Cloud Compute"
+
     public var needsAPIKey: Bool {
         switch self {
         case .claude, .openAI, .gemini: true
-        case .onDevice, .ollama: false
+        case .onDevice, .privateCloud, .ollama: false
         }
     }
 
     /// A starting model the user can change in Settings. Checked against each provider's docs on 7 Dec 2026.
     public var defaultModel: String {
         switch self {
-        case .onDevice: "system"
+        case .onDevice, .privateCloud: "system"
         case .claude: "claude-sonnet-5-5"
         case .openAI: "gpt-6.2-sol"
         case .gemini: "gemini-flash-latest"
@@ -56,10 +67,11 @@ public struct BrainSettings: Codable, Sendable, Hashable {
 
     public static let onDevice = BrainSettings()
 
-    /// The hosts this brain may reach. Empty for the on-device brain.
+    /// The hosts this brain may reach. Empty for Apple's two models: iOS makes the Private Cloud
+    /// Compute connection itself, as it does for iCloud, so the network guard allows nothing new.
     public var hosts: [String] {
         switch kind {
-        case .onDevice: []
+        case .onDevice, .privateCloud: []
         case .claude: ["api.anthropic.com"]
         case .openAI: ["api.openai.com"]
         case .gemini: ["generativelanguage.googleapis.com"]
@@ -72,6 +84,7 @@ public enum BrainError: Error, Equatable, Sendable {
     case missingAPIKey
     case badHost
     case onDeviceHasNoRequest
+    case privateCloudHasNoRequest
     case unreadableResponse(String)
     case provider(status: Int, message: String)
 }
@@ -92,6 +105,9 @@ public enum BrainRequest {
         switch settings.kind {
         case .onDevice:
             throw BrainError.onDeviceHasNoRequest
+
+        case .privateCloud:
+            throw BrainError.privateCloudHasNoRequest
 
         case .claude:
             request = URLRequest(url: URL(string: "https://api.anthropic.com/v1/messages")!)
@@ -153,7 +169,7 @@ public enum BrainRequest {
         }
         let text: String?
         switch kind {
-        case .onDevice:
+        case .onDevice, .privateCloud:
             text = nil
         case .claude:
             let blocks = json["content"] as? [[String: Any]]

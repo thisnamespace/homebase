@@ -33,7 +33,8 @@ public enum OnDeviceStatus: String, Sendable, Equatable, CaseIterable {
     }
 }
 
-/// How much of the family's data fits in one question to Apple's on-device model.
+/// How much of the family's data fits in one question to one of Apple's models.
+/// Used for the on-device model and for Private Cloud Compute, which reports a far larger window.
 public enum OnDeviceBudget {
     /// The window Apple documented for the first on-device model, in tokens.
     public static let baselineContextSize = 4096
