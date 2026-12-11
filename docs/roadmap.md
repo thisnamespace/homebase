@@ -112,6 +112,10 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
   - Suggestions: who's free, the weather, Apple Maps places, Ticketmaster events and your brain's web search, scored against everyone's profile, as proposal cards with leave-by, directions and booking links.
   - Profiles grow only through proposals you confirm, after "How was it?".
   - Plan: `docs/plans/things-to-do.md`, with 4 questions for Michael.
+- [ ] **2.13 Wishlists and deals.** **Plan in review**. Asked for by Michael on 11 Dec 2026. Branch `docs/plan-out-and-about`, then `feat/wishlists`.
+  - A Reminders list per person ("Wishlist: Sam"), with target prices and prices seen kept in the vault. Gift ideas and "Got it" marks stay private, never on the person's shared list.
+  - Deals: your brain's web search checks item names and target prices, weekly when the app opens and more often before birthdays and Christmas. Cards open the shop's page; Inglenook never buys, and has no affiliate links.
+  - Plan: `docs/plans/wishlists.md`, with 3 questions for Michael.
 
 ## 3. Photos and clean-up
 
