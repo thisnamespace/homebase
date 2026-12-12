@@ -127,7 +127,8 @@ final class AccessibilityAuditTests: XCTestCase {
                 if issue.auditType == .dynamicType, issue.element == nil { return true }
                 // Measured at an accessibility size below, as in testEveryTabPassesTheAudit.
                 if issue.auditType == .dynamicType, let element = issue.element, !element.label.isEmpty {
-                    toMeasure.append(TextToMeasure(tab: screen, label: element.label, height: element.frame.height,
+                    toMeasure.append(TextToMeasure(tab: screen, label: element.label, identifier: element.identifier,
+                                                   height: element.frame.height,
                                                    finding: "\(screen): \(issue.compactDescription) on \(self.describe(element))"))
                     return true
                 }
