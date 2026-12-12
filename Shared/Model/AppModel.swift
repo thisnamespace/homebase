@@ -130,7 +130,7 @@ final class AppModel {
         guard state != .unlocking else { return }
         state = .unlocking
         do {
-            let key = try await keyVault.unlock(reason: "Unlock Homebase")
+            let key = try await keyVault.unlock(reason: "Unlock Inglenook")
             vault = try store.load(key: key)
             self.key = key
             state = .unlocked
@@ -175,7 +175,7 @@ final class AppModel {
             try store.save(vault, key: key)
         } catch {
             // A failed save keeps the in-memory copy; the next change tries again.
-            print("Homebase: vault save failed: \(error)")
+            print("Inglenook: vault save failed: \(error)")
         }
     }
 
@@ -273,16 +273,27 @@ final class AppModel {
         let share = try captureShare(for: text).get()
         guard share == shown else { throw CaptureBrain.Refusal.changed }
         let now = Date(), settings = vault.brain
-        let request = try CaptureBrain.request(share, settings: settings, apiKey: apiKeys.key(for: settings.kind.rawValue),
-                                               now: now, timeZone: .current)
-        let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
-        if state == .unlocked {
-            update { $0.record(EgressRecord(host: sent.host, purpose: "Capture", sources: share.sources, bytesSent: sent.bytesSent)) }
+        let reply: String
+        let record: EgressRecord
+        if settings.kind == .privateCloud {
+            guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
+            let system = CaptureBrain.system(people: share.people, now: now, timeZone: .current)
+            let user = CaptureBrain.user(share.text)
+            reply = try await PrivateCloudBrain.respond(system: system, user: user)
+            record = EgressRecord(host: BrainKind.privateCloudDestination, purpose: "Capture", sources: share.sources,
+                                  bytesSent: (system + user).utf8.count)
         } else {
-            unloggedHandovers.append(EgressRecord(host: sent.host, purpose: "Capture", sources: share.sources,
-                                                  bytesSent: sent.bytesSent))
+            let request = try CaptureBrain.request(share, settings: settings, apiKey: apiKeys.key(for: settings.kind.rawValue),
+                                                   now: now, timeZone: .current)
+            let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
+            reply = try BrainRequest.text(from: sent.data, kind: settings.kind)
+            record = EgressRecord(host: sent.host, purpose: "Capture", sources: share.sources, bytesSent: sent.bytesSent)
         }
-        let reply = try BrainRequest.text(from: sent.data, kind: settings.kind)
+        if state == .unlocked {
+            update { $0.record(record) }
+        } else {
+            unloggedHandovers.append(record)
+        }
         return CaptureBrain.parse(reply, people: vault.people, now: now, calendar: .current, readBy: settings.kind.name)
     }
 
@@ -464,6 +475,11 @@ final class AppModel {
         }
     }
 
+    /// True when the brain is Claude, ChatGPT or Gemini and its key is saved.
+    var hasBrainOnYourKey: Bool {
+        vault.brain.kind.usesYourKey && apiKeys.key(for: vault.brain.kind.rawValue) != nil
+    }
+
     func newConversation() {
         conversation.clear()
         exchanges = []
@@ -475,17 +491,27 @@ final class AppModel {
         // Apple's on-device model has a small context window, so it gets the nearest items first.
         // How many depends on the phone: see OnDeviceBudget.
         if vault.brain.kind == .onDevice { visible = Array(visible.prefix(OnDeviceBrain.contextItemLimit)) }
+        if vault.brain.kind == .privateCloud { visible = Array(visible.prefix(await PrivateCloudBrain.contextItemLimit())) }
 
         let system = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current)
-        // Apple's model takes one prompt, so it gets the earlier turns written into it.
+        // Apple's models take one prompt, so they get the earlier turns written into it.
         let user = PromptBuilder.user(question: question, context: visible,
-                                      history: vault.brain.kind == .onDevice ? history : [])
+                                      history: vault.brain.kind.runsOnAppleModels ? history : [])
 
         var result = AskResult(reply: "")
         let text: String
         if vault.brain.kind == .onDevice {
             guard OnDeviceBrain.isAvailable else { throw BrainError.unreadableResponse(OnDeviceBrain.unavailableReason) }
             text = try await OnDeviceBrain.respond(system: system, user: user)
+        } else if vault.brain.kind == .privateCloud {
+            guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
+            text = try await PrivateCloudBrain.respond(system: system, user: user)
+            // Logged after Apple answers, like an HTTP send that succeeded. No contents, only the sources.
+            let purpose = skill.map { "Skill: " + $0.draft.name } ?? "Question"
+            let record = EgressRecord(host: BrainKind.privateCloudDestination, purpose: purpose,
+                                      sources: ContextGate.sources(of: visible), bytesSent: (system + user).utf8.count)
+            update { $0.record(record) }
+            result.sentTo = BrainKind.privateCloudDestination
         } else {
             let request = try BrainRequest.make(
                 settings: vault.brain, apiKey: apiKeys.key(for: vault.brain.kind.rawValue), system: system, user: user,
@@ -573,12 +599,12 @@ final class AppModel {
         switch action.tool {
         case "calendar.delete":
             guard let event = events.first(where: { $0.id == action.arguments["eventID"] }) else {
-                return .failure(PastedRefusal("Claude's answer named an event Homebase can't find"))
+                return .failure(PastedRefusal("Claude's answer named an event Inglenook can't find"))
             }
             return .success("Delete event: \(event.title)")
         case "reminders.complete":
             guard let reminder = reminders.first(where: { $0.id == action.arguments["reminderID"] }) else {
-                return .failure(PastedRefusal("Claude's answer named a reminder Homebase can't find"))
+                return .failure(PastedRefusal("Claude's answer named a reminder Inglenook can't find"))
             }
             return .success("Tick off reminder: \(reminder.title)")
         case "photos.delete", "photos.find":
@@ -739,7 +765,7 @@ final class AppModel {
             return "The email is in your mail app. It goes when you send it there."
         case InviteFile.tool:
             guard vault.policy.allows(.read, on: .calendar) else {
-                throw DeviceSourceError.invalid("Calendars are off in Homebase, so there's no event to share. Turn them on in Settings, Connections.")
+                throw DeviceSourceError.invalid("Calendars are off in Inglenook, so there's no event to share. Turn them on in Settings, Connections.")
             }
             guard let id = action.arguments["eventID"], let event = sources.event(id: id, personTags: vault.personTags) else {
                 throw DeviceSourceError.notFound
@@ -871,7 +897,7 @@ final class AppModel {
     /// An AI app's proposal always waits for you, whatever the approval choices say (rule 8).
     func queueFromConnector(_ action: ProposedAction) -> String {
         pending.append(PendingAction(action: action, summary: sentence(for: action), from: "An AI app on this Mac", proposer: .macApp))
-        return "Queued in Homebase. The family will see it under Waiting for you and can confirm or skip it."
+        return "Queued in Inglenook. The family will see it under Waiting for you and can confirm or skip it."
     }
 
     func recordConnector(tool: String, sources: [ConnectorID]) {

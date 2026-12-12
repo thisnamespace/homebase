@@ -82,7 +82,7 @@ struct VoiceSettingsSection: View {
         let download = "For a more natural voice, download an Enhanced or Premium one in System Settings: Accessibility, Read & Speak."
         #endif
         let personal = personalVoice == .denied
-            ? " Personal Voice is off for Homebase. Turn it on in the Settings app, under Accessibility, Personal Voice."
+            ? " Personal Voice is off for Inglenook. Turn it on in the Settings app, under Accessibility, Personal Voice."
             : ""
         return "Spoken by a voice on this device, and speaking to Ask is turned into text on this device too: no audio leaves it. \(download)\(personal)"
     }

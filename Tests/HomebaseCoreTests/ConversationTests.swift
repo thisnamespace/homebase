@@ -93,7 +93,7 @@ struct ConversationTests {
 
     @Test func onDevicePromptWritesTheConversationOut() {
         let prompt = PromptBuilder.user(question: "And Sunday?", context: [], history: history)
-        #expect(prompt.contains("Earlier in this conversation:\nFamily: What's on Saturday?\nHomebase: "))
+        #expect(prompt.contains("Earlier in this conversation:\nFamily: What's on Saturday?\nInglenook: "))
         #expect(prompt.hasSuffix("Question: And Sunday?"))
         #expect(!PromptBuilder.user(question: "Q", context: []).contains("Earlier"))
     }

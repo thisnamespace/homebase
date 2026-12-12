@@ -171,9 +171,9 @@ struct SpeakingMarkOverlay: View {
 
     private var spokenName: String {
         switch mood {
-        case .speaking: "Homebase, speaking"
-        case .listening: "Homebase, listening"
-        case .idle: "Homebase"
+        case .speaking: "Inglenook, speaking"
+        case .listening: "Inglenook, listening"
+        case .idle: "Inglenook"
         }
     }
 
@@ -248,7 +248,7 @@ struct SpeakingMarkOverlay: View {
                 .contentShape(shape)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Show Homebase")
+        .accessibilityLabel("Show Inglenook")
     }
 }
 

@@ -81,6 +81,13 @@ App Store risks: guideline 4.8 shouldn't apply, as Google sign-in reads mail and
 6. Second provider: Outlook or iCloud? *Outlook, unless the family mostly uses iCloud Mail.*
 7. Google's SDK or own OAuth code? *Own code, to keep rule 2.*
 
+## 6a. Added on 11 Dec 2026: organise first, trust later
+
+Michael's aim: tidy the inbox and unsubscribe from noise, by moving mail to folders that he checks and deletes himself, until he trusts Inglenook to do it on its own.
+- Step 5's clean-up applies a label such as "Inglenook/Noise" and archives. It never deletes.
+- After a sender's batches have been confirmed a few times without Undo, Inglenook offers "Allow and tell me" for that sender. It then says what it moved and offers Undo. That choice is per sender, and Michael can turn it back to "Ask each time" at any time.
+- Mail still reaches no cloud brain, your own key included (decision 3). `docs/privacy-tiers.md` has the full flow.
+
 ## 7. Sources
 
 - S1 Gmail API scopes (2026-09-10): https://developers.google.com/gmail/api/auth/scopes

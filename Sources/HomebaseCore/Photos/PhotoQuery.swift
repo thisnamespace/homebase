@@ -526,10 +526,10 @@ public enum PhotoFindReply {
     public static func text(_ photos: [FoundPhoto], query: PhotoQuery, limit: Int = 50, timeZone: TimeZone = .current) -> String {
         var notes: [String] = []
         if !query.text.isEmpty {
-            notes.append("Homebase doesn't search the text in photos for a brain, so it left out: \(query.text.joined(separator: ", ")).")
+            notes.append("Inglenook doesn't search the text in photos for a brain, so it left out: \(query.text.joined(separator: ", ")).")
         }
         if query.mentionsPlace {
-            notes.append("Homebase doesn't look up places.")
+            notes.append("Inglenook doesn't look up places.")
         }
         let tail = notes.isEmpty ? "" : "\n" + notes.joined(separator: " ")
         guard !photos.isEmpty else { return "Found no photos." + tail }

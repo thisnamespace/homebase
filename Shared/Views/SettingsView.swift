@@ -4,6 +4,31 @@ import SwiftUI
 import AppKit
 #endif
 
+/// Every source, each with its own switch. Off until the user turns it on (AGENTS.md rule 3).
+struct ConnectionsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(ConnectorManifest.all) { manifest in
+                    NavigationLink {
+                        ConnectorView(manifest: manifest)
+                    } label: {
+                        ValueRow(manifest.name, value: status(for: manifest))
+                    }
+                }
+            }
+        }
+        .navigationTitle("Connections")
+    }
+
+    private func status(for manifest: ConnectorManifest) -> String {
+        if manifest.status == .planned { return "Coming later" }
+        return manifest.label(for: model.vault.policy.grant(for: manifest.id).access)
+    }
+}
+
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmErase = false
@@ -19,7 +44,7 @@ struct SettingsView: View {
                     }
                 } footer: {
                     FooterText(model.vault.brain.kind.leavesDevice
-                         ? "This brain runs off the device. It only sees the sources you share with it below."
+                         ? "This brain runs off the device. It only sees the sources you share with it in Connections."
                          : "Runs on this device. Nothing is sent anywhere.")
                 }
 
@@ -33,21 +58,20 @@ struct SettingsView: View {
                     FooterText("Routines the brain proposed. None runs until you approve it.")
                 }
 
+                // One row rather than every source, so Settings fits on one iPad screen and reads at a glance.
                 Section {
-                    ForEach(ConnectorManifest.all) { manifest in
-                        NavigationLink {
-                            ConnectorView(manifest: manifest)
-                        } label: {
-                            ValueRow(manifest.name, value: status(for: manifest))
-                        }
+                    NavigationLink {
+                        ConnectionsView()
+                    } label: {
+                        ValueRow("Connections", value: connectionsSummary)
                     }
-                } header: {
-                    Text("Connections").foregroundStyle(Color.primary)
+                } footer: {
+                    FooterText("What Inglenook may read and change, and what each brain may see.")
                 }
 
                 #if os(macOS)
                 Section {
-                    Toggle("Let AI apps on this Mac use Homebase", isOn: Binding(
+                    Toggle("Let AI apps on this Mac use Inglenook", isOn: Binding(
                         get: { model.vault.localConnectorEnabled },
                         set: { on in model.update { $0.localConnectorEnabled = on } }))
                     Text(connectorStatus)
@@ -55,7 +79,7 @@ struct SettingsView: View {
                 } header: {
                     Text("AI apps on this Mac")
                 } footer: {
-                    FooterText("Claude Desktop, or any app that supports MCP connectors, can then read the sources below at their cloud brain setting, using your normal plan. Anything it proposes waits for you under Today. It only works while Homebase is open and unlocked.")
+                    FooterText("Claude Desktop, or any app that supports MCP connectors, can then read the sources in Connections at their cloud brain setting, using your normal plan. Anything it proposes waits for you under Today. It only works while Inglenook is open and unlocked.")
                 }
                 #endif
 
@@ -80,11 +104,11 @@ struct SettingsView: View {
 
                 Section {
                     Button("Lock now") { model.lock() }
-                    Button { confirmErase = true } label: { Label("Erase all Homebase data", systemImage: "trash") }
+                    Button { confirmErase = true } label: { Label("Erase all Inglenook data", systemImage: "trash") }
                 }
             }
             .navigationTitle("Settings")
-            .confirmationDialog("Erase everything Homebase has stored on this device?", isPresented: $confirmErase, titleVisibility: .visible) {
+            .confirmationDialog("Erase everything Inglenook has stored on this device?", isPresented: $confirmErase, titleVisibility: .visible) {
                 Button("Erase", role: .destructive) { model.eraseEverything() }
             } message: {
                 Text("Your calendars and reminders are not touched. Grants, skills, memory, the sent log and brain keys are deleted.")
@@ -108,16 +132,18 @@ struct SettingsView: View {
         return running == 0 ? "None running" : "\(running) running"
     }
 
-    private func status(for manifest: ConnectorManifest) -> String {
-        if manifest.status == .planned { return "Coming later" }
-        return manifest.label(for: model.vault.policy.grant(for: manifest.id).access)
+    private var connectionsSummary: String {
+        let on = ConnectorManifest.all.filter {
+            $0.status != .planned && model.vault.policy.grant(for: $0.id).access != .off
+        }.count
+        return on == 0 ? "All off" : "\(on) on"
     }
 
     private var hostsText: String {
         let hosts = model.vault.networkGuard.allowedHosts.sorted()
         return hosts.isEmpty
-            ? "Homebase may not contact any server right now."
-            : "Homebase may contact only: \(hosts.joined(separator: ", "))."
+            ? "Inglenook may not contact any server right now."
+            : "Inglenook may contact only: \(hosts.joined(separator: ", "))."
     }
 }
 
@@ -140,7 +166,7 @@ struct BrainSettingsView: View {
                 FooterText(footer(for: brain.kind))
             }
 
-            if brain.kind != .onDevice {
+            if !brain.kind.runsOnAppleModels {
                 Section("Model") {
                     TextField("Model", text: Binding(
                         get: { brain.model },
@@ -191,6 +217,8 @@ struct BrainSettingsView: View {
         switch kind {
         case .onDevice:
             return OnDeviceBrain.status.message
+        case .privateCloud:
+            return PrivateCloudBrain.status == .ready ? PrivateCloudStatus.ready.message : PrivateCloudBrain.unavailableReason
         case .claude, .openAI, .gemini:
             return "Uses your own API key and is billed by the provider. Questions, plus the sources you share with it, go to that company's servers."
         case .ollama:
@@ -220,7 +248,7 @@ struct ConnectorView: View {
             }
 
             Section {
-                Picker("Homebase may", selection: Binding(
+                Picker("Inglenook may", selection: Binding(
                     get: { grant.access },
                     set: { access in
                         var next = grant
@@ -233,7 +261,7 @@ struct ConnectorView: View {
             } footer: {
                 FooterText(!ready ? "This connection is planned for a later version."
                            : manifest.actsOnly ? "On lets the brain propose this. Each one waits for your Confirm, and nothing goes until you tap Send."
-                           : "Off means Homebase doesn't read it at all.")
+                           : "Off means Inglenook doesn't read it at all.")
             }
 
             if grant.access == .readWrite && !writeTools.isEmpty {
@@ -272,13 +300,13 @@ struct ConnectorView: View {
 
             if manifest.id == .capture {
                 Section {
-                    FooterText("When it's on, Capture is a button at the top of Today. Paste text, choose a photo or drop something on it, and Homebase proposes the events and reminders it finds. Each waits for your tap, and adding them needs Calendars or Reminders set to read and write. With Apple's model as your brain, it reads each capture too, on this device. A cloud brain sees a capture only if you allow it below, and only after you tap Ask on the Capture sheet and see what goes.")
+                    FooterText("When it's on, Capture is a button at the top of Today. Paste text, choose a photo or drop something on it, and Inglenook proposes the events and reminders it finds. Each waits for your tap, and adding them needs Calendars or Reminders set to read and write. With Apple's model as your brain, it reads each capture too, on this device. A cloud brain sees a capture only if you allow it below, and only after you tap Ask on the Capture sheet and see what goes.")
                 }
             }
 
             if manifest.id == .capture {
                 Section {
-                    Text("1. In Shortcuts, make a new shortcut and add the action Read this in Homebase.")
+                    Text("1. In Shortcuts, make a new shortcut and add the action Read this in Inglenook.")
                     #if os(macOS)
                     Text("2. Open the shortcut's details, turn on Use as Quick Action, then Share Menu. Let it receive images, PDFs and text.")
                     #else
@@ -286,9 +314,9 @@ struct ConnectorView: View {
                     #endif
                     Text("3. Check that the action's File is set to Shortcut Input.")
                 } header: {
-                    Text("Share to Homebase")
+                    Text("Share to Inglenook")
                 } footer: {
-                    FooterText("Then, in Photos, Safari or Files, share and choose your shortcut. Homebase opens, and once you unlock it, Capture shows what it found. Nothing is read before you unlock, and nothing is kept.")
+                    FooterText("Then, in Photos, Safari or Files, share and choose your shortcut. Inglenook opens, and once you unlock it, Capture shows what it found. Nothing is read before you unlock, and nothing is kept.")
                 }
             }
 
@@ -327,7 +355,11 @@ struct ConnectorView: View {
                     }
                     .disabled(!ready || grant.access == .off)
                 } footer: {
-                    FooterText("Applies to Claude, ChatGPT, Gemini and Ollama. Apple's on-device brain sees what Homebase can read, because it never leaves the device.")
+                    if manifest.onlyForYourKey(grant.cloudVisibility) {
+                        FooterText("\(manifest.label(for: grant.cloudVisibility)) goes only to Claude, ChatGPT or Gemini on your own key, because you chose that account. Private Cloud Compute, Ollama, the Claude app and AI apps on the Mac still get \(manifest.label(for: manifest.maxCloudVisibility).lowercased()). Apple's on-device brain sees what Inglenook can read.")
+                    } else {
+                        FooterText("Applies to every brain that leaves the device: Claude, ChatGPT, Gemini, Private Cloud Compute and Ollama. Apple's on-device brain sees what Inglenook can read, because it never leaves the device.")
+                    }
                 }
             }
         }
@@ -372,7 +404,7 @@ struct ConnectorView: View {
         } header: {
             Text("Shortcuts it may open")
         } footer: {
-            FooterText("Homebase opens only these, by name, and tells the brain only these names. Spell each one as it is in the Shortcuts app.")
+            FooterText("Inglenook opens only these, by name, and tells the brain only these names. Spell each one as it is in the Shortcuts app.")
         }
     }
 
@@ -442,7 +474,7 @@ struct BriefingSettingsView: View {
                     ), displayedComponents: .hourAndMinute)
                 }
                 if model.notificationsDenied {
-                    Label("Notifications are off for Homebase in the Settings app, so there's no morning notification. The widget and Siri still work.",
+                    Label("Notifications are off for Inglenook in the Settings app, so there's no morning notification. The widget and Siri still work.",
                           systemImage: "bell.slash")
                 }
             } footer: {
@@ -476,10 +508,10 @@ struct BriefingSettingsView: View {
             }
 
             Section("Siri") {
-                Text("\u{201C}What's on today in Homebase\u{201D} reads the briefing at the level above.")
-                Text("\u{201C}Add a family event in Homebase\u{201D} opens Homebase, which works the event out and asks you to confirm it.")
-                Text("\u{201C}What's left to do in Homebase\u{201D} reads what's due today and overdue, at the level above, when Reminders are on.")
-                Text("\u{201C}Add a chore in Homebase\u{201D} opens To do with the chore filled in, for you to check and add.")
+                Text("\u{201C}What's on today in Inglenook\u{201D} reads the briefing at the level above.")
+                Text("\u{201C}Add a family event in Inglenook\u{201D} opens Inglenook, which works the event out and asks you to confirm it.")
+                Text("\u{201C}What's left to do in Inglenook\u{201D} reads what's due today and overdue, at the level above, when Reminders are on.")
+                Text("\u{201C}Add a chore in Inglenook\u{201D} opens To do with the chore filled in, for you to check and add.")
             }
         }
         .navigationTitle("Briefing")
@@ -487,7 +519,7 @@ struct BriefingSettingsView: View {
 
     private func nudgeExplanation(for level: BriefingLevel) -> String {
         let what = "A clash that wasn't there before, chores past their date, or a birthday in the next 3 days with nothing else planned. "
-            + "Each comes once, at the morning notification time, and is worked out when you open Homebase."
+            + "Each comes once, at the morning notification time, and is worked out when you open Inglenook."
         switch level {
         case .off:
             return what + " With Show set to Off, no nudge is sent."
@@ -501,11 +533,11 @@ struct BriefingSettingsView: View {
     private func explanation(for level: BriefingLevel) -> String {
         switch level {
         case .off:
-            return "Off: nothing about your family shows outside Homebase's lock. No notification, and the widget and Siri show nothing."
+            return "Off: nothing about your family shows outside Inglenook's lock. No notification, and the widget and Siri show nothing."
         case .summary:
             return "Counts only, such as \u{201C}3 events, 1 clash\u{201D}. No titles or names are kept or shown outside the lock."
         case .details:
-            return "Titles, times and names show in the notification and on the widget, and Siri reads them out, without unlocking Homebase. iOS holds the next 7 mornings' notifications until they're due. Your iPhone's own lock still applies."
+            return "Titles, times and names show in the notification and on the widget, and Siri reads them out, without unlocking Inglenook. iOS holds the next 7 mornings' notifications until they're due. Your iPhone's own lock still applies."
         }
     }
 }
@@ -551,7 +583,7 @@ struct LedgerView: View {
         List {
             if model.vault.ledger.isEmpty {
                 EmptyState(title: "Nothing sent", systemImage: "checkmark.shield",
-                           message: "Homebase hasn't sent anything off this device.")
+                           message: "Inglenook hasn't sent anything off this device.")
             }
             ForEach(model.vault.ledger) { record in
                 VStack(alignment: .leading, spacing: 4) {
@@ -589,7 +621,7 @@ struct ConnectorHelpView: View {
     var body: some View {
         Form {
             Section("1. Install the helper") {
-                Text("In a copy of the Homebase repository, run:")
+                Text("In a copy of the Inglenook repository, run:")
                 Text("swift build -c release --product homebase-mcp\nsudo cp .build/release/homebase-mcp /usr/local/bin/")
                     .font(.body.monospaced())
                     .textSelection(.enabled)
@@ -605,7 +637,7 @@ struct ConnectorHelpView: View {
                 }
             }
             Section("3. Restart Claude Desktop") {
-                Text("Keep Homebase open and unlocked. The first time, macOS may ask whether Claude can use data from Homebase: that's the helper reaching the connector inside Homebase's sandbox.")
+                Text("Keep Inglenook open and unlocked. The first time, macOS may ask whether Claude can use data from Inglenook: that's the helper reaching the connector inside Inglenook's sandbox.")
             }
         }
         .formStyle(.grouped)

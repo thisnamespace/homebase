@@ -92,6 +92,7 @@ struct MailTests {
         #expect(Vault.fresh.policy.grant(for: .gmail) == .off)
         #expect(manifest.status == .planned)
         #expect(manifest.maxCloudVisibility == CloudVisibility.none)
+        #expect(manifest.ownKeyMaxCloudVisibility == CloudVisibility.none)
     }
 
     @Test func mailNeverReachesCloudBrains() {
@@ -99,6 +100,7 @@ struct MailTests {
         policy.set(Grant(access: .readWrite, cloudVisibility: .full), for: .gmail)
         #expect(policy.grant(for: .gmail).cloudVisibility == CloudVisibility.none)
         #expect(MCPHandler.visibility(.gmail, policy) == CloudVisibility.none)
+        #expect(policy.cloudVisibility(for: .gmail, yourKey: true) == CloudVisibility.none)
 
         let item = Self.message.contextItem(when: "Fri 14:00")
         for kind in BrainKind.allCases {

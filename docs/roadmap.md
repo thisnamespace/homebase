@@ -93,6 +93,29 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 - [x] **2.8 Continue in Claude.** #39, **Done**. Branch `feat/continue-in-claude`.
   - Michael wants Claude on his subscription, not an API key. Anthropic doesn't let other apps sign in with a Claude subscription, so on the iPhone the route is a hand-over: a button in Ask shares the question, the conversation and the context allowed for cloud brains into the Claude app, which answers there. On the Mac the route is the connector (2.1).
   - What Claude proposes comes back only if the user pastes it into Homebase, where it becomes a proposal like any other.
+- [ ] **2.9 Apple's Private Cloud Compute as a brain.** **In review**. Asked for by Michael on 11 Dec 2026. Branch `feat/pcc-brain`.
+  - A new brain choice: Apple's larger model on Private Cloud Compute, through the Foundation Models framework on iOS and macOS 27. No API key and no cost to the family within Apple's daily allowance.
+  - It counts as a cloud brain everywhere privacy is decided: sources cut to their cloud visibility, no mail, no photo places or text, its changes always proposed as a cloud brain's, and a Sent log line for each send. It opens no connection of Inglenook's own, so the network guard allows no new host.
+  - **Waiting on Michael** before it can answer on a phone: Apple gives it only to developers in the App Store Small Business Program (which needs the paid Apple Developer Program) with its managed entitlement assigned; request the entitlement at developer.apple.com/private-cloud-compute, then add it to the app's entitlements. Testing is through TestFlight or ad hoc builds. Until then the app shows why it can't answer.
+  - Done when a question on Michael's phone is answered through it and appears in the Sent log, and the pull request says on which phone.
+  - Merged in #50. 11 Dec: Michael is in the Developer Program and has applied to the Small Business Program; next, request the entitlement.
+- [ ] **2.10 Your key, your choice.** **In review**, #51. Asked for by Michael on 11 Dec 2026. Branch `feat/your-key-your-choice`.
+  - Continue in Claude is hidden once a brain on your own key is set up.
+  - Each source gets a second ceiling, `ownKeyMaxCloudVisibility`, for Claude, ChatGPT or Gemini on your key. Capture can go to "All of it"; Photos and Gmail keep their caps. Everything else, Mac apps included, keeps the standard limits.
+  - `docs/privacy-tiers.md`: what each brain sees, what each provider keeps, six gaps (a consent screen first), and the email plan that earns trust.
+- [ ] **2.11 Out and about.** **Plan in review**. Asked for by Michael on 11 Dec 2026. Branch `docs/plan-out-and-about`, then `feat/journey-handoff`.
+  - Apple Maps works out leave-by times; the journey opens in Citymapper for public transport in London, Google Maps for other public transport and driving, and Apple Maps for walking and cycling, each a setting.
+  - Then London transport warnings (TfL), booking hand-off proposals and National Trust places through Apple Maps.
+  - Plan: `docs/plans/out-and-about.md`. It has 4 questions for Michael, two of them about rule 1.
+- [ ] **2.12 Things to do, and family profiles.** **Plan in review**. Asked for by Michael on 11 Dec 2026. Branch `docs/plan-out-and-about`, then `feat/profiles`.
+  - A profile per family member in the vault: age (month and year), likes, dislikes, food, access, memberships, notes. A new Profiles source: Nothing, "Ages and interests, no names" (labels like "Child B, 9"), or Everything on your own key.
+  - Suggestions: who's free, the weather, Apple Maps places, Ticketmaster events and your brain's web search, scored against everyone's profile, as proposal cards with leave-by, directions and booking links.
+  - Profiles grow only through proposals you confirm, after "How was it?".
+  - Plan: `docs/plans/things-to-do.md`, with 4 questions for Michael.
+- [ ] **2.13 Wishlists and deals.** **Plan in review**. Asked for by Michael on 11 Dec 2026. Branch `docs/plan-out-and-about`, then `feat/wishlists`.
+  - A Reminders list per person ("Wishlist: Sam"), with target prices and prices seen kept in the vault. Gift ideas and "Got it" marks stay private, never on the person's shared list.
+  - Deals: your brain's web search checks item names and target prices, weekly when the app opens and more often before birthdays and Christmas. Cards open the shop's page; Inglenook never buys, and has no affiliate links.
+  - Plan: `docs/plans/wishlists.md`, with 3 questions for Michael.
 
 ## 3. Photos and clean-up
 
@@ -156,9 +179,11 @@ Since then, To do and voice have shipped on iPhone, so version 1 on Android is s
 
 ## Maintenance (any time, small)
 
-- [ ] **M1 Accessibility audit (issue #2).** **Waiting on Michael**: #19 fixed Homebase's own footers and headers; 25 of the 27 findings left are iOS's iPad tab bar, and the last two need the accent colour from the design restyle. Branch `fix/accessibility-audit`. 30 to 37 findings on iPad on Xcode 27, mostly Dynamic Type on unlabelled elements, and a few contrast findings in footers iOS draws. Fix what is Homebase's own, then make the audit blocking again in `ci.yml`. If what's left is drawn by iOS, list it in the issue and say so.
+- [x] **M1 Accessibility audit (issue #2).** **Done**, #47. Homebase's own findings are fixed (#19 and later changes); the audit now blocks CI and allows only the 5 Dynamic Type findings iPadOS draws in its tab bar. Branch `fix/accessibility-audit`. 30 to 37 findings on iPad on Xcode 27, mostly Dynamic Type on unlabelled elements, and a few contrast findings in footers iOS draws. Fix what is Homebase's own, then make the audit blocking again in `ci.yml`. If what's left is drawn by iOS, list it in the issue and say so.
 - [x] **M2 Dependabot #3 and #4.** **Done**: both merged on 10 Dec 2026, with swift-crypto 5.2.0 pinned. `actions/checkout` 4 to 7, and `swift-crypto` 4.5.2 to 5.2.0. Merge `main` into each, run the tests, and note in the pull request anything the major version changes. Michael merges.
 - [ ] **M3 Retire the handoff.** **Later**. When 1.1 to 2.1 are done, fold what's still useful from `docs/handoff.md` into `AGENTS.md` or the README, and delete it.
+- [ ] **M4 Rename the app to Inglenook.** #49, **In review**. Homebase is also a UK DIY chain. Changes the display name (so the Siri phrases follow), the permission sentences, every sentence on screen, the words sent to brains and the connector, the widget's text, the README, the public page draft and the phone checklist. Before TestFlight: search the name in App Store Connect (the app record needs a name no other app has) and the UK and US trade mark registers, and say "What's on today in Inglenook" to Siri on the phone.
+- [ ] **M5 Rename the code names.** **Later**, before the App Store. The Xcode project, targets, modules, bundle ids, app group and the `homebase-mcp` helper. Needs a move of the vault and lock-screen folders, kept widgets and the Claude Desktop config line, so it is its own piece of work with phone checks.
 
 ## Found along the way
 

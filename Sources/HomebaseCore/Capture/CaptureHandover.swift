@@ -14,8 +14,8 @@ public struct CaptureHandover: Sendable, Equatable {
         public var message: String {
             switch self {
             case .empty: "There was nothing to read. Share some text, a picture or a PDF."
-            case .tooLarge: "That file is too large for Homebase to read. The limit is 20 MB."
-            case .unsupported: "Homebase reads text, pictures and PDFs only."
+            case .tooLarge: "That file is too large for Inglenook to read. The limit is 20 MB."
+            case .unsupported: "Inglenook reads text, pictures and PDFs only."
             }
         }
     }

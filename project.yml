@@ -41,19 +41,19 @@ targets:
     info:
       path: Platforms/iOS/Info.plist
       properties:
-        CFBundleDisplayName: Homebase
+        CFBundleDisplayName: Inglenook
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         UISupportedInterfaceOrientations~ipad:
           [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown,
            UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        NSFaceIDUsageDescription: Homebase uses Face ID to unlock your family's encrypted data.
-        NSCalendarsFullAccessUsageDescription: Homebase reads your calendars on this device to build your briefing and spot clashes, and adds events you confirm.
-        NSRemindersFullAccessUsageDescription: Homebase reads your reminders on this device and adds or ticks off the ones you confirm.
-        NSLocalNetworkUsageDescription: Homebase talks to Ollama or Home Assistant on your home network, only if you turn them on.
-        NSMicrophoneUsageDescription: Homebase listens only after you tap the mic in Ask, until you tap it again. Your voice is turned into text on this device and never leaves it.
-        NSSpeechRecognitionUsageDescription: Homebase turns what you say into text on this device only. It never sends your voice to Apple's servers.
-        NSPhotoLibraryUsageDescription: Homebase looks through your photos on this device to find old screenshots, extra burst shots, near-duplicates and blurry shots, and to look photos up. It deletes, shares or adds to an album only the photos you choose.
+        NSFaceIDUsageDescription: Inglenook uses Face ID to unlock your family's encrypted data.
+        NSCalendarsFullAccessUsageDescription: Inglenook reads your calendars on this device to build your briefing and spot clashes, and adds events you confirm.
+        NSRemindersFullAccessUsageDescription: Inglenook reads your reminders on this device and adds or ticks off the ones you confirm.
+        NSLocalNetworkUsageDescription: Inglenook talks to Ollama or Home Assistant on your home network, only if you turn them on.
+        NSMicrophoneUsageDescription: Inglenook listens only after you tap the mic in Ask, until you tap it again. Your voice is turned into text on this device and never leaves it.
+        NSSpeechRecognitionUsageDescription: Inglenook turns what you say into text on this device only. It never sends your voice to Apple's servers.
+        NSPhotoLibraryUsageDescription: Inglenook looks through your photos on this device to find old screenshots, extra burst shots, near-duplicates and blurry shots, and to look photos up. It deletes, shares or adds to an album only the photos you choose.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
         # Background app refresh for new-clash nudges (2.3). Needs both keys; no entitlement.
@@ -66,6 +66,8 @@ targets:
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        # The tile colour from docs/design/colours-and-type.md: the tint for every control.
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         # Apple's model framework only exists from iOS 26. Weak, so the app still launches on iOS 18.
         OTHER_LDFLAGS: ["$(inherited)", "-weak_framework", "FoundationModels"]
 
@@ -83,9 +85,9 @@ targets:
     info:
       path: Platforms/iOS/HomebaseWidget-Info.plist
       properties:
-        CFBundleDisplayName: Homebase
+        CFBundleDisplayName: Inglenook
         # The widget reads the calendar itself, under the permission given to the app.
-        NSCalendarsFullAccessUsageDescription: Homebase reads your calendars on this device to build your briefing and spot clashes, and adds events you confirm.
+        NSCalendarsFullAccessUsageDescription: Inglenook reads your calendars on this device to build your briefing and spot clashes, and adds events you confirm.
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
@@ -113,12 +115,13 @@ targets:
     info:
       path: Platforms/macOS/Info.plist
       properties:
-        CFBundleDisplayName: Homebase
+        CFBundleDisplayName: Inglenook
+        CFBundleName: Inglenook
         LSApplicationCategoryType: public.app-category.productivity
-        NSCalendarsFullAccessUsageDescription: Homebase reads your calendars on this Mac to build your board and spot clashes, and adds events you confirm.
-        NSRemindersFullAccessUsageDescription: Homebase reads your reminders on this Mac and adds or ticks off the ones you confirm.
-        NSPhotoLibraryUsageDescription: Homebase looks through your photos on this device to find old screenshots, extra burst shots, near-duplicates and blurry shots, and to look photos up. It deletes, shares or adds to an album only the photos you choose.
-        NSLocalNetworkUsageDescription: Homebase talks to Ollama or Home Assistant on your home network, only if you turn them on.
+        NSCalendarsFullAccessUsageDescription: Inglenook reads your calendars on this Mac to build your board and spot clashes, and adds events you confirm.
+        NSRemindersFullAccessUsageDescription: Inglenook reads your reminders on this Mac and adds or ticks off the ones you confirm.
+        NSPhotoLibraryUsageDescription: Inglenook looks through your photos on this device to find old screenshots, extra burst shots, near-duplicates and blurry shots, and to look photos up. It deletes, shares or adds to an album only the photos you choose.
+        NSLocalNetworkUsageDescription: Inglenook talks to Ollama or Home Assistant on your home network, only if you turn them on.
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true
     settings:

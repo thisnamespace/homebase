@@ -25,7 +25,7 @@ final class IntentInbox {
 struct AddFamilyEventIntent: AppIntent {
     static let title: LocalizedStringResource = "Add a family event"
     static let description = IntentDescription(
-        "Hands what you say to Homebase, which works out the event and asks you to confirm it.")
+        "Hands what you say to Inglenook, which works out the event and asks you to confirm it.")
     static let openAppWhenRun = true
 
     @Parameter(title: "Event", requestValueDialog: "What's the event?")
@@ -42,9 +42,9 @@ struct AddFamilyEventIntent: AppIntent {
 /// You speak, it answers aloud, then listens again. Siri hands nothing over: the conversation,
 /// the brain and the vault stay in the app (rule 10).
 struct TalkIntent: AppIntent {
-    static let title: LocalizedStringResource = "Talk to Homebase"
+    static let title: LocalizedStringResource = "Talk to Inglenook"
     static let description = IntentDescription(
-        "Opens Homebase and starts a spoken conversation with your assistant.")
+        "Opens Inglenook and starts a spoken conversation with your assistant.")
     static let openAppWhenRun = true
 
     @MainActor
@@ -59,17 +59,17 @@ struct TalkIntent: AppIntent {
 struct TodayBriefingIntent: AppIntent {
     static let title: LocalizedStringResource = "What's on today"
     static let description = IntentDescription(
-        "Reads today's family briefing at the level you chose in Homebase.")
+        "Reads today's family briefing at the level you chose in Inglenook.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let settings = LockScreenStore.load()
         guard settings.level != .off else {
-            return .result(dialog: "Briefings are off. In Homebase, open Settings, then Briefing, and choose what Siri may read out.")
+            return .result(dialog: "Briefings are off. In Inglenook, open Settings, then Briefing, and choose what Siri may read out.")
         }
         guard let briefing = BriefingReader.today(settings: settings) else {
-            return .result(dialog: "Homebase can't read your calendars. Open Homebase and check Connections.")
+            return .result(dialog: "Inglenook can't read your calendars. Open Inglenook and check Connections.")
         }
         return .result(dialog: "\(briefing.spoken)")
     }
@@ -80,7 +80,7 @@ struct TodayBriefingIntent: AppIntent {
 struct AddChoreIntent: AppIntent {
     static let title: LocalizedStringResource = "Add a chore"
     static let description = IntentDescription(
-        "Opens Homebase with a new chore filled in for you to check and save.")
+        "Opens Inglenook with a new chore filled in for you to check and save.")
     static let openAppWhenRun = true
 
     @Parameter(title: "Chore", requestValueDialog: "What's the chore?")
@@ -98,17 +98,17 @@ struct AddChoreIntent: AppIntent {
 struct LeftToDoIntent: AppIntent {
     static let title: LocalizedStringResource = "What's left to do"
     static let description = IntentDescription(
-        "Reads what's due today and overdue, at the level you chose in Homebase.")
+        "Reads what's due today and overdue, at the level you chose in Inglenook.")
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @MainActor
     func perform() async throws -> some IntentResult & ProvidesDialog {
         let settings = LockScreenStore.load()
         guard settings.level != .off else {
-            return .result(dialog: "Briefings are off. In Homebase, open Settings, then Briefing, and choose what Siri may read out.")
+            return .result(dialog: "Briefings are off. In Inglenook, open Settings, then Briefing, and choose what Siri may read out.")
         }
         guard let briefing = await BriefingReader.leftToDo(settings: settings) else {
-            return .result(dialog: "Homebase can't read your reminders. Open Homebase and check Connections.")
+            return .result(dialog: "Inglenook can't read your reminders. Open Inglenook and check Connections.")
         }
         return .result(dialog: "\(briefing.spoken)")
     }
@@ -119,9 +119,9 @@ struct LeftToDoIntent: AppIntent {
 /// memory and opens the app. Nothing is read until Homebase is unlocked with Face ID: then the Capture
 /// sheet finds the dates and proposes events and reminders, each waiting for your tap (rules 4, 6 and 10).
 struct ReadInHomebaseIntent: AppIntent {
-    static let title: LocalizedStringResource = "Read this in Homebase"
+    static let title: LocalizedStringResource = "Read this in Inglenook"
     static let description = IntentDescription(
-        "Hands text, a picture or a PDF to Homebase, which finds the dates in it once unlocked and proposes events and reminders for you to add.")
+        "Hands text, a picture or a PDF to Inglenook, which finds the dates in it once unlocked and proposes events and reminders for you to add.")
     static let openAppWhenRun = true
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
@@ -137,7 +137,7 @@ struct ReadInHomebaseIntent: AppIntent {
     var text: String?
 
     static var parameterSummary: some ParameterSummary {
-        Summary("Read \(\.$file) in Homebase") {
+        Summary("Read \(\.$file) in Inglenook") {
             \.$text
         }
     }

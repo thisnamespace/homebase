@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: swift test
-      - name: Connector helper answers when Homebase isn't running
+      - name: Connector helper answers when Inglenook isn't running
         run: |
           swift build --product homebase-mcp
           printf '%s\n' \
@@ -30,7 +30,7 @@ jobs:
             '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"homebase_upcoming","arguments":{}}}' \
             | .build/debug/homebase-mcp --socket /tmp/no-homebase-here.sock | tee helper.out
           grep -q '"name":"homebase"' helper.out
-          grep -q "Homebase isn't available" helper.out
+          grep -q "Inglenook isn't available" helper.out
           test "$(wc -l < helper.out)" -eq 2
 
   apple:
@@ -105,10 +105,9 @@ jobs:
           for report in ~/Library/Logs/DiagnosticReports/Homebase*; do
             [ -f "$report" ] && head -120 "$report"
           done || true
-      # Report only until issue #2 is fixed: findings show in the log but don't fail the run.
+      # Blocking since issue #2: the only findings allowed are the ones iPadOS draws in its tab bar.
       # Runs on iPad, so the sidebar layout and the Board are audited too.
-      - name: Accessibility audit on iPad (report only)
-        continue-on-error: true
+      - name: Accessibility audit on iPad (blocking)
         # Without the boot below, the test runner stalled for 13 minutes on a cold iPad simulator.
         # With it, run 48164866636 took 8.5 minutes to boot and 5 to test, so 15 was too tight.
         timeout-minutes: 25
