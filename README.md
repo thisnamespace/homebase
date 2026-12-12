@@ -4,7 +4,7 @@ A family assistant for iPhone, iPad and Mac that orchestrates your calendars, re
 
 **The promise.** We never see your data. Inglenook keeps and learns what makes it better for your family, encrypted on your devices, and you can see, correct and delete all of it. You decide, source by source and brain by brain, what sees your data, and action by action, what it can do.
 
-Renamed from Homebase on 10 Dec 2026, because Homebase is also a UK DIY chain. The app's name, Siri phrases and words on screen say Inglenook. Since 12 Dec 2026 the Xcode project, targets, Swift modules, bundle ids and the `inglenook-mcp` helper say Inglenook too; only the GitHub repository keeps the old name. Status: builds in CI for all three with Xcode 27, and its tests run on an iPhone 17 Pro simulator. It first ran on a real phone, an iPhone 17 Pro, on 8 Dec 2026; [First run on an iPhone](docs/first-run-iphone.md) lists what has been checked there. It is not on TestFlight.
+Renamed from Homebase on 10 Dec 2026, because Homebase is also a UK DIY chain. The app's name, Siri phrases and words on screen say Inglenook. Since 12 Dec 2026 the Xcode project, targets, Swift modules, bundle ids and the `inglenook-mcp` helper say Inglenook too, and so does the GitHub repository. Only the family encryption labels keep the old name, because they are protocol constants. Status: builds in CI for all three with Xcode 27, and its tests run on an iPhone 17 Pro simulator. It first ran on a real phone, an iPhone 17 Pro, on 8 Dec 2026; [First run on an iPhone](docs/first-run-iphone.md) lists what has been checked there. It is not on TestFlight.
 
 | Build | Scheme | For |
 | --- | --- | --- |
