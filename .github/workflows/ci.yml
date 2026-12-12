@@ -186,3 +186,24 @@ jobs:
           for report in ~/Library/Logs/DiagnosticReports/Inglenook*; do
             [ -f "$report" ] && head -120 "$report"
           done || true
+
+  # The one check the ruleset on main requires, so auto-merge waits for everything. It passes when
+  # each job above passed, or was skipped because the pull request can't affect it, so a docs-only
+  # pull request isn't left waiting for iPhone and iPad checks that never run.
+  ci-passed:
+    name: CI passed
+    if: always()
+    needs: [changes, core-linux, mac, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every job passed or was rightly skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            case "$result" in
+              success|skipped) ;;
+              *) echo "A job ended as $result."; exit 1 ;;
+            esac
+          done
