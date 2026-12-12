@@ -57,14 +57,16 @@ struct InglenookApp: App {
     }
 }
 
-/// The focused window's tab, for the Go menu.
+/// The focused window's tab and Find, for the menu commands.
 extension FocusedValues {
     @Entry var selectedTab: Binding<AppTab>?
+    @Entry var find: (() -> Void)?
 }
 
-/// The Go menu, with a shortcut for each tab. It needs an unlocked window in front.
+/// The Go menu, with a shortcut for each tab, and Find. Each needs an unlocked window in front.
 struct InglenookCommands: Commands {
     @FocusedValue(\.selectedTab) private var selectedTab
+    @FocusedValue(\.find) private var find
 
     var body: some Commands {
         CommandMenu("Go") {
@@ -73,6 +75,11 @@ struct InglenookCommands: Commands {
                     .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
                     .disabled(selectedTab == nil)
             }
+        }
+        CommandGroup(after: .textEditing) {
+            Button("Find in To do") { find?() }
+                .keyboardShortcut("f")
+                .disabled(find == nil)
         }
     }
 }
@@ -124,19 +131,24 @@ enum AppTab: Hashable, CaseIterable {
 
 struct MainTabs: View {
     @State private var selection = AppTab.today
+    @State private var findRequest = 0
 
     var body: some View {
         // A tab bar on iPhone; a sidebar on iPad and Mac.
         TabView(selection: $selection) {
             // Five tabs is the most an iPhone shows without a "More" tab. Skills live under Settings.
             Tab("Today", systemImage: "calendar", value: AppTab.today) { TodayView() }
-            Tab("To do", systemImage: "checklist", value: AppTab.toDo) { ToDoView() }
+            Tab("To do", systemImage: "checklist", value: AppTab.toDo) { ToDoView(findRequest: findRequest) }
             Tab("Board", systemImage: "rectangle.grid.2x2", value: AppTab.board) { BoardView() }
             Tab("Ask", systemImage: "bubble.left", value: AppTab.ask) { AskView() }
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
         .focusedSceneValue(\.selectedTab, $selection)
+        .focusedSceneValue(\.find) {
+            selection = .toDo
+            findRequest += 1
+        }
         // The speaking mark floats above every tab while an answer is read aloud.
         .overlay(alignment: .topTrailing) {
             SpeakingMarkOverlay { selection = .ask }
@@ -166,11 +178,8 @@ struct LockView: View {
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
-            Image(systemName: "lock.shield")
-                .font(.largeTitle)
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-                .accessibilityHidden(true)
+            // The lock screen is one of the places the arch appears (docs/design/brand.md).
+            StillMark()
             Text("Inglenook is locked")
                 .font(.title.weight(.semibold))
             Text("Your family's data is encrypted on this device. Unlock with Face ID, Touch ID or your passcode.")

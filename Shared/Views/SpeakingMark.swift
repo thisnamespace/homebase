@@ -57,6 +57,28 @@ private enum MarkBox {
     }
 }
 
+/// The mark standing still on its ground, for the lock screen. Nothing moves here: the ember only
+/// moves while Inglenook listens or speaks (docs/design/brand.md, Motion).
+struct StillMark: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 22, style: .continuous).fill(MarkColours.ground)
+            ArchShape().fill(MarkColours.arch)
+            EmberShape(width: 12, height: 12).fill(MarkColours.ember)
+        }
+        // The ring shows the tile's edge in the dark theme, where the ground alone is under 3:1.
+        .overlay {
+            if colorScheme == .dark {
+                RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(MarkColours.ringDark, lineWidth: 1)
+            }
+        }
+        .frame(width: 96, height: 96)
+        .accessibilityHidden(true)
+    }
+}
+
 /// The mark itself: the arch, with the ember moving for the state.
 struct HearthMark: View {
     enum Mood: Equatable {
