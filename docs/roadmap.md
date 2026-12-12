@@ -1,4 +1,4 @@
-# Homebase roadmap
+# Inglenook roadmap
 
 Updated 9 Dec 2026 by the cloud Claude session, after reading `main` at 27bc248 and the open pull requests. This is the one list of work. `docs/handoff.md` explains how to work in this repo; this file says what to do next.
 
@@ -33,7 +33,7 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 | #14 | Handoff to Claude in Xcode, and the three research plans |
 | #15 | Info.plist for signed UI test builds |
 | #16 | Mic in Ask with on-device speech, answers read aloud, Siri "What's left to do" and "Add a chore" |
-| #17, #20 | Conversation in Ask; hands-free voice and "Talk to Homebase" |
+| #17, #20 | Conversation in Ask; hands-free voice and "Talk to Inglenook" |
 | #19 | Footer and header contrast for the accessibility audit (33 findings to 27) |
 | #21, #27, #31, #42, #43 | Photos: rules, clean-up of screenshots and bursts, near-duplicates and blur, look-up, sharing without location |
 | #22, #25, #35 | Email core: rules, Google sign-in requests with PKCE, dates and sender checks |
@@ -51,9 +51,9 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 ## 1. Finish what's in flight
 
 - [x] **1.1 Conversation in Ask.** #17, **Done**. It conflicts with #16 in `AskView.swift`, which is now on `main`: merge `main` into `feat/conversation`, keep the mic and read-aloud in the thread layout, and re-run the checks.
-- [x] **1.2 Hands-free voice.** #20, **Done**. Includes "Talk to Homebase" in Siri, which Michael chose on 10 Dec: it opens Homebase, unlocks with Face ID and starts listening. Branch `feat/hands-free-voice` from `main`. Commit 2d981fe on the Mac's `try/conversation-voice` is the starting point.
+- [x] **1.2 Hands-free voice.** #20, **Done**. Includes "Talk to Inglenook" in Siri, which Michael chose on 10 Dec: it opens Inglenook, unlocks with Face ID and starts listening. Branch `feat/hands-free-voice` from `main`. Commit 2d981fe on the Mac's `try/conversation-voice` is the starting point.
   - A pause sends the question, the answer is read aloud, then it listens again. A tap stops it.
-  - It never listens while Homebase is locked or in the background, and stops on lock.
+  - It never listens while Inglenook is locked or in the background, and stops on lock.
   - Done when Michael has held a three-turn spoken conversation on his phone, and the pull request says on which brain.
 - [ ] **1.4 Read answers in the best voice, with the speaking mark.** #48, from the Xcode session. Its checks passed on 10 Dec, but it now conflicts with `main`: merge `main` into it, run the tests again, then merge once green.
 - [ ] **1.3 Second round of phone checks.** **Waiting on Michael** (he needs his phone). Branch `docs/phone-checks-2`.
@@ -68,17 +68,17 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
     1. Run `HomebaseMac`.
     2. `swift build -c release --product homebase-mcp`, then copy `.build/release/homebase-mcp` to `/usr/local/bin/`. Michael types his password.
     3. Add the config from that screen to Claude Desktop's config, then restart Claude Desktop. This briefly drops the cloud session's link to the Mac.
-    4. In Homebase on the Mac, switch on "Let AI apps on this Mac use Homebase". Set Calendars and Reminders to read, and give cloud brains at least titles and times.
-  - Done when: "What's on this week?" in Claude Desktop answers from Homebase; "Add dentist Thursday at 9 for Sam" lands under "Waiting for you" and not in the calendar; the Sent log lists each read. The README's connector section records the result and the versions used.
+    4. In Inglenook on the Mac, switch on "Let AI apps on this Mac use Inglenook". Set Calendars and Reminders to read, and give cloud brains at least titles and times.
+  - Done when: "What's on this week?" in Claude Desktop answers from Inglenook; "Add dentist Thursday at 9 for Sam" lands under "Waiting for you" and not in the calendar; the Sent log lists each read. The README's connector section records the result and the versions used.
 - [x] **2.2 Nudges, scheduled while unlocked.** **Done**, #24. Agreed with Michael on 10 Dec: a new clash, chores overdue (one nudge each morning), and a birthday in the next 3 days with nothing else planned that day, each with its own switch and all off by default. Branch `feat/nudges`.
   - Rules in HomebaseCore (`NudgeBuilder`): which nudges are due, worded at the briefing level. At Counts only no title or name appears. Tests for each kind, the wording at each level, and no repeat of a nudge already sent.
   - App: schedule them at each refresh, as `BriefingScheduler` does for the morning briefing. A switch per kind in Settings.
   - The vault's key needs Face ID, so nothing here may run with the vault closed.
 - [x] **2.3 Nudges from the background.** **Done**, #37. Branch `feat/nudges-background`. Hashed keys of the clashes seen sit in `LockScreenSettings`, only while the briefing and new-clash nudges are on: a decision for Michael in the pull request.
-  - A `BGAppRefreshTask` that reads only EventKit and `LockScreenSettings`, as the widget does, to catch a clash added while Homebase hasn't been opened. It can't open the vault, run skills or ask a brain.
-  - Done when a clash added in Apple's Calendar produces a nudge without opening Homebase, at the briefing level. iOS decides when background tasks run, so the pull request says how it was tested.
-- [ ] **2.4 Capture from anywhere.** Steps 1 to 4 **Done**: core rules and in-app capture (#41), brains (#44), the "Read this in Homebase" Shortcuts action (#45). Step 5, the share extension, is **Waiting on Michael**: it needs rule 10 changed. Step 5 to come. Built with the plan's recommended answers; Michael to confirm. Branch `docs/plan-capture`, then `feat/capture`.
-  - The idea: share a screenshot, a photo of a school letter, some text or a link to Homebase, and it proposes events and reminders for you to confirm.
+  - A `BGAppRefreshTask` that reads only EventKit and `LockScreenSettings`, as the widget does, to catch a clash added while Inglenook hasn't been opened. It can't open the vault, run skills or ask a brain.
+  - Done when a clash added in Apple's Calendar produces a nudge without opening Inglenook, at the briefing level. iOS decides when background tasks run, so the pull request says how it was tested.
+- [ ] **2.4 Capture from anywhere.** Steps 1 to 4 **Done**: core rules and in-app capture (#41), brains (#44), the "Read this in Inglenook" Shortcuts action (#45). Step 5, the share extension, is **Waiting on Michael**: it needs rule 10 changed. Step 5 to come. Built with the plan's recommended answers; Michael to confirm. Branch `docs/plan-capture`, then `feat/capture`.
+  - The idea: share a screenshot, a photo of a school letter, some text or a link to Inglenook, and it proposes events and reminders for you to confirm.
   - The hard part: a share extension can't open the vault, and rule 10 allows nothing else outside it. Write `docs/plans/capture.md` first. It should answer how the item reaches the app (held in memory and handed over as the app opens, or a rule change for one short-lived encrypted file), and read text from images on the device with Vision. Ask Michael before building.
   - Plan in review: `docs/plans/capture.md`, pull request #23. It has 7 decisions for Michael.
 - [ ] **2.5 Mail-style event rows and the Confirm / Skip control from the mockups.** **Waiting on Michael**: offered on 8 Dec, not agreed. Branch `feat/mail-style-rows`.
@@ -89,11 +89,11 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
   - An older vault's switch carries over: on becomes Ask each time, off becomes Allow and tell me for the on-device brain only.
   - Done when tests cover each fixed limit, the carry-over, and that no brain can lift a limit.
 - [x] **2.7 Act for me with a tap.** **Done**, #33. Agreed with Michael on 10 Dec 2026. Branch `feat/act-for-me`.
-  - New sources, each off by default: Messages and Mail (iOS's compose sheets, filled in by Homebase, sent only when the user taps Send), event invites (share the event), and Shortcuts (opens a Shortcut from a list the user approved in Homebase). No new hosts: iOS sends messages and email as it does now.
+  - New sources, each off by default: Messages and Mail (iOS's compose sheets, filled in by Inglenook, sent only when the user taps Send), event invites (share the event), and Shortcuts (opens a Shortcut from a list the user approved in Inglenook). No new hosts: iOS sends messages and email as it does now.
   - Every one of these always waits for a tap (rule 4).
 - [x] **2.8 Continue in Claude.** #39, **Done**. Branch `feat/continue-in-claude`.
   - Michael wants Claude on his subscription, not an API key. Anthropic doesn't let other apps sign in with a Claude subscription, so on the iPhone the route is a hand-over: a button in Ask shares the question, the conversation and the context allowed for cloud brains into the Claude app, which answers there. On the Mac the route is the connector (2.1).
-  - What Claude proposes comes back only if the user pastes it into Homebase, where it becomes a proposal like any other.
+  - What Claude proposes comes back only if the user pastes it into Inglenook, where it becomes a proposal like any other.
 - [ ] **2.9 Apple's Private Cloud Compute as a brain.** Built and merged (#50); **Waiting on Michael** for Apple's entitlement. Asked for by Michael on 11 Dec 2026. Branch `feat/pcc-brain`.
   - A new brain choice: Apple's larger model on Private Cloud Compute, through the Foundation Models framework on iOS and macOS 27. No API key and no cost to the family within Apple's daily allowance.
   - It counts as a cloud brain everywhere privacy is decided: sources cut to their cloud visibility, no mail, no photo places or text, its changes always proposed as a cloud brain's, and a Sent log line for each send. It opens no connection of Inglenook's own, so the network guard allows no new host.
@@ -180,10 +180,10 @@ Since then, To do and voice have shipped on iPhone, so version 1 on Android is s
 
 ## Maintenance (any time, small)
 
-- [x] **M1 Accessibility audit (issue #2).** **Done**, #47. Homebase's own findings are fixed (#19 and later changes); the audit now blocks CI and allows only the 5 Dynamic Type findings iPadOS draws in its tab bar. Branch `fix/accessibility-audit`. 30 to 37 findings on iPad on Xcode 27, mostly Dynamic Type on unlabelled elements, and a few contrast findings in footers iOS draws. Fix what is Homebase's own, then make the audit blocking again in `ci.yml`. If what's left is drawn by iOS, list it in the issue and say so.
+- [x] **M1 Accessibility audit (issue #2).** **Done**, #47. Inglenook's own findings are fixed (#19 and later changes); the audit now blocks CI and allows only the 5 Dynamic Type findings iPadOS draws in its tab bar. Branch `fix/accessibility-audit`. 30 to 37 findings on iPad on Xcode 27, mostly Dynamic Type on unlabelled elements, and a few contrast findings in footers iOS draws. Fix what is Inglenook's own, then make the audit blocking again in `ci.yml`. If what's left is drawn by iOS, list it in the issue and say so.
 - [x] **M2 Dependabot #3 and #4.** **Done**: both merged on 10 Dec 2026, with swift-crypto 5.2.0 pinned. `actions/checkout` 4 to 7, and `swift-crypto` 4.5.2 to 5.2.0. Merge `main` into each, run the tests, and note in the pull request anything the major version changes. Michael merges.
 - [ ] **M3 Retire the handoff.** **Later**. When 1.1 to 2.1 are done, fold what's still useful from `docs/handoff.md` into `AGENTS.md` or the README, and delete it.
-- [x] **M4 Rename the app to Inglenook.** **Done**, #49. Still to do by hand, before TestFlight: Homebase is also a UK DIY chain. Changes the display name (so the Siri phrases follow), the permission sentences, every sentence on screen, the words sent to brains and the connector, the widget's text, the README, the public page draft and the phone checklist. Before TestFlight: search the name in App Store Connect (the app record needs a name no other app has) and the UK and US trade mark registers, and say "What's on today in Inglenook" to Siri on the phone.
+- [x] **M4 Rename the app to Inglenook.** **Done**, #49. Homebase is also a UK DIY chain. The display name (so the Siri phrases follow), the permission sentences, every sentence on screen, the words sent to brains and the connector, the widget's text, the README, the public page draft and the phone checklist now say Inglenook. Still to do by hand, before TestFlight: search the name in App Store Connect (the app record needs a name no other app has) and the UK and US trade mark registers, and say "What's on today in Inglenook" to Siri on the phone.
 - [ ] **M5 Rename the code names.** **Later**, before the App Store. The Xcode project, targets, modules, bundle ids, app group and the `homebase-mcp` helper. Needs a move of the vault and lock-screen folders, kept widgets and the Claude Desktop config line, so it is its own piece of work with phone checks.
 
 ## Found along the way
