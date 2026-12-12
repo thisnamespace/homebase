@@ -42,10 +42,26 @@ jobs:
       # The image's default Xcode can be older than its newest simulator runtime. Use the newest
       # released Xcode 27 on the image, which is also what the App Store installs on a new Mac.
       - name: Select the newest released Xcode 27
+        id: xcode
         run: |
           NEWEST="$(ls -d /Applications/Xcode_27.[0-9].app | sort -t. -k2 -n | tail -1)"
           echo "Using $NEWEST"
           sudo xcode-select -s "$NEWEST"
+          echo "build=$(xcodebuild -version | sed -n 's/^Build version //p')" >> "$GITHUB_OUTPUT"
+          echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+      # Xcode's compile cache is keyed by file contents, not timestamps, so it survives a fresh
+      # checkout. It and the precompiled SDK modules are kept between runs, per Xcode build, and
+      # start afresh each month so they don't grow without end. Saved even when the build fails,
+      # so the next push to the pull request still starts warm.
+      - name: Restore the compile cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+            ~/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules
+          key: xcode-mac-${{ steps.xcode.outputs.build }}-${{ steps.xcode.outputs.month }}-${{ github.sha }}
+          restore-keys: xcode-mac-${{ steps.xcode.outputs.build }}-${{ steps.xcode.outputs.month }}-
       - name: Show the tools
         run: |
           sw_vers
@@ -60,7 +76,16 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build -project Inglenook.xcodeproj -scheme InglenookMac \
-            -destination "platform=macOS" CODE_SIGNING_ALLOWED=NO
+            -destination "platform=macOS" CODE_SIGNING_ALLOWED=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=YES
+      - name: Save the compile cache
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+            ~/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules
+          key: xcode-mac-${{ steps.xcode.outputs.build }}-${{ steps.xcode.outputs.month }}-${{ github.sha }}
 
   # The iPhone and iPad run side by side on their own runners. Each boots its simulator in the
   # background while it builds, so the slow first boot (11 minutes for the iPad in run
@@ -85,10 +110,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Select the newest released Xcode 27
+        id: xcode
         run: |
           NEWEST="$(ls -d /Applications/Xcode_27.[0-9].app | sort -t. -k2 -n | tail -1)"
           echo "Using $NEWEST"
           sudo xcode-select -s "$NEWEST"
+          echo "build=$(xcodebuild -version | sed -n 's/^Build version //p')" >> "$GITHUB_OUTPUT"
+          echo "month=$(date -u +%Y-%m)" >> "$GITHUB_OUTPUT"
+      - name: Restore the compile cache
+        id: cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+            ~/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules
+          key: xcode-ios-${{ steps.xcode.outputs.build }}-${{ steps.xcode.outputs.month }}-${{ github.sha }}
+          restore-keys: xcode-ios-${{ steps.xcode.outputs.build }}-${{ steps.xcode.outputs.month }}-
       - name: Generate the Xcode project
         run: scripts/setup-mac.sh --no-open
       # The image only ships this year's phones, so the iPhone 17 Pro is created here. The iPad is
@@ -122,7 +159,16 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project Inglenook.xcodeproj -scheme Inglenook \
-            -destination "platform=iOS Simulator,id=$SIM_ID" CODE_SIGNING_ALLOWED=NO
+            -destination "platform=iOS Simulator,id=$SIM_ID" CODE_SIGNING_ALLOWED=NO \
+            COMPILATION_CACHE_ENABLE_CACHING=YES
+      - name: Save the compile cache
+        if: always() && steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/Library/Developer/Xcode/DerivedData/CompilationCache.noindex
+            ~/Library/Developer/Xcode/DerivedData/SDKExplicitPrecompiledModules
+          key: xcode-ios-${{ steps.xcode.outputs.build }}-${{ steps.xcode.outputs.month }}-${{ github.sha }}
       - name: Wait for the simulator to finish booting
         timeout-minutes: 20
         run: xcrun simctl bootstatus "$SIM_ID" -b
