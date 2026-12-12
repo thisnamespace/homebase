@@ -4,6 +4,31 @@ import SwiftUI
 import AppKit
 #endif
 
+/// Every source, each with its own switch. Off until the user turns it on (AGENTS.md rule 3).
+struct ConnectionsView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(ConnectorManifest.all) { manifest in
+                    NavigationLink {
+                        ConnectorView(manifest: manifest)
+                    } label: {
+                        ValueRow(manifest.name, value: status(for: manifest))
+                    }
+                }
+            }
+        }
+        .navigationTitle("Connections")
+    }
+
+    private func status(for manifest: ConnectorManifest) -> String {
+        if manifest.status == .planned { return "Coming later" }
+        return manifest.label(for: model.vault.policy.grant(for: manifest.id).access)
+    }
+}
+
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @State private var confirmErase = false
@@ -19,7 +44,7 @@ struct SettingsView: View {
                     }
                 } footer: {
                     FooterText(model.vault.brain.kind.leavesDevice
-                         ? "This brain runs off the device. It only sees the sources you share with it below."
+                         ? "This brain runs off the device. It only sees the sources you share with it in Connections."
                          : "Runs on this device. Nothing is sent anywhere.")
                 }
 
@@ -33,16 +58,15 @@ struct SettingsView: View {
                     FooterText("Routines the brain proposed. None runs until you approve it.")
                 }
 
+                // One row rather than every source, so Settings fits on one iPad screen and reads at a glance.
                 Section {
-                    ForEach(ConnectorManifest.all) { manifest in
-                        NavigationLink {
-                            ConnectorView(manifest: manifest)
-                        } label: {
-                            ValueRow(manifest.name, value: status(for: manifest))
-                        }
+                    NavigationLink {
+                        ConnectionsView()
+                    } label: {
+                        ValueRow("Connections", value: connectionsSummary)
                     }
-                } header: {
-                    Text("Connections").foregroundStyle(Color.primary)
+                } footer: {
+                    FooterText("What Inglenook may read and change, and what each brain may see.")
                 }
 
                 #if os(macOS)
@@ -55,7 +79,7 @@ struct SettingsView: View {
                 } header: {
                     Text("AI apps on this Mac")
                 } footer: {
-                    FooterText("Claude Desktop, or any app that supports MCP connectors, can then read the sources below at their cloud brain setting, using your normal plan. Anything it proposes waits for you under Today. It only works while Inglenook is open and unlocked.")
+                    FooterText("Claude Desktop, or any app that supports MCP connectors, can then read the sources in Connections at their cloud brain setting, using your normal plan. Anything it proposes waits for you under Today. It only works while Inglenook is open and unlocked.")
                 }
                 #endif
 
@@ -108,9 +132,11 @@ struct SettingsView: View {
         return running == 0 ? "None running" : "\(running) running"
     }
 
-    private func status(for manifest: ConnectorManifest) -> String {
-        if manifest.status == .planned { return "Coming later" }
-        return manifest.label(for: model.vault.policy.grant(for: manifest.id).access)
+    private var connectionsSummary: String {
+        let on = ConnectorManifest.all.filter {
+            $0.status != .planned && model.vault.policy.grant(for: $0.id).access != .off
+        }.count
+        return on == 0 ? "All off" : "\(on) on"
     }
 
     private var hostsText: String {
