@@ -139,6 +139,8 @@ struct ProviderKeepsTests {
         #expect(ConsentBook.keepsInBrief(.gemini)!.contains("free tier"))
         #expect(ConsentBook.geminiFreeTierWarning.contains("people at Google may read them"))
         #expect(ConsentBook.geminiFreeTierWarning.contains("billing"))
+    }
+}
 
 extension CloudConsentTests {
     @Test func aConsentThisBuildCantReadIsDroppedNotFatal() throws {
