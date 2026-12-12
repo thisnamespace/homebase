@@ -104,7 +104,11 @@ struct SettingsView: View {
 
                 Section {
                     Button("Lock now") { model.lock() }
-                    Button(role: .destructive) { confirmErase = true } label: { Label("Erase all Inglenook data", systemImage: "trash") }
+                    // The system's red misses 4.5:1 on a grouped row, so the label takes the brand's danger.
+                    Button(role: .destructive) { confirmErase = true } label: {
+                        Label("Erase all Inglenook data", systemImage: "trash")
+                            .foregroundStyle(Brand.danger)
+                    }
                 }
             }
             .navigationTitle("Settings")
