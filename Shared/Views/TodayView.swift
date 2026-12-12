@@ -125,10 +125,15 @@ struct TodayView: View {
 
 struct EventRow: View {
     let event: FamilyEvent
+    /// In Ask, where an answer can span the week, the day goes above the time.
+    var showsDay = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Group {
+            VStack(alignment: .leading, spacing: 0) {
+                if showsDay {
+                    Text(event.start, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                }
                 if event.isAllDay {
                     Text("All day")
                 } else {
