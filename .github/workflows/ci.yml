@@ -14,14 +14,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Mac runners are shared by every open pull request, so a pull request that only touches docs
-  # (docs/, Markdown, the licence) skips the Mac, iPhone and iPad jobs. Their checks show as
-  # skipped, which counts as passing. Pushes to main always run everything.
+  # Mac runners are shared by every open pull request, so each pull request runs only the Apple
+  # jobs its files can affect. The iPhone and iPad jobs test the same app, so they go together.
+  # A path not listed below runs everything, as does every push to main. A skipped check counts
+  # as passing.
   changes:
     name: What changed
     runs-on: ubuntu-latest
     outputs:
-      apple: ${{ steps.diff.outputs.apple }}
+      mac: ${{ steps.diff.outputs.mac }}
+      ios: ${{ steps.diff.outputs.ios }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,17 +33,23 @@ jobs:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
+          mac=false ios=false
           if [ "$EVENT" != pull_request ]; then
-            echo "apple=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          git diff --name-only "$BASE"...HEAD | tee changed.txt
-          if grep -vqE '^docs/|\.md$|^LICENSE$' changed.txt; then
-            echo "apple=true" >> "$GITHUB_OUTPUT"
+            mac=true ios=true
           else
-            echo "Only docs changed, so the Mac, iPhone and iPad jobs are skipped."
-            echo "apple=false" >> "$GITHUB_OUTPUT"
+            while IFS= read -r file; do
+              case "$file" in
+                docs/*|*.md|LICENSE) ;;
+                Sources/inglenook-mcp/*|Sources/InglenookSocket/*|Assets/macOS/*|Tests/*) mac=true ;;
+                Widget/*|UITests/*|Assets/iOS/*|Assets/Widget/*) ios=true ;;
+                *) mac=true ios=true ;;
+              esac
+              echo "$file"
+            done < <(git diff --name-only "$BASE"...HEAD)
           fi
+          echo "Mac: $mac. iPhone and iPad: $ios."
+          echo "mac=$mac" >> "$GITHUB_OUTPUT"
+          echo "ios=$ios" >> "$GITHUB_OUTPUT"
 
   core-linux:
     name: Core tests and connector helper (Linux)
@@ -65,7 +73,7 @@ jobs:
   mac:
     name: Mac build and core tests (Xcode 27)
     needs: changes
-    if: needs.changes.outputs.apple == 'true'
+    if: needs.changes.outputs.mac == 'true'
     # The Xcode 27 image: the Xcode a new Mac gets from the App Store.
     runs-on: xcode-27
     steps:
@@ -99,7 +107,7 @@ jobs:
   ios:
     name: ${{ matrix.name }} (Xcode 27)
     needs: changes
-    if: needs.changes.outputs.apple == 'true'
+    if: needs.changes.outputs.ios == 'true'
     runs-on: xcode-27
     timeout-minutes: 45
     strategy:
