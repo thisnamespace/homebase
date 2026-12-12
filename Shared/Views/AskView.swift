@@ -93,6 +93,8 @@ struct ConversationThread: View {
     @Binding var question: String
     let footer: String
     @State private var confirmed: [String] = []
+    /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
+    @State private var confirmFeedback: ConfirmFeedback?
     @FocusState private var typing: Bool
 
     private var thinking: Bool {
@@ -153,7 +155,10 @@ struct ConversationThread: View {
                     Section("Waiting for you") {
                         ForEach(Array(confirmed.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
                         ForEach(model.pending) { item in
-                            PendingRow(item: item) { message in confirmed.append(message) }
+                            PendingRow(item: item) { message, refused in
+                                confirmFeedback = ConfirmFeedback(refused: refused)
+                                confirmed.append(message)
+                            }
                         }
                     }
                 }
@@ -166,6 +171,10 @@ struct ConversationThread: View {
                     }
                     .id("end")
                 }
+            }
+            // Here, not on the row: the row leaves the list as soon as Confirm is tapped.
+            .sensoryFeedback(trigger: confirmFeedback) { _, feedback in
+                feedback.map { $0.refused ? .warning : .success }
             }
             .safeAreaInset(edge: .bottom) {
                 HStack(alignment: .bottom) {
