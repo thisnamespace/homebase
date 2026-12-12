@@ -361,9 +361,12 @@ struct CheckInHistoryView: View {
                                                   calendar: .current),
                           preview: SharePreview("Check-in history")) {
                     Label("Export as CSV", systemImage: "square.and.arrow.up")
-                        // Wraps rather than clips at large text sizes (the audit found it clipped on iPad).
+                        // Takes the row's whole width, so it wraps rather than clips at large text
+                        // sizes. On iPad it was drawn at its default width and clipped there.
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             } footer: {
                 FooterText("Leaves Inglenook only if you share it.")
             }
