@@ -98,6 +98,33 @@ final class AppModel {
         var pasted = false
     }
 
+    /// The consent sheet waiting for an answer, before the first send to a brain off the device.
+    /// In memory only: the answer is what the vault keeps.
+    private(set) var consentRequest: ConsentRequest?
+
+    /// Where a send that needs consent started, so only that screen shows the sheet.
+    enum ConsentOrigin { case ask, capture }
+
+    struct ConsentRequest: Identifiable {
+        let id = UUID()
+        let summary: ConsentSummary
+        let origin: ConsentOrigin
+        fileprivate let answer: CheckedContinuation<Bool, Never>
+    }
+
+    enum ConsentError: LocalizedError, Equatable {
+        case declined(String)
+        /// A skill can't show the sheet, so it waits until you've agreed from Ask.
+        case needed(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .declined(let recipient): "Not sent. Nothing went to \(recipient)."
+            case .needed(let brain): "Not sent. Ask \(brain) something in Ask first, to see what it gets and agree."
+            }
+        }
+    }
+
     private var key: Data?
     private let store = VaultStore()
     private let keyVault = KeyVault()
@@ -153,6 +180,7 @@ final class AppModel {
         events = []
         reminders = []
         pending = []
+        answerConsent(false)
         outbound = nil
         finishOutbound()
         undone = []
@@ -272,6 +300,7 @@ final class AppModel {
     func askCloud(aboutCapture text: String, shown: CaptureBrain.Share) async throws -> [CaptureDraft] {
         let share = try captureShare(for: text).get()
         guard share == shown else { throw CaptureBrain.Refusal.changed }
+        try await requireConsent(from: .capture)
         let now = Date(), settings = vault.brain
         let reply: String
         let record: EgressRecord
@@ -279,12 +308,14 @@ final class AppModel {
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
             let system = CaptureBrain.system(people: share.people, now: now, timeZone: .current)
             let user = CaptureBrain.user(share.text)
+            try checkConsentStillCovers()
             reply = try await PrivateCloudBrain.respond(system: system, user: user)
             record = EgressRecord(host: BrainKind.privateCloudDestination, purpose: "Capture", sources: share.sources,
                                   bytesSent: (system + user).utf8.count)
         } else {
             let request = try CaptureBrain.request(share, settings: settings, apiKey: apiKeys.key(for: settings.kind.rawValue),
                                                    now: now, timeZone: .current)
+            try checkConsentStillCovers()
             let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
             reply = try BrainRequest.text(from: sent.data, kind: settings.kind)
             record = EgressRecord(host: sent.host, purpose: "Capture", sources: share.sources, bytesSent: sent.bytesSent)
@@ -461,7 +492,7 @@ final class AppModel {
         exchanges.append(exchange)
         let brain = vault.brain.kind, policy = vault.policy
         do {
-            let result = try await ask(text, history: conversation.history(brain: brain, policy: policy))
+            let result = try await ask(text, history: conversation.history(brain: brain, policy: policy), consentFrom: .ask)
             // Locked or started afresh while waiting: the thread is gone, so the answer is dropped too.
             guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].result = result
@@ -485,7 +516,11 @@ final class AppModel {
         exchanges = []
     }
 
-    func ask(_ question: String, fromSkill skill: Skill? = nil, history: [ConversationTurn] = []) async throws -> AskResult {
+    /// - Parameter consentFrom: the screen that may show the consent sheet. Nil for a skill,
+    ///   which then fails until you've agreed from Ask.
+    func ask(_ question: String, fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
+             consentFrom origin: ConsentOrigin? = nil) async throws -> AskResult {
+        try await requireConsent(from: origin)
         let all = await context()
         var visible = ContextGate.filter(all, policy: vault.policy, brain: vault.brain.kind)
         // Apple's on-device model has a small context window, so it gets the nearest items first.
@@ -505,6 +540,7 @@ final class AppModel {
             text = try await OnDeviceBrain.respond(system: system, user: user)
         } else if vault.brain.kind == .privateCloud {
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
+            try checkConsentStillCovers()
             text = try await PrivateCloudBrain.respond(system: system, user: user)
             // Logged after Apple answers, like an HTTP send that succeeded. No contents, only the sources.
             let purpose = skill.map { "Skill: " + $0.draft.name } ?? "Question"
@@ -516,6 +552,7 @@ final class AppModel {
             let request = try BrainRequest.make(
                 settings: vault.brain, apiKey: apiKeys.key(for: vault.brain.kind.rawValue), system: system, user: user,
                 history: history)
+            try checkConsentStillCovers()
             let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
             let purpose = skill.map { "Skill: " + $0.draft.name } ?? "Question"
             let record = EgressRecord(
@@ -559,6 +596,44 @@ final class AppModel {
         update { SkillBook.propose(reply.skills, into: &$0.skills) }
         result.proposedSkills = vault.skills.count - before
         return result
+    }
+
+    // MARK: Consent before the first send off the device
+
+    /// Waits for the consent sheet when the chosen brain hasn't been agreed to, or would now see
+    /// more than was agreed. Throws if you decline, or if nothing can show the sheet.
+    private func requireConsent(from origin: ConsentOrigin?) async throws {
+        guard vault.needsCloudConsent,
+              let summary = ConsentBook.summary(policy: vault.policy, settings: vault.brain) else { return }
+        guard let origin else { throw ConsentError.needed(summary.brain.name) }
+        answerConsent(false)
+        let agreed = await withCheckedContinuation { answer in
+            consentRequest = ConsentRequest(summary: summary, origin: origin, answer: answer)
+        }
+        // Locked, or a setting changed while the sheet was open: what you agreed to isn't what would go.
+        guard agreed, state == .unlocked,
+              ConsentBook.summary(policy: vault.policy, settings: vault.brain) == summary else {
+            throw ConsentError.declined(summary.recipient)
+        }
+        update { $0.agree(to: summary) }
+    }
+
+    /// Checked again just before anything goes: a setting changed while the context was gathered
+    /// mustn't send more than you agreed to.
+    private func checkConsentStillCovers() throws {
+        guard vault.needsCloudConsent else { return }
+        throw ConsentError.declined(ConsentBook.summary(policy: vault.policy, settings: vault.brain)?.recipient ?? vault.brain.kind.name)
+    }
+
+    /// Your answer on the consent sheet. Closing the sheet any other way counts as No.
+    func answerConsent(_ agreed: Bool) {
+        guard let request = consentRequest else { return }
+        consentRequest = nil
+        request.answer.resume(returning: agreed)
+    }
+
+    func withdrawConsent(for brain: BrainKind) {
+        update { $0.withdrawConsent(for: brain) }
     }
 
     // MARK: Continue in Claude (roadmap 2.8)

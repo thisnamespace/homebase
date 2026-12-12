@@ -35,7 +35,8 @@ final class AccessibilityAuditTests: XCTestCase {
                 // screen size and how full the list is. So a Dynamic Type finding on named text is
                 // measured below instead: it passes only if that text really grows.
                 if issue.auditType == .dynamicType, let element = issue.element, !element.label.isEmpty {
-                    toMeasure.append(TextToMeasure(tab: tab, label: element.label, height: element.frame.height,
+                    toMeasure.append(TextToMeasure(tab: tab, label: element.label, identifier: element.identifier,
+                                                   height: element.frame.height,
                                                    finding: "\(tab): \(issue.compactDescription) on \(self.describe(element))"))
                     return true
                 }
@@ -51,6 +52,8 @@ final class AccessibilityAuditTests: XCTestCase {
     private struct TextToMeasure {
         let tab: String
         let label: String
+        /// Text that changes, such as the Board's clock, is found again by its identifier instead.
+        let identifier: String
         let height: CGFloat
         let finding: String
     }
@@ -66,7 +69,7 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
         for text in texts {
             open(text.tab, in: app)
-            let element = app.staticTexts[text.label].firstMatch
+            let element = app.staticTexts[text.identifier.isEmpty ? text.label : text.identifier].firstMatch
             // The audit doesn't list findings top to bottom, so look down the screen, then back up.
             var swipes = 0
             while !(element.exists && element.isHittable) && swipes < 30 {
