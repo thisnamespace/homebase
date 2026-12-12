@@ -349,4 +349,53 @@ struct CheckInTests {
         log.close(checkIns: [medication()], now: date("2026-12-10T23:00:00Z"), calendar: utc)
         #expect(log.entry("med", day: "2026-12-10")?.asks == 10)
     }
+
+    // MARK: Routines
+
+    var morning: CheckIn {
+        CheckIn(id: "morning", subject: .own(question: "Morning"), person: "Sam", start: 7 * 60, lastAsk: 9 * 60,
+                keepAsking: true, created: created, routine: ["Medication", " Breakfast ", "", "Teeth"])
+    }
+
+    @Test func aRoutineShowsOneStepAtATime() throws {
+        var log = CheckInLog.empty
+        let now = date("2026-12-10T07:05:00Z")
+        #expect(morning.routineSteps == ["Medication", "Breakfast", "Teeth"])
+        #expect(log.currentStep(of: morning, now: now, calendar: utc) == 0)
+        #expect(try log.completeStep(morning, at: now, now: now, calendar: utc) == false)
+        #expect(log.currentStep(of: morning, now: now, calendar: utc) == 1)
+        let ask = CheckInPlanner.asks(for: morning, now: now, log: log, level: .details, calendar: utc).first
+        #expect(ask?.body == "Morning: Breakfast, 2 of 3")
+        #expect(try log.completeStep(morning, at: now, now: now, calendar: utc) == false)
+        #expect(try log.completeStep(morning, at: date("2026-12-10T07:40:00Z"), now: now, calendar: utc) == true)
+        #expect(log.state(of: morning, on: now, now: now, calendar: utc) == .done(at: date("2026-12-10T07:40:00Z")))
+        #expect(log.currentStep(of: morning, now: now, calendar: utc) == nil)
+    }
+
+    @Test func undoingARoutineGoesBackToItsLastStep() throws {
+        var log = CheckInLog.empty
+        let now = date("2026-12-10T07:05:00Z")
+        for _ in 0..<3 { try log.completeStep(morning, at: now, now: now, calendar: utc) }
+        log.undo(morning, now: now, calendar: utc)
+        #expect(log.currentStep(of: morning, now: now, calendar: utc) == 2)
+    }
+
+    @Test func aRoutineSaysNoStepBelowTitlesTimesAndNames() {
+        let words = CheckInPlanner.wording(morning, step: .banner, level: .summary, routineStep: 1)
+        #expect(!words.body.contains("Breakfast") && !words.title.contains("Sam"))
+    }
+
+    @Test func aSingleQuestionIsDoneInOneStep() throws {
+        var log = CheckInLog.empty
+        let now = date("2026-12-10T08:14:00Z")
+        #expect(try log.completeStep(medication(), at: now, now: now, calendar: utc) == true)
+        #expect(log.currentStep(of: medication(), now: now, calendar: utc) == nil)
+    }
+
+    @Test func aCheckInSavedBeforeRoutinesStillLoads() throws {
+        var json = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(medication())) as? [String: Any])
+        json["routine"] = nil
+        let loaded = try JSONDecoder().decode(CheckIn.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(loaded.routineSteps.isEmpty && loaded == medication())
+    }
 }
