@@ -14,6 +14,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Mac runners are shared by every open pull request, so a pull request that only touches docs
+  # (docs/, Markdown, the licence) skips the Mac, iPhone and iPad jobs. Their checks show as
+  # skipped, which counts as passing. Pushes to main always run everything.
+  changes:
+    name: What changed
+    runs-on: ubuntu-latest
+    outputs:
+      apple: ${{ steps.diff.outputs.apple }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "$EVENT" != pull_request ]; then
+            echo "apple=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git diff --name-only "$BASE"...HEAD | tee changed.txt
+          if grep -vqE '^docs/|\.md$|^LICENSE$' changed.txt; then
+            echo "apple=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "Only docs changed, so the Mac, iPhone and iPad jobs are skipped."
+            echo "apple=false" >> "$GITHUB_OUTPUT"
+          fi
+
   core-linux:
     name: Core tests and connector helper (Linux)
     runs-on: ubuntu-latest
@@ -35,6 +64,8 @@ jobs:
 
   mac:
     name: Mac build and core tests (Xcode 27)
+    needs: changes
+    if: needs.changes.outputs.apple == 'true'
     # The Xcode 27 image: the Xcode a new Mac gets from the App Store.
     runs-on: xcode-27
     steps:
@@ -67,6 +98,8 @@ jobs:
   # 48921452707) overlaps the build instead of following it.
   ios:
     name: ${{ matrix.name }} (Xcode 27)
+    needs: changes
+    if: needs.changes.outputs.apple == 'true'
     runs-on: xcode-27
     timeout-minutes: 45
     strategy:
