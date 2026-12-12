@@ -92,6 +92,10 @@ struct MainTabs: View {
         .overlay(alignment: .topTrailing) {
             SpeakingMarkOverlay { selection = .ask }
         }
+        #if os(iOS)
+        // A hands-free conversation carries on from any tab, like a call, with a bar to end it.
+        .handsFreeCall { selection = .ask }
+        #endif
         // Siri handed over an event to add: show Ask, which picks it up.
         .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
             if phrase != nil { selection = .ask }
