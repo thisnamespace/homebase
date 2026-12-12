@@ -42,4 +42,4 @@ The app is Inglenook, renamed from Homebase on 10 Dec 2026. Words people see or 
 
 ## Commits
 
-Conventional Commits with a capital subject, as in the other thisnamespace repositories. Agents work on branches; a person merges through a pull request.
+Conventional Commits with a capital subject, as in the other thisnamespace repositories. Agents work on branches and pull requests. Michael reviews; since 11 Dec 2026 he has asked for a pull request to be merged once both CI checks are green.

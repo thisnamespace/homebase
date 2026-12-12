@@ -79,10 +79,7 @@ Michael's aim: tidy the inbox and unsubscribe from noise, moving mail to folders
 2. **Suggest.** For example: "42 newsletters from 9 senders this month". Nothing has moved yet.
 3. **Move.** One tap applies a label such as "Inglenook/Noise" and archives the mail. It's reversible, and Inglenook never deletes. You check the folder and delete it yourself.
 4. **Earn trust per sender.** After you've confirmed a sender's batches a few times without undoing, Inglenook offers "Allow and tell me" for that sender. It then says what it moved and offers undo. You can turn it back to "Ask each time" whenever you like.
-5. **Unsubscribe.** Every unsubscribe waits for your tap: it leaves the house, and it tells the sender your address is live.
-   - Where the sender offers an email unsubscribe, Inglenook fills in the email for you to send.
-   - Otherwise it opens the sender's unsubscribe page for you.
-   - It never contacts the sender itself, because those sites aren't hosts NetworkGuard knows.
+5. **Unsubscribe.** Every unsubscribe waits for your tap: it leaves the house, and it tells the sender your address is live. As agreed in `docs/plans/email.md` (decision 5), Inglenook sends the sender's one-click unsubscribe request (RFC 8058) itself. It does this only after a sheet naming the sender's host, and through a one-off `NetworkGuard` allowance for that one address, once. Senders without one-click get their unsubscribe page opened for you instead.
 6. **Google's rules.** Reading and labelling Gmail needs `gmail.modify`, which is a restricted scope.
    - Personal use and testing with up to 100 people need no verification.
    - A public release needs Google's restricted-scope verification. The yearly security assessment is tied to storing or sending the data to servers, which Inglenook doesn't do.
