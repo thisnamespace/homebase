@@ -69,7 +69,7 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
         for text in texts {
             open(text.tab, in: app)
-            let element = app.staticTexts[text.identifier.isEmpty ? text.label : text.identifier].firstMatch
+            let element = text.identifier.isEmpty ? self.text(labelled: text.label, in: app.staticTexts) : app.staticTexts[text.identifier].firstMatch
             // The audit doesn't list findings top to bottom, so look down the screen, then back up.
             var swipes = 0
             while !(element.exists && element.isHittable) && swipes < 30 {
@@ -117,7 +117,7 @@ final class AccessibilityAuditTests: XCTestCase {
             large.launch()
             try openSharedOutsideTheFamily(in: large)
             for text in toMeasure {
-                let element = large.staticTexts[text.label].firstMatch
+                let element = self.text(labelled: text.label, in: large.staticTexts)
                 var swipes = 0
                 while !(element.exists && element.isHittable) && swipes < 20 {
                     if swipes < 10 { large.swipeUp() } else { large.swipeDown() }
@@ -153,6 +153,12 @@ final class AccessibilityAuditTests: XCTestCase {
         try XCTSkipUnless(link.exists, "Calendars could not be turned on here, so the screen is not shown.")
         link.tap()
         XCTAssertTrue(app.navigationBars["Shared outside the family"].waitForExistence(timeout: 5))
+    }
+
+    /// Finds an element by its whole label. A subscript can't, since XCUITest refuses an identifier
+    /// longer than 128 characters, and footers are often longer.
+    private func text(labelled label: String, in query: XCUIElementQuery) -> XCUIElement {
+        query.matching(NSPredicate(format: "label == %@", label)).firstMatch
     }
 
     /// Scrolls to a row if it is below the fold, then taps it.
@@ -192,7 +198,7 @@ final class AccessibilityAuditTests: XCTestCase {
         var findings: [String] = []
         var toMeasure: [TextToMeasure] = []
         walkCheckIn(app) { screen in
-            try? app.performAccessibilityAudit { issue in
+            let handle: (XCUIAccessibilityAuditIssue) -> Bool = { issue in
                 if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
                 // Text buttons in a navigation bar sit on iOS's glass, which the audit samples as
                 // background. iOS draws both; the button's own colour is the accent, which passes.
@@ -202,6 +208,28 @@ final class AccessibilityAuditTests: XCTestCase {
                 }
                 if issue.auditType == .dynamicType, let element = issue.element, element.elementType == .button,
                    app.navigationBars.firstMatch.exists, app.navigationBars.firstMatch.frame.contains(element.frame) {
+                    return true
+                }
+                // A row scrolled below a sheet's bottom edge is still in the tree, and the audit
+                // samples the dimmed screen behind the sheet as its background.
+                if issue.auditType == .contrast, let element = issue.element,
+                   let list = app.collectionViews.allElementsBoundByIndex.filter(\.exists)
+                       .min(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }),
+                   !list.frame.contains(element.frame) {
+                    return true
+                }
+                // On iPad the screen behind a sheet stays in view, dimmed and hidden from VoiceOver
+                // while the sheet is up. The audit reads its text from the screenshot and reports it
+                // as text missing from the accessibility tree, with no element. The tabs' audit still
+                // checks those screens themselves.
+                if issue.auditType == .elementDetection, issue.element == nil { return true }
+                // In a sheet, the audit enlarges the text past what the sheet can show and reports
+                // the overflow as clipped text with no element. Clipped text with a label still fails.
+                if issue.auditType == .textClipped, issue.element == nil { return true }
+                // A row the screen's bottom edge cuts through is reported as clipped text. That is
+                // the scroll position, not the layout: the row shows in full once scrolled to.
+                if issue.auditType == .textClipped, let element = issue.element,
+                   !app.windows.firstMatch.frame.contains(element.frame) {
                     return true
                 }
                 // iPadOS's own tab bar, as in testEveryTabPassesTheAudit.
@@ -216,6 +244,13 @@ final class AccessibilityAuditTests: XCTestCase {
                 findings.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")
                 return true
             }
+            // Contrast on its own, after the rest. The usual audit's Dynamic Type check enlarges the
+            // text, which moves rows (a growing question field pushes the Days header down), and
+            // contrast sampled in the same pass reads the old position against a different
+            // background. The text size is back to normal once that pass ends.
+            try? app.performAccessibilityAudit { issue in issue.auditType == .contrast ? true : handle(issue) }
+            settle(app)
+            try? app.performAccessibilityAudit(for: .contrast, handle)
         }
         if !toMeasure.isEmpty {
             let large = XCUIApplication()
@@ -223,7 +258,7 @@ final class AccessibilityAuditTests: XCTestCase {
             large.launch()
             walkCheckIn(large) { screen in
                 for text in toMeasure where text.tab == screen {
-                    let element = large.descendants(matching: .any)[text.label].firstMatch
+                    let element = self.text(labelled: text.label, in: large.descendants(matching: .any))
                     var swipes = 0
                     while !(element.exists && element.isHittable) && swipes < 8 {
                         large.swipeUp()
