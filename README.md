@@ -180,7 +180,7 @@ swift test
 - `Shared/Briefing`: the only app code the widget also gets. It reads the calendar, reminders and the outside-the-lock settings file; it can't reach the vault.
 - `Shared/Voice`: speech to text on the device for Ask, and reading answers aloud.
 - `Widget`: the home screen briefing widget (iPhone and iPad).
-- `UITests`: Apple's accessibility audit on every tab.
+- `UITests`: Apple's accessibility audit on every tab, and flows that add, change and delete an event, a reminder and a remembered fact as a person would. Each flow keeps screenshots in the test report, and CI keeps the report for 14 days, with a screen recording of any test that failed.
 - `Assets/AppIcon.icon`: the app icon for iPhone and Mac, an Icon Composer document with the arch and the ember as layers. `scripts/make-icon.py` writes it from `docs/design/logos/app-icon.svg`. `Assets/iOS`, `Assets/macOS`, `Assets/Widget`: the brand's colours, which `scripts/make-colours.py` writes from `docs/design/tokens.json`.
 - `docs/design`: the design system. The app keeps the system's own surfaces, controls and text, and adds the tint, four colours with a meaning, the serif in a few places and the arch.
 - `Config`: signing settings. Your team ID goes in `Config/Local.xcconfig`, which is not committed.
