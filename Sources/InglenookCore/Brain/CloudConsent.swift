@@ -69,6 +69,21 @@ public enum ConsentBook {
                      agreedAt: date)
     }
 
+    /// One line for Ask's footer on what the provider keeps (gap 6 in docs/privacy-tiers.md).
+    /// Apple's line is already in the footer, and the on-device brain sends nothing.
+    public static func keepsInBrief(_ kind: BrainKind) -> String? {
+        switch kind {
+        case .onDevice, .privateCloud: nil
+        case .claude: "Anthropic says it deletes it within 30 days, or 90 if flagged, and doesn't train on it."
+        case .openAI: "OpenAI says it keeps it for up to 30 days for abuse checks, and doesn't train on it."
+        case .gemini: "On Google's free tier, Google may use it and people may read it. With billing set up, it isn't used to improve Google's products."
+        case .ollama: "What it keeps is up to the computer it runs on."
+        }
+    }
+
+    /// Shown before a Gemini key is saved (gap 3 in docs/privacy-tiers.md).
+    public static let geminiFreeTierWarning = "On Google's free tier, Google may use your questions and answers to improve its products, and people at Google may read them. Set up billing on your Google account before you use Gemini with family data."
+
     static func destination(_ settings: BrainSettings) -> String {
         settings.hosts.first ?? (settings.kind == .privateCloud ? BrainKind.privateCloudDestination : settings.kind.name)
     }
