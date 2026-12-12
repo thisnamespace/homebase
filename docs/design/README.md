@@ -9,7 +9,7 @@ Michael decided these on 10 Dec 2026:
 - **Native first.** The apps must feel like polished native apps. The platform draws backgrounds, navigation bars and titles, lists, sheets, buttons, pickers and materials. The brand is five things on top: the tint, four colours that carry meaning, the serif in three places, the arch, and the voice. `brand.md` has the rules and `native.md` the SwiftUI and Compose mapping.
 - **The name is Inglenook.** Decided on 10 Dec 2026, because Homebase is also a UK DIY chain. What people see and hear says Inglenook; code names have said Inglenook since 12 Dec 2026, as `AGENTS.md` explains. No trade mark search has been done yet.
 - **The assistant's face is the mark.** A small tile with the arch and a moving ember, overlaid at the top right of the app's own screens while an answer is spoken. It can be dragged to any corner or hidden to a tab, like a WhatsApp video call. It has no eyes, mouth or name. See `components/SpeakingMark.md`.
-- **Apply it.** Michael asked on 12 Dec 2026 for everything this folder calls for. It went in as #60 (icon, colour sets, Ask's symbol, the meaning colours and the serif), #61 (the polish list) and #PR_ARCH (the arch on the lock screen and in empty states, search on To do, the widget's tinted style). Editing and deleting events from their rows is in a pull request of its own.
+- **Apply it.** Michael asked on 12 Dec 2026 for everything this folder calls for. It went in as #60 (icon, colour sets, Ask's symbol, the meaning colours and the serif), #61 (the polish list) and #63 (the arch on the lock screen and in empty states, search on To do, the widget's tinted style). Editing and deleting events from their rows is #64.
 
 ## Not decided
 
