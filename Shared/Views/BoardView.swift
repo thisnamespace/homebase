@@ -41,8 +41,10 @@ struct BoardView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text(context.date, format: .dateTime.weekday(.wide).day().month(.wide))
                                 .font(.largeTitle.bold())
+                                .accessibilityIdentifier("board.date")
                             Text(context.date, format: .dateTime.hour().minute())
                                 .font(.title)
+                                .accessibilityIdentifier("board.time")
                         }
                         .accessibilityElement(children: .combine)
                     }

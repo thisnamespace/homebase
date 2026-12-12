@@ -11,6 +11,6 @@ You provide the turns and the name of the brain. The thread lives in memory and 
 - The events, reminders and facts an answer is about sit under it as EventRow (with the day, since an answer can span the week) and ToDoRow, with a clash said in words. The brain names them by id only: the rows come from what Inglenook read, so the brain can't make one up or change how it reads.
 - The answer is a few plain sentences that read well aloud. Raw JSON never shows: an answer that can't be read says so.
 - While listening, the mic button fills with `tile` and the field shows the words as they are heard. It never listens while locked.
-- No typing dots that pretend to be a person, and no human avatar or name for the assistant. It is a tool the family uses, not a member of it. While an answer is read aloud, the `SpeakingMark` shows over the screen.
+- No typing dots that pretend to be a person, and no human avatar or human name for the assistant. It answers to "Inglenook" and to "Nook", so "Nook, what's left today?" is a question like any other. It is a tool the family uses, not a member of it. While an answer is read aloud, the `SpeakingMark` shows over the screen.
 
 SwiftUI: `ScrollView` with a `LazyVStack`, the field in `.safeAreaInset(edge: .bottom)`.

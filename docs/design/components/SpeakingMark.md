@@ -22,7 +22,7 @@ How it behaves:
 You provide the state and, while speaking, a level from 0 to 1 taken from the device's own voice as it plays. Nothing about the mark needs the network.
 
 - The mark has no eyes, mouth or expression, and never gains them. It is a hearth with a fire in it, not a person.
-- No name, no greeting and no speech bubble. What is said appears as text in Ask.
+- It answers to "Inglenook" and to "Nook", and to no other name. No greeting and no speech bubble. What is said appears as text in Ask.
 - It never moves to get attention. With nothing to say it is hidden.
 - With Reduce Motion on, the ember holds still and the state is carried by the caption in Ask.
 - For VoiceOver it is one element, "Inglenook, speaking", with Hide and Open Ask as actions. It never takes focus by itself.

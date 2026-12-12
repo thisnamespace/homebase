@@ -39,6 +39,7 @@ Tick these off in order. Each one names what you should see.
 | 11 | Say "Add a family event in Inglenook" | Siri asks "What's the event?" | Not reported |
 | 12 | Switch the phone between light and dark | Every screen follows | Not reported |
 | 13 | Set text size to the largest in Settings, Display & Brightness | No text cut off on Today, the form or Settings | Simulator audit only |
+| 14 | Say "Wake up Nook" to Siri | Inglenook opens, asks for Face ID, then listens | Not reported |
 
 Step 6 can show two other messages on an iPhone 17 Pro. If it says Apple Intelligence is switched off, turn it on in the Settings app under Apple Intelligence & Siri. If it says the model isn't ready, iOS is still downloading it: leave the phone on Wi-Fi and try later.
 
