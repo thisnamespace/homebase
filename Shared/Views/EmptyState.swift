@@ -9,9 +9,16 @@ struct EmptyState: View {
 
     var body: some View {
         VStack(spacing: 8) {
+            // The symbol stands in the arch: one of the few places the brand's shape appears
+            // (docs/design/components/EmptyState.md).
             Image(systemName: systemImage)
                 .font(.largeTitle)
                 .foregroundStyle(.secondary)
+                .frame(width: 72, height: 88)
+                .background(.fill.tertiary,
+                            in: UnevenRoundedRectangle(topLeadingRadius: 36, bottomLeadingRadius: 8,
+                                                       bottomTrailingRadius: 8, topTrailingRadius: 36))
+                .padding(.bottom, 8)
                 .accessibilityHidden(true)
             Text(title)
                 .font(.headline)

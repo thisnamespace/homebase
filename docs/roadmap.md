@@ -188,6 +188,7 @@ Since then, To do and voice have shipped on iPhone, so version 1 on Android is s
 
 ## Found along the way
 
+- [x] **Apply the design system.** #60, #61, #63, **In review**. Michael asked on 12 Dec 2026 for everything `docs/design` calls for: the app icon from the mark, the colour sets, the speech bubble for Ask, the meaning colours and serif, the polish list, the arch on the lock screen and in empty states, and search on To do. Editing and deleting events from their rows is #64. Not done: `@SceneStorage` (rule 10), and hover effects (no tappable cards yet).
 - [x] **Consent before the first send off the device.** **In review**, 12 Dec 2026. Gap 1 in `docs/privacy-tiers.md`: Apple's guideline 5.1.2(i) needs it, and App Review would refuse without it. Before the first question or capture to any brain off the device, a sheet names who gets it, which sources at what level, and what they keep. It asks again for a new brain or host, or when a source would show more than was agreed. Skills wait until you've agreed from Ask. Settings, Brain lists what you agreed to, with Take back. Phone check still to do: the sheet with Claude on a key, Don't send, then Agree and send.
 
 - [x] **A better voice and the speaking mark.** #48, **In review**. Michael found iOS's default voice poor: answers now use the best voice on the device (or one picked in Settings, Brain), with sentence pauses, and the Inglenook mark floats over the app while Inglenook speaks.

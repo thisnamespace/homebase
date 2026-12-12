@@ -113,9 +113,10 @@ private struct DateBlock: View {
             Text(board.weekday.uppercased())
                 .font(.caption.weight(.semibold))
                 .foregroundStyle(Brand.tileInk)
+                // The coloured part in full colour is the part the system tints in the tinted and clear styles.
+                .widgetAccentable()
             Text(board.dayNumber)
                 .font(.system(.largeTitle, design: .serif, weight: .bold))
-                .widgetAccentable()
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(board.weekday) \(board.dayNumber)")
@@ -308,10 +309,10 @@ private struct SmallBoard: View {
                 Text(board.weekday.uppercased())
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(Brand.tileInk)
+                    .widgetAccentable()
                 Spacer(minLength: 4)
                 Text(board.dayNumber)
                     .font(.system(.title2, design: .serif, weight: .bold))
-                    .widgetAccentable()
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(board.weekday) \(board.dayNumber)")
