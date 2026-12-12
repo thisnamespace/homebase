@@ -27,7 +27,7 @@ Every rule below serves that promise. When a new feature doesn't obviously fit, 
 9. Code in `Shared/` builds for iOS and macOS. Wrap platform-only APIs in `#if os(iOS)` or `#if os(macOS)`.
 10. Only `LockScreenSettings` may be stored outside the vault, and only what the user's briefing level allows. The widget, Siri intents and notifications show nothing beyond that level. Nothing is written from the lock screen: an intent that changes data opens the app and goes through Face ID and rule 4.
 11. `Shared/Briefing/` is compiled into the widget. Keep it free of the vault, keys, the brain and the network.
-12. Inglenook must stay useful with no brain. Reading, the Board, the briefing and adding events by hand are plain code. The iOS app supports iOS 18, so wrap anything newer in `#available`, as `OnDeviceBrain` does.
+12. Inglenook must stay useful with no brain. Reading, the Board, the briefing and adding events by hand are plain code. The iOS app needs iOS 27 or later (raised from iOS 18 on 12 Dec 2026), so wrap anything newer in `#available`.
 
 ## The name
 

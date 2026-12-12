@@ -22,7 +22,7 @@ Inglenook starts from that question. Before any feature, it decides what may lea
 - **You choose the brain.** Apple's on-device model is the default. You can pick Claude, ChatGPT or Gemini with your own key, or Ollama on your home network. A cloud brain sees only the sources you share with it, and each send is listed in Settings, Sent log, without its contents.
 - **The brain proposes, you decide.** When the AI wants to add an event or tick off a chore, Inglenook checks the proposal against what you allowed. For each kind of change you choose: ask each time, allow and tell me, or never. Deletes, anything from an email and anything from an AI app on a Mac always wait for your tap.
 - **Calendar and reminder contents are never copied.** Inglenook reads them live from the device each time. What it does keep (your settings, skills, facts you saved and the sent log) is sealed with AES-256-GCM, with the key in the Keychain, readable only after Face ID, Touch ID or your passcode.
-- **It works with no AI.** Today, To do, the Board, clash checks, the morning briefing and adding events by hand are plain code. They run on any iPhone with iOS 18.
+- **It works with no AI.** Today, To do, the Board, clash checks, the morning briefing and adding events by hand are plain code. They run on any iPhone with iOS 27.
 - **Outside the lock, only what you chose.** The widget, notifications and Siri show nothing until you pick a briefing level: Counts only, or Titles, times and names.
 
 ## What it would do in a team

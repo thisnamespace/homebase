@@ -319,15 +319,9 @@ private struct HandsFreeCallChrome: ViewModifier {
             .onDisappear { Task { await HandsFreeCall.shared.end() } }
     }
 
-    @ViewBuilder
     private func bar(_ content: Content) -> some View {
-        if #available(iOS 26.1, *) {
-            content.tabViewBottomAccessory(isEnabled: HandsFreeCall.shared.isOn) {
-                HandsFreeBar(openAsk: openAsk)
-            }
-        } else {
-            // Before iOS 26.1 the speaking mark, which stays out all conversation, opens Ask.
-            content
+        content.tabViewBottomAccessory(isEnabled: HandsFreeCall.shared.isOn) {
+            HandsFreeBar(openAsk: openAsk)
         }
     }
 }

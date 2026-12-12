@@ -13,7 +13,7 @@ You are on Michael's MacBook, next to Xcode and his iPhone 17 Pro. Unlike the cl
      - Every network request goes through `NetworkGuard`.
      - The AI brain proposes and `ActionValidator` decides.
      - The vault may hold what Inglenook learns, each item visible and deletable, but raw calendar, reminder, email and photo contents are read live, never copied.
-     - The app stays useful with no AI model, and still launches on iOS 18.
+     - The app stays useful with no AI model, and still launches on any iPhone with iOS 27.
 2. `README.md`, including "What it reads, writes and sends", and `docs/privacy-tiers.md`: what each brain sees, source by source, and what each provider keeps.
 3. `docs/first-run-iphone.md`: the 13 checks for a real phone.
 4. `docs/roadmap.md`: what to do next.

@@ -52,8 +52,9 @@ final class AnswerSpeaker: NSObject, AVSpeechSynthesizerDelegate {
         #if os(iOS)
         // The audio session switches off the main thread; the answer starts once it has.
         let generation = generation
-        AudioSessionQueue.activate(.playback, mode: .spokenAudio, options: .duckOthers) { [weak self] _ in
-            Task { @MainActor in self?.write(sentences[...], voice: voice, generation: generation) }
+        Task {
+            try? await AudioSessionSwitch.activate(.playback, mode: .spokenAudio, options: .duckOthers)
+            write(sentences[...], voice: voice, generation: generation)
         }
         #else
         write(sentences[...], voice: voice, generation: generation)
@@ -131,7 +132,7 @@ final class AnswerSpeaker: NSObject, AVSpeechSynthesizerDelegate {
         stop()
         #if os(iOS)
         // Lets music or a podcast that was ducked come back up.
-        AudioSessionQueue.deactivate()
+        AudioSessionSwitch.deactivate()
         #endif
         onFinish?()
     }
@@ -210,11 +211,19 @@ private final class SpeechPlayback: @unchecked Sendable {
             player.stop()
             if engine.isRunning { engine.stop() }
             player.removeTap(onBus: 0)
-            engine.connect(player, to: engine.mainMixerNode, format: target)
             let onLevel = onLevel
-            player.installTap(onBus: 0, bufferSize: 1024, format: target) { buffer, _ in
-                onLevel?(SpeechPlayback.level(of: buffer))
+            let measure: AVAudioNodeTapBlock = { buffer, _ in onLevel?(SpeechPlayback.level(of: buffer)) }
+            #if os(iOS)
+            do {
+                try engine.connectNode(player, to: engine.mainMixerNode, format: target)
+                try player.installTapReportingErrors(onBus: 0, bufferSize: 1024, format: target, block: measure)
+            } catch {
+                return false
             }
+            #else
+            engine.connect(player, to: engine.mainMixerNode, format: target)
+            player.installTap(onBus: 0, bufferSize: 1024, format: target, block: measure)
+            #endif
             format = target
             converter = nil
         }
@@ -228,7 +237,13 @@ private final class SpeechPlayback: @unchecked Sendable {
             return false
         }
         player.scheduleBuffer(audio)
-        if !player.isPlaying { player.play() }
+        if !player.isPlaying {
+            #if os(iOS)
+            do { try player.playAudio() } catch { return false }
+            #else
+            player.play()
+            #endif
+        }
         return true
     }
 
@@ -499,7 +514,7 @@ final class SpeechInput {
         await finishing?()
         if engine.isRunning { engine.stop() }
         engine.inputNode.removeTap(onBus: 0)
-        AudioSessionQueue.deactivate()
+        AudioSessionSwitch.deactivate()
         if phase == .listening { phase = .idle }
         VoicePresence.shared.listening = false
     }
@@ -529,11 +544,11 @@ final class SpeechInput {
     }
 
     private func startAudio(onBuffer: @escaping @Sendable (AVAudioPCMBuffer) -> Void) async throws {
-        try await AudioSessionQueue.activate(.record, mode: .measurement, options: .duckOthers)
+        try await AudioSessionSwitch.activate(.record, mode: .measurement, options: .duckOthers)
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         input.removeTap(onBus: 0)
-        input.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in onBuffer(buffer) }
+        try input.installTapReportingErrors(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in onBuffer(buffer) }
         engine.prepare()
         try engine.start()
     }
@@ -625,45 +640,50 @@ final class SpeechInput {
     }
 }
 
-/// Switches the shared audio session on a serial queue of its own. On the main thread iOS warns
-/// that these calls can leave the app unresponsive. One queue keeps every switch in the order it
-/// was asked for, so a stop followed at once by a start never lands the other way round.
-enum AudioSessionQueue {
-    private static let queue = DispatchQueue(label: "Inglenook.audio-session", qos: .userInitiated)
-
-    static func activate(
-        _ category: AVAudioSession.Category, mode: AVAudioSession.Mode,
-        options: AVAudioSession.CategoryOptions,
-        then done: @escaping @Sendable (Error?) -> Void
-    ) {
-        queue.async {
-            do {
-                let session = AVAudioSession.sharedInstance()
-                try session.setCategory(category, mode: mode, options: options)
-                try session.setActive(true)
-                done(nil)
-            } catch {
-                done(error)
-            }
-        }
-    }
+/// Switches the shared audio session with Apple's asynchronous calls, which don't block the main
+/// thread. Each switch waits for the one before, so a stop followed at once by a start never lands
+/// the other way round, and the category only changes while the session is inactive.
+@MainActor
+enum AudioSessionSwitch {
+    private static var last: Task<Void, Never>?
 
     static func activate(
         _ category: AVAudioSession.Category, mode: AVAudioSession.Mode,
         options: AVAudioSession.CategoryOptions
     ) async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            activate(category, mode: mode, options: options) { error in
-                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+        let previous = last
+        let switching = Task { () throws -> Void in
+            await previous?.value
+            let session = AVAudioSession.sharedInstance()
+            // Changing the category of an active session blocks too, so only change it when it differs.
+            if session.category != category || session.mode != mode || session.categoryOptions != options {
+                try session.setCategory(category, mode: mode, options: options)
             }
+            _ = try await session.activate()
         }
+        last = Task { _ = try? await switching.value }
+        try await switching.value
     }
 
     /// Lets music or a podcast that was ducked come back up.
     static func deactivate() {
-        queue.async {
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        let previous = last
+        last = Task {
+            await previous?.value
+            _ = try? await AVAudioSession.sharedInstance().deactivate(options: .notifyOthersOnDeactivation)
         }
+    }
+}
+
+extension AVAudioNode {
+    /// iOS 27's tap, which reports why it couldn't be installed. Its Swift form isn't in the SDK
+    /// yet, so this calls the Objective-C method directly.
+    func installTapReportingErrors(
+        onBus bus: AVAudioNodeBus, bufferSize: AVAudioFrameCount, format: AVAudioFormat?,
+        block: @escaping AVAudioNodeTapBlock
+    ) throws {
+        // Swift imports the error in the middle as a throw, with `error: ()` holding its place.
+        try __installTap(onBus: bus, bufferSize: bufferSize, format: format, error: (), block: block)
     }
 }
 
