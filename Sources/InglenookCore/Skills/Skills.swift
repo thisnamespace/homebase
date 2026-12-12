@@ -88,6 +88,16 @@ public struct Skill: Codable, Sendable, Hashable, Identifiable {
 
 public enum SkillBook {
     public static let maxSkills = 50
+    /// A skill is a sentence or two and a handful of actions. Anything larger is refused, so a
+    /// brain can't fill the vault or hide an instruction in a wall of text.
+    public static let maxNameLength = 80
+    public static let maxInstructionLength = 2000
+    public static let maxTools = 20
+
+    static func fits(_ draft: SkillDraft) -> Bool {
+        draft.name.count <= maxNameLength && draft.instruction.count <= maxInstructionLength
+            && draft.tools.count <= maxTools
+    }
 
     /// Reasons a skill can't be approved under the current grants. Empty means it can.
     public static func problems(with draft: SkillDraft, policy: AccessPolicy) -> [String] {
@@ -95,6 +105,7 @@ public enum SkillBook {
         if draft.name.trimmingCharacters(in: .whitespaces).isEmpty { problems.append("It has no name") }
         if draft.instruction.trimmingCharacters(in: .whitespaces).isEmpty { problems.append("It has no instruction") }
         if !draft.schedule.isValid { problems.append("Its schedule is not a real time") }
+        if !fits(draft) { problems.append("It is too long") }
         for id in draft.tools {
             guard let tool = ToolDescriptor.descriptor(id) else {
                 problems.append("It uses an action Inglenook doesn't have: \(id)")
@@ -112,6 +123,7 @@ public enum SkillBook {
     public static func propose(_ drafts: [SkillDraft], into skills: inout [Skill], now: Date = Date()) {
         for draft in drafts {
             guard skills.count < maxSkills else { return }
+            guard fits(draft) else { continue }
             let name = draft.name.lowercased()
             if skills.contains(where: { $0.draft.name.lowercased() == name }) { continue }
             skills.append(Skill(draft: draft, status: .proposed, origin: .brain, createdAt: now))
@@ -132,6 +144,9 @@ public enum SkillBook {
 /// A fact Inglenook keeps, such as "Dad drives on Tuesdays".
 public struct MemoryItem: Codable, Sendable, Hashable, Identifiable {
     public enum Origin: String, Codable, Sendable { case user, brain }
+    /// A fact is one sentence. The limits apply to what a brain saves, so it can't fill the vault.
+    public static let maxBrainTextLength = 500
+    public static let maxBrainItems = 500
 
     public var id: UUID
     public var text: String

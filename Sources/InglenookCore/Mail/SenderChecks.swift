@@ -61,7 +61,16 @@ public enum AuthenticationResults {
     /// so the others are ignored. DMARC must pass for the domain in From, or the sender is not verified.
     public static func senderCheck(headers: [String], fromAddress: String,
                                    server: String = gmailServer) -> MailSenderCheck {
-        guard let header = headers.first(where: { authServer(of: $0) == server.lowercased() }) else { return .notVerified }
+        // The provider adds one such header. A sender can plant another that names the same server,
+        // so when several claim it, a pass counts only if every one of them passes, and one fail
+        // is a fail.
+        let claimed = headers.filter { authServer(of: $0) == server.lowercased() }
+        let checks = claimed.map { check(header: $0, fromAddress: fromAddress) }
+        if checks.contains(.failed) { return .failed }
+        return !checks.isEmpty && checks.allSatisfy { $0 == .passed } ? .passed : .notVerified
+    }
+
+    private static func check(header: String, fromAddress: String) -> MailSenderCheck {
         let results = methods(in: header)
         guard let dmarc = results["dmarc"] else { return .notVerified }
         switch dmarc.result {

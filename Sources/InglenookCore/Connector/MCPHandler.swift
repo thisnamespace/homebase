@@ -113,10 +113,12 @@ public struct MCPHandler: Sendable {
             return (Self.lockedMessage, true)
         }
         let policy = snapshot.policy
+        // An AI app is not a brain on the user's key, so each source is cut to `maxCloudVisibility`
+        // (rule 8), never `ownKeyMaxCloudVisibility`.
 
         switch name {
         case "inglenook_upcoming":
-            let items = ContextGate.filter(snapshot.events.map { $0.contextItem() }, policy: policy, brain: .claude)
+            let items = ContextGate.filter(snapshot.events.map { $0.contextItem() }, policy: policy, leavesDevice: true, yourKey: false)
             await source.record(tool: name, sources: ContextGate.sources(of: items))
             return (Self.lines(items, empty: Self.hiddenOrEmpty(.calendar, policy, "No events in that period.")), false)
 
@@ -134,12 +136,12 @@ public struct MCPHandler: Sendable {
             return (text, false)
 
         case "inglenook_reminders":
-            let items = ContextGate.filter(snapshot.reminders, policy: policy, brain: .claude)
+            let items = ContextGate.filter(snapshot.reminders, policy: policy, leavesDevice: true, yourKey: false)
             await source.record(tool: name, sources: ContextGate.sources(of: items))
             return (Self.lines(items, empty: Self.hiddenOrEmpty(.reminders, policy, "No open reminders.")), false)
 
         case "inglenook_memory":
-            let items = ContextGate.filter(snapshot.memory.map(\.contextItem), policy: policy, brain: .claude)
+            let items = ContextGate.filter(snapshot.memory.map(\.contextItem), policy: policy, leavesDevice: true, yourKey: false)
             await source.record(tool: name, sources: ContextGate.sources(of: items))
             return (Self.lines(items, empty: Self.hiddenOrEmpty(.memory, policy, "Nothing saved yet.")), false)
 

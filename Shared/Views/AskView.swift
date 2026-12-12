@@ -35,7 +35,8 @@ struct AskView: View {
                 guard let phrase else { return }
                 IntentInbox.shared.pendingPhrase = nil
                 if model.brainAvailable {
-                    Task { await model.say("Add this to the calendar: \(phrase)") }
+                    // Siri or a Shortcut wrote the phrase, so whatever it leads to waits for your Confirm.
+                    Task { await model.say("Add this to the calendar: \(phrase)", handedOver: true) }
                 } else {
                     quickAdd(phrase)
                 }

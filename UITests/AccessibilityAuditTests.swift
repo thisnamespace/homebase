@@ -85,6 +85,87 @@ final class AccessibilityAuditTests: XCTestCase {
         return findings
     }
 
+    /// The screen where calendars shared outside the family are marked. It only shows once
+    /// Calendars is on, which needs iOS's permission, so the test allows it when iOS asks.
+    @MainActor
+    func testSharedOutsideTheFamilyPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode"]
+        app.launch()
+        try openSharedOutsideTheFamily(in: app)
+
+        var findings: [String] = []
+        var toMeasure: [(label: String, height: CGFloat, finding: String)] = []
+        try app.performAccessibilityAudit { issue in
+            // The same allowances as the tabs: iPadOS's own tab bar, and inactive controls.
+            if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
+            if issue.auditType == .dynamicType, issue.element == nil { return true }
+            // As on the tabs, a Dynamic Type finding on named text is measured below instead.
+            if issue.auditType == .dynamicType, let element = issue.element, !element.label.isEmpty {
+                toMeasure.append((element.label, element.frame.height,
+                                  "\(issue.compactDescription) on \(self.describe(element))"))
+                return true
+            }
+            findings.append("\(issue.compactDescription) on \(self.describe(issue.element))")
+            return true
+        }
+        app.terminate()
+
+        if !toMeasure.isEmpty {
+            let large = XCUIApplication()
+            large.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+            large.launch()
+            try openSharedOutsideTheFamily(in: large)
+            for text in toMeasure {
+                let element = large.staticTexts[text.label].firstMatch
+                var swipes = 0
+                while !(element.exists && element.isHittable) && swipes < 20 {
+                    if swipes < 10 { large.swipeUp() } else { large.swipeDown() }
+                    swipes += 1
+                }
+                let grown = element.exists ? element.frame.height : 0
+                if grown < text.height * 1.5 {
+                    findings.append("\(text.finding), and it measured \(Int(grown)) points high at an accessibility size, against \(Int(text.height)) by default")
+                }
+            }
+            large.terminate()
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Turns Calendars on and opens Shared outside the family, or skips when iOS won't allow it here.
+    @MainActor
+    private func openSharedOutsideTheFamily(in app: XCUIApplication) throws {
+        open("Settings", in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch, in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Calendars'")).firstMatch, in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
+        app.buttons["Read only"].firstMatch.tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+
+        let link = app.buttons["Shared outside the family"].firstMatch
+        var swipes = 0
+        while !(link.waitForExistence(timeout: 2) && link.isHittable) && swipes < 10 {
+            app.swipeUp()
+            swipes += 1
+        }
+        try XCTSkipUnless(link.exists, "Calendars could not be turned on here, so the screen is not shown.")
+        link.tap()
+        XCTAssertTrue(app.navigationBars["Shared outside the family"].waitForExistence(timeout: 5))
+    }
+
+    /// Scrolls to a row if it is below the fold, then taps it.
+    @MainActor
+    private func tap(_ element: XCUIElement, in app: XCUIApplication) {
+        var swipes = 0
+        while !(element.waitForExistence(timeout: 2) && element.isHittable) && swipes < 5 {
+            app.swipeUp()
+            swipes += 1
+        }
+        element.tap()
+    }
+
     @MainActor
     func testFreshInstallAllowsNoServers() {
         let app = XCUIApplication()
