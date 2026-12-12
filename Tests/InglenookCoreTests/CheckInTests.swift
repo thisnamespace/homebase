@@ -204,9 +204,11 @@ struct CheckInTests {
     @Test func undoGoesBackToWaitingAndAsksAgain() throws {
         var log = CheckInLog.empty
         let now = date("2026-12-10T08:14:00Z")
-        log.noteAsks(2, for: medication(), now: now, calendar: utc)
+        let morning = date("2026-12-10T07:00:00Z")
+        log.noteAsks([date("2026-12-10T08:00:00Z"), date("2026-12-10T08:20:00Z")], for: medication(), now: morning,
+                     calendar: utc)
         try log.answer(.done(at: now), for: medication(), now: now, calendar: utc)
-        #expect(log.entries.first?.asks == 2)
+        #expect(log.entries.first?.asks == 1)
         log.undo(medication(), now: now, calendar: utc)
         #expect(log.state(of: medication(), on: now, now: now, calendar: utc) == .waiting(laterUntil: nil))
         #expect(!CheckInPlanner.asks(for: medication(), now: now, log: log, level: .details, calendar: utc).isEmpty)
@@ -273,5 +275,78 @@ struct CheckInTests {
                          outcome: week == 3 ? .notMarked : .done)
         })
         #expect(CheckInPatterns.fact(bins, log: log, calendar: utc) == "Done 7 of the last 8 Tuesdays")
+    }
+
+    // MARK: The app's side
+
+    @Test func pendingRequestsNeverPassSixtyFour() {
+        let most = 7 + NudgeBuilder.maxClashNudges + 1 + NudgeBuilder.maxBirthdayNudges + CheckInPlanner.budget
+        #expect(most <= CheckInPlanner.systemLimit)
+        let many = (0..<10).map { index in
+            CheckIn(id: "c\(index)", subject: .own(question: "Q\(index)"), start: 6 * 60, lastAsk: 22 * 60, gap: 5,
+                    maxTries: 60, keepAsking: true, created: created)
+        }
+        let asks = CheckInPlanner.plan(checkIns: many, now: date("2026-12-10T05:00:00Z"), log: .empty, level: .details,
+                                       days: 7, calendar: utc)
+        #expect(asks.count == CheckInPlanner.budget)
+    }
+
+    @Test func planLooksAheadToLaterDays() throws {
+        var log = CheckInLog.empty
+        let now = date("2026-12-10T08:14:00Z")
+        try log.answer(.done(at: now), for: medication(keepAsking: false), now: now, calendar: utc)
+        let asks = CheckInPlanner.plan(checkIns: [medication(keepAsking: false)], now: now, log: log, level: .details,
+                                       days: 3, calendar: utc)
+        #expect(asks.map(\.fire) == [date("2026-12-11T08:00:00Z"), date("2026-12-12T08:00:00Z")])
+    }
+
+    @Test func exportsHistoryAsCSV() {
+        let log = CheckInLog(entries: [
+            CheckInEntry(checkInID: "med", day: "2026-12-08", outcome: .done, at: date("2026-12-08T08:14:00Z"), asks: 2),
+            CheckInEntry(checkInID: "med", day: "2026-12-07", outcome: .notMarked, asks: 10, putOffs: 1, addedLater: true),
+            CheckInEntry(checkInID: "bins", day: "2026-12-08", outcome: .skipped)
+        ])
+        let csv = CheckInExport.csv(medication(), title: "Morning \"meds\"", log: log, calendar: utc)
+        let quoted = #""Morning ""meds""""#
+        #expect(csv == [
+            "Check-in,Day,Outcome,Time,Asks,Put off,Added later",
+            quoted + ",2026-12-07,Not marked,,10,1,Yes",
+            quoted + ",2026-12-08,Done,08:14,2,0,No"
+        ].joined(separator: "\n") + "\n")
+    }
+
+    @Test func aVaultFromBeforeCheckInsStillOpens() throws {
+        let old = try JSONEncoder().encode(Vault.fresh)
+        var json = try #require(JSONSerialization.jsonObject(with: old) as? [String: Any])
+        json["checkIns"] = nil
+        json["checkInLog"] = nil
+        let vault = try JSONDecoder().decode(Vault.self, from: JSONSerialization.data(withJSONObject: json))
+        #expect(vault.checkIns.isEmpty && vault.checkInLog == .empty)
+    }
+
+    @Test func countsOnlyAsksThatWentOff() throws {
+        var log = CheckInLog.empty
+        let fires = CheckInPlanner.asks(for: medication(), now: date("2026-12-10T07:00:00Z"), log: log, level: .details,
+                                        calendar: utc).map(\.fire)
+        log.noteAsks(fires, for: medication(), now: date("2026-12-10T07:00:00Z"), calendar: utc)
+        // Put off at 08:30 after two asks; the new chain from 08:40 asks twice more before Done at 09:05.
+        try log.answer(.later(until: date("2026-12-10T08:40:00Z")), for: medication(), now: date("2026-12-10T08:30:00Z"),
+                       calendar: utc)
+        let after = CheckInPlanner.asks(for: medication(), now: date("2026-12-10T08:30:00Z"), log: log, level: .details,
+                                        calendar: utc).map(\.fire)
+        log.noteAsks(after, for: medication(), now: date("2026-12-10T08:30:00Z"), calendar: utc)
+        try log.answer(.done(at: date("2026-12-10T09:05:00Z")), for: medication(), now: date("2026-12-10T09:05:00Z"),
+                       calendar: utc)
+        #expect(log.entries.first?.asks == 4)
+        #expect(log.entries.first?.putOffs == 1)
+    }
+
+    @Test func anUnansweredDayCountsEveryAsk() {
+        var log = CheckInLog.empty
+        let fires = CheckInPlanner.asks(for: medication(), now: date("2026-12-10T07:00:00Z"), log: log, level: .details,
+                                        calendar: utc).map(\.fire)
+        log.noteAsks(fires, for: medication(), now: date("2026-12-10T07:00:00Z"), calendar: utc)
+        log.close(checkIns: [medication()], now: date("2026-12-10T23:00:00Z"), calendar: utc)
+        #expect(log.entry("med", day: "2026-12-10")?.asks == 10)
     }
 }

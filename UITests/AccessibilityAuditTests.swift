@@ -98,6 +98,121 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(line.exists)
     }
 
+    /// Adds a check-in in Settings, then audits it on Today, in its sheet and in its History.
+    /// Invented wording only (rule 7).
+    @MainActor
+    func testCheckInScreensPassTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode"]
+        app.launch()
+        var findings: [String] = []
+        var toMeasure: [TextToMeasure] = []
+        walkCheckIn(app) { screen in
+            try? app.performAccessibilityAudit { issue in
+                if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
+                // Text buttons in a navigation bar sit on iOS's glass, which the audit samples as
+                // background. iOS draws both; the button's own colour is the accent, which passes.
+                if issue.auditType == .contrast, let element = issue.element, element.elementType == .button,
+                   app.navigationBars.firstMatch.exists, app.navigationBars.firstMatch.frame.contains(element.frame) {
+                    return true
+                }
+                if issue.auditType == .dynamicType, let element = issue.element, element.elementType == .button,
+                   app.navigationBars.firstMatch.exists, app.navigationBars.firstMatch.frame.contains(element.frame) {
+                    return true
+                }
+                // iPadOS's own tab bar, as in testEveryTabPassesTheAudit.
+                if issue.auditType == .dynamicType, issue.element == nil { return true }
+                // Measured at an accessibility size below, as in testEveryTabPassesTheAudit.
+                if issue.auditType == .dynamicType, let element = issue.element, !element.label.isEmpty {
+                    toMeasure.append(TextToMeasure(tab: screen, label: element.label, height: element.frame.height,
+                                                   finding: "\(screen): \(issue.compactDescription) on \(self.describe(element))"))
+                    return true
+                }
+                findings.append("\(screen): \(issue.compactDescription) on \(self.describe(issue.element))")
+                return true
+            }
+        }
+        if !toMeasure.isEmpty {
+            let large = XCUIApplication()
+            large.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+            large.launch()
+            walkCheckIn(large) { screen in
+                for text in toMeasure where text.tab == screen {
+                    let element = large.descendants(matching: .any)[text.label].firstMatch
+                    var swipes = 0
+                    while !(element.exists && element.isHittable) && swipes < 8 {
+                        large.swipeUp()
+                        swipes += 1
+                    }
+                    let grown = element.exists ? element.frame.height : 0
+                    if grown < text.height * 1.5 {
+                        findings.append("\(text.finding), and it measured \(Int(grown)) points high at an accessibility size, against \(Int(text.height)) by default")
+                    }
+                    for _ in 0..<swipes { large.swipeDown() }
+                }
+            }
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Settings, Check-ins; a new check-in; Today with it; its sheet; its History. Calls `visit` on each
+    /// once it has settled, since a sheet still sliding in is half transparent and fails contrast.
+    @MainActor
+    private func walkCheckIn(_ app: XCUIApplication, visit: (String) -> Void) {
+        open("Settings", in: app)
+        tapWhenVisible(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Check-ins")).firstMatch, in: app)
+        settle(app)
+        visit("Check-ins")
+
+        app.buttons["Add a check-in"].firstMatch.tap()
+        let question = app.textFields.firstMatch
+        XCTAssertTrue(question.waitForExistence(timeout: 3))
+        settle(app)
+        // Before typing, so the keyboard doesn't cover the rows being audited.
+        visit("New check-in")
+        question.tap()
+        question.typeText("Have you fed the fish?")
+        app.buttons["Save"].firstMatch.tap()
+
+        open("Today", in: app)
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Have you fed the fish?")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 3), "The check-in should show under Still to do today")
+        settle(app)
+        visit("Today with a check-in")
+
+        tapWhenVisible(row, in: app)
+        settle(app)
+        visit("Check-in sheet")
+        // History sits below the answers, off screen on a small phone.
+        tapWhenVisible(app.buttons["History"].firstMatch, in: app)
+        settle(app)
+        visit("History")
+    }
+
+    @MainActor
+    private func tapWhenVisible(_ element: XCUIElement, in app: XCUIApplication) {
+        var swipes = 0
+        while !(element.waitForExistence(timeout: 1) && element.isHittable) && swipes < 8 {
+            app.swipeUp()
+            swipes += 1
+        }
+        element.tap()
+    }
+
+    /// Lets a pushed screen or a sheet finish moving: waits until the top navigation bar has
+    /// stayed put for half a second, for up to 6 seconds.
+    @MainActor
+    private func settle(_ app: XCUIApplication) {
+        var last = CGRect.null
+        for _ in 0..<12 {
+            Thread.sleep(forTimeInterval: 0.5)
+            let bars = app.navigationBars.allElementsBoundByIndex
+            let frame = bars.last?.frame ?? .null
+            if frame == last, !frame.isNull { return }
+            last = frame
+        }
+    }
+
     /// Names the element in a finding. Many have no label, so the type, identifier and position say where it is.
     @MainActor
     private func describe(_ element: XCUIElement?) -> String {
