@@ -33,6 +33,8 @@ Every rule below serves that promise. When a new feature doesn't obviously fit, 
 
 The app is Inglenook, renamed from Homebase on 10 Dec 2026. Words people see or hear say Inglenook. Code names followed on 12 Dec 2026 (roadmap M5): the Xcode project and targets, `InglenookCore` and the other modules, bundle ids (`com.thisnamespace.inglenook`), the app group, the `inglenook-mcp` helper and its `inglenook_` tools, the widget's kind, and the `Inglenook` folders that hold the vault and lock-screen settings. The GitHub repository is still `thisnamespace/homebase`, and the family encryption labels (`homebase-family-key-v1` and the others in `FamilyCrypto.swift`) keep the old name because they are protocol constants. Changing a bundle id, the app group, the widget's kind or the vault folder again would drop people's widgets or lose the vault, so don't.
 
+The assistant answers to "Inglenook" and to "Nook", which Michael chose on 12 Dec 2026 so that one name fits whichever voice is picked. Write "Inglenook" on screen. "Nook" is for speech: it is an app-name synonym for Siri (`INAlternativeAppNames` in `project.yml`), so every phrase works with either name, and people may say it in Ask. It has no other name, no face and no personality, and it never stands in for the brain's name: the boundary badge still says which model answered. "Nook" is also Barnes & Noble's e-reader brand, so keep it out of the App Store listing and the public page until the trade mark check is done.
+
 ## Before you push
 
 - `swift test` passes.
@@ -42,4 +44,4 @@ The app is Inglenook, renamed from Homebase on 10 Dec 2026. Words people see or 
 
 ## Commits
 
-Conventional Commits with a capital subject, as in the other thisnamespace repositories. Agents work on branches and pull requests. Michael reviews; since 11 Dec 2026 he has asked for a pull request to be merged once both CI checks are green.
+Conventional Commits with a capital subject, as in the other thisnamespace repositories. Agents work on branches and pull requests. Michael reviews; since 11 Dec 2026 he has asked for a pull request to be merged once every CI check is green.

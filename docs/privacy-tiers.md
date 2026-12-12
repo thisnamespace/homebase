@@ -56,7 +56,7 @@ The three providers differ in what they keep:
 
 ## Gaps this review found
 
-1. **No consent screen yet.** Apple's guideline 5.1.2(i) needs clear consent before personal data goes to a third-party AI, and the user's own key doesn't change that. The first send to each provider should show:
+1. **No consent screen yet.** Built on 12 Dec 2026 (`ConsentBook`, `CloudConsentSheet`), for every brain off the device, Private Cloud Compute and Ollama included. Continue in Claude doesn't show it: you see all of what goes and share it yourself. Apple's guideline 5.1.2(i) needs clear consent before personal data goes to a third-party AI, and the user's own key doesn't change that. The first send to each provider should show:
    - the provider's name;
    - which sources it gets, at what level;
    - what the provider keeps (the table above).

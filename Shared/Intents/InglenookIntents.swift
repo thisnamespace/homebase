@@ -169,12 +169,14 @@ struct CaptureHandoverError: LocalizedError {
 }
 
 /// The phrases work as soon as the app is installed. The app's name has to be in each one.
+/// "Nook" counts as the name too: `INAlternativeAppNames` in `project.yml` makes it a synonym.
 struct InglenookShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(
             intent: TalkIntent(),
             phrases: [
                 "Talk to \(.applicationName)",
+                "Wake up \(.applicationName)",
                 "Start a conversation with \(.applicationName)"
             ],
             shortTitle: "Talk",
