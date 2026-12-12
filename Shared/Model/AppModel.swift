@@ -642,11 +642,15 @@ final class AppModel {
         exchanges.append(Exchange(question: "Pasted from the Claude app", result: result, pasted: true))
     }
 
-    func confirm(_ item: PendingAction) async -> String {
+    /// Runs a confirmed action. Says what happened, and whether it was refused or failed, so Today
+    /// can give the warning haptic instead of the success one.
+    func confirm(_ item: PendingAction) async -> (message: String, refused: Bool) {
         pending.removeAll { $0.id == item.id }
         // Check again: the grant may have changed since the brain asked.
-        if case .denied(let reason) = ActionValidator.decide(item.action, policy: vault.policy, from: item.proposer) { return reason }
-        do { return try await perform(item.action).message } catch { return error.localizedDescription }
+        if case .denied(let reason) = ActionValidator.decide(item.action, policy: vault.policy, from: item.proposer) {
+            return (reason, true)
+        }
+        do { return (try await perform(item.action).message, false) } catch { return (error.localizedDescription, true) }
     }
 
     /// The Clean up screen's button. It is the person's own tap, so it counts as the confirm that

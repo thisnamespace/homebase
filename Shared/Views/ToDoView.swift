@@ -86,6 +86,7 @@ struct ToDoView: View {
                     } label: {
                         Label("Add reminder", systemImage: "plus")
                     }
+                    .keyboardShortcut("n")
                 }
             }
             .sheet(item: $seed) { seed in
@@ -134,9 +135,7 @@ struct ReminderRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Button {
-                do { try model.setReminder(reminder, done: !reminder.isDone) } catch { onError(error.localizedDescription) }
-            } label: {
+            Button(action: toggleDone) {
                 Image(systemName: reminder.isDone ? "checkmark.circle.fill" : "circle")
                     .imageScale(.large)
                     .symbolEffect(.bounce, value: reminder.isDone)
@@ -154,14 +153,39 @@ struct ReminderRow: View {
                 text
             }
         }
+        // Swipe right to tick off, as in Apple's Reminders.
+        .swipeActions(edge: .leading) {
+            if model.canWriteReminders {
+                Button(reminder.isDone ? "Not done" : "Done", systemImage: reminder.isDone ? "circle" : "checkmark.circle",
+                       action: toggleDone)
+                    .tint(.accentColor)
+            }
+        }
         // No full swipe: deleting a chore removes every repeat of it.
         .swipeActions(allowsFullSwipe: false) {
             if model.canWriteReminders {
-                Button("Delete", role: .destructive) {
-                    do { try model.deleteReminder(reminder) } catch { onError(error.localizedDescription) }
-                }
+                Button("Delete", role: .destructive, action: delete)
             }
         }
+        // The same actions as the swipes, for a long press or a right click.
+        .contextMenu {
+            if model.canWriteReminders {
+                Button(reminder.isDone ? "Mark as not done" : "Mark as done",
+                       systemImage: reminder.isDone ? "circle" : "checkmark.circle", action: toggleDone)
+                if let onEdit, !reminder.isDone {
+                    Button("Edit", systemImage: "pencil", action: onEdit)
+                }
+                Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+            }
+        }
+    }
+
+    private func toggleDone() {
+        do { try model.setReminder(reminder, done: !reminder.isDone) } catch { onError(error.localizedDescription) }
+    }
+
+    private func delete() {
+        do { try model.deleteReminder(reminder) } catch { onError(error.localizedDescription) }
     }
 
     private var text: some View {

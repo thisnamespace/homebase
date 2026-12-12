@@ -7,6 +7,8 @@ struct TodayView: View {
     @State private var editor: EditorSeed?
     @State private var capturing = false
     @State private var captureOff = false
+    /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
+    @State private var confirmFeedback: ConfirmFeedback?
 
     private var calendarOn: Bool { model.vault.policy.grant(for: .calendar).access >= .read }
 
@@ -16,7 +18,10 @@ struct TodayView: View {
                 if !model.pending.isEmpty {
                     Section {
                         ForEach(model.pending) { item in
-                            PendingRow(item: item) { message = $0 }
+                            PendingRow(item: item) { result, refused in
+                                confirmFeedback = ConfirmFeedback(refused: refused)
+                                message = result
+                            }
                         }
                     } header: {
                         // The ember dot: something is waiting for you. The words say it; the dot supports them.
@@ -90,6 +95,7 @@ struct TodayView: View {
                     } label: {
                         Label("Add event", systemImage: "plus")
                     }
+                    .keyboardShortcut("n")
                 }
             }
             .sheet(item: $editor) { seed in
@@ -112,6 +118,10 @@ struct TodayView: View {
                 Text("Inglenook didn't read what you shared and hasn't kept it. To use Read this in Inglenook, turn on Capture in Settings, Connections.")
             }
             .refreshable { await model.refresh() }
+            // Here, not on the row: the row leaves the list as soon as Confirm is tapped.
+            .sensoryFeedback(trigger: confirmFeedback) { _, feedback in
+                feedback.map { $0.refused ? .warning : .success }
+            }
             .alert("Done", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button("OK") { message = nil }
             } message: {
@@ -163,8 +173,8 @@ struct EventRow: View {
 struct PendingRow: View {
     @Environment(AppModel.self) private var model
     let item: AppModel.PendingAction
-    let onResult: (String) -> Void
-    @State private var confirmed = 0
+    /// What happened, and whether it was refused or failed.
+    let onResult: (String, Bool) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -177,17 +187,34 @@ struct PendingRow: View {
                 BoundaryBadge(leavesTo: destination)
             }
             HStack {
-                Button("Confirm") {
-                    confirmed += 1
-                    Task { onResult(await model.confirm(item)) }
-                }
-                .buttonStyle(.borderedProminent)
-                .foregroundStyle(Brand.onTile)
-                .sensoryFeedback(.success, trigger: confirmed)
+                Button("Confirm", action: confirm)
+                    .buttonStyle(.borderedProminent)
+                    .foregroundStyle(Brand.onTile)
                 Button("Skip", role: .cancel) { model.skip(item) }
                     .buttonStyle(.bordered)
             }
         }
         .padding(.vertical, 4)
+        // The same two choices as the buttons, each still the user's own tap.
+        .swipeActions(allowsFullSwipe: false) {
+            Button("Skip") { model.skip(item) }
+        }
+        .contextMenu {
+            Button("Confirm", systemImage: "checkmark", action: confirm)
+            Button("Skip", systemImage: "xmark") { model.skip(item) }
+        }
     }
+
+    private func confirm() {
+        Task {
+            let result = await model.confirm(item)
+            onResult(result.message, result.refused)
+        }
+    }
+}
+
+/// One Confirm's haptic. A new value each time, so two confirms in a row both play.
+struct ConfirmFeedback: Equatable {
+    let id = UUID()
+    let refused: Bool
 }

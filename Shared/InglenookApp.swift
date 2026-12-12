@@ -24,6 +24,8 @@ struct InglenookApp: App {
         #if os(macOS)
         .defaultSize(width: 1100, height: 760)
         #endif
+        // The menu bar on the Mac, and the shortcut list on an iPad with a keyboard.
+        .commands { InglenookCommands() }
         #if os(iOS)
         // A new clash added while Inglenook is closed. Reads only the calendar and the small
         // file outside the vault, never the vault itself.
@@ -42,6 +44,36 @@ struct InglenookApp: App {
             default: break
             }
         }
+
+        #if os(macOS)
+        // Inglenook, Settings, or Command-comma. The same screen as the Settings tab, and locked
+        // whenever the app is.
+        Settings {
+            RootView(unlocked: { SettingsView() })
+                .environment(model)
+                .frame(minWidth: 560, minHeight: 600)
+        }
+        #endif
+    }
+}
+
+/// The focused window's tab, for the Go menu.
+extension FocusedValues {
+    @Entry var selectedTab: Binding<AppTab>?
+}
+
+/// The Go menu, with a shortcut for each tab. It needs an unlocked window in front.
+struct InglenookCommands: Commands {
+    @FocusedValue(\.selectedTab) private var selectedTab
+
+    var body: some Commands {
+        CommandMenu("Go") {
+            ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { index, tab in
+                Button(tab.title) { selectedTab?.wrappedValue = tab }
+                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
+                    .disabled(selectedTab == nil)
+            }
+        }
     }
 }
 
@@ -57,21 +89,37 @@ struct PrivacyCover: View {
     }
 }
 
-struct RootView: View {
+/// The lock screen until Face ID or Touch ID unlocks the vault, then the app.
+struct RootView<Unlocked: View>: View {
     @Environment(AppModel.self) private var model
+    let unlocked: () -> Unlocked
 
     var body: some View {
         switch model.state {
         case .unlocked:
-            MainTabs()
+            unlocked()
         case .locked, .unlocking, .failed:
             LockView()
         }
     }
 }
 
-enum AppTab: Hashable {
+extension RootView where Unlocked == MainTabs {
+    init() { self.init(unlocked: { MainTabs() }) }
+}
+
+enum AppTab: Hashable, CaseIterable {
     case today, toDo, board, ask, settings
+
+    var title: String {
+        switch self {
+        case .today: "Today"
+        case .toDo: "To do"
+        case .board: "Board"
+        case .ask: "Ask"
+        case .settings: "Settings"
+        }
+    }
 }
 
 struct MainTabs: View {
@@ -88,6 +136,7 @@ struct MainTabs: View {
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .focusedSceneValue(\.selectedTab, $selection)
         // The speaking mark floats above every tab while an answer is read aloud.
         .overlay(alignment: .topTrailing) {
             SpeakingMarkOverlay { selection = .ask }
