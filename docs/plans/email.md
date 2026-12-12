@@ -1,4 +1,4 @@
-# Homebase: email plan
+# Inglenook: email plan
 
 9 Dec 2026. Dates in brackets are each source's own "last updated" date.
 
@@ -43,11 +43,11 @@ Release routes:
 | Gmail read | Messages from the last 30 days matching a search: headers, snippet, body | Handled message ids into the vault | Requests to `gmail.googleapis.com` |
 | Gmail clean-up | As above | Labels added, `INBOX` removed, in approved batches | `gmail.googleapis.com` |
 | Unsubscribe | `List-Unsubscribe` headers | Nothing | One POST to the sender's own HTTPS host, after you confirm it. It tells the sender your address is live |
-| Brains | Mail at its cloud visibility (on-device sees what Homebase reads) | Nothing | Existing brain hosts only; each send in the Sent log |
+| Brains | Mail at its cloud visibility (on-device sees what Inglenook reads) | Nothing | Existing brain hosts only; each send in the Sent log |
 | Outlook (later) | As Gmail | Move to Archive | `login.microsoftonline.com`, `graph.microsoft.com` |
 | iCloud (later) | As Gmail | Move to Archive | `imap.mail.me.com:993` |
 
-Homebase never sends mail. `gmail.modify` would let it; the code has no send path and a test checks no send endpoint is built.
+Inglenook never sends mail. `gmail.modify` would let it; the code has no send path and a test checks no send endpoint is built.
 
 ## 4. Setup Michael does himself, and review risks
 

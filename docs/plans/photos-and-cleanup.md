@@ -52,7 +52,7 @@ Not available: People and Pets (forum: no API), Places, Memories, Photos' search
 | Need | How | Minimum OS |
 | --- | --- | --- |
 | Which calendars can change | `EKCalendar.allowsContentModifications`, `isImmutable`, `isSubscribed`, `type` (`.subscription`, `.birthday`) | iOS 4 |
-| Delete events and reminders | `remove(...commit: false)`, then `commit()` | In use in Homebase today |
+| Delete events and reminders | `remove(...commit: false)`, then `commit()` | In use in Inglenook today |
 | Delete a calendar or list | `EKEventStore.removeCalendar(_:commit:)`; error 72 if an account would lose its last default calendar (forum) | iOS 5 |
 | Old completed reminders | `predicateForCompletedReminders(withCompletionDateStarting:ending:calendars:)` | iOS 6 |
 | Scan events | `predicateForEvents(withStart:end:calendars:)`, four years per query | iOS 4 |
@@ -61,7 +61,7 @@ Unknown until tried: whether `removeCalendar` removes a subscribed calendar, and
 
 ### What iOS does not allow
 
-Homebase must never claim to: see or delete other apps or their caches; read Apple's Duplicates, People, Places or Memories; delete without iOS's alert, permanently, or from Recently Deleted; add to Shared Albums or the Shared Library; scan reliably while closed; read photos inside other apps. Deleting frees no space at once.
+Inglenook must never claim to: see or delete other apps or their caches; read Apple's Duplicates, People, Places or Memories; delete without iOS's alert, permanently, or from Recently Deleted; add to Shared Albums or the Shared Library; scan reliably while closed; read photos inside other apps. Deleting frees no space at once.
 
 ## 2. Recommended design
 
@@ -99,7 +99,7 @@ Clean-up uses the existing Calendars and Reminders grants. It skips immutable, b
 
 ## 4. Permissions, keys and review risks
 
-- `NSPhotoLibraryUsageDescription` (iOS and Mac): "Homebase looks through your photos on this device to find duplicates and blurry shots, and deletes only the ones you confirm."
+- `NSPhotoLibraryUsageDescription` (iOS and Mac): "Inglenook looks through your photos on this device to find duplicates and blurry shots, and deletes only the ones you confirm."
 - `BGTaskSchedulerPermittedIdentifiers` for the iOS 26 scan task.
 - Mac sandbox: `com.apple.security.personal-information.photos-library`.
 - Maybe `PHPhotoLibraryPreventAutomaticLimitedAccessAlert`; confirm the name in Xcode first.

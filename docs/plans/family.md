@@ -6,9 +6,9 @@
 
 Earlier findings, checked:
 
-- **Reading a Family Sharing group: not possible.** I found no API, and a 2021 forum question asking for one has no answer. Homebase needs its own family list.
+- **Reading a Family Sharing group: not possible.** I found no API, and a 2021 forum question asking for one has no answer. Inglenook needs its own family list.
 - **Sharing a calendar from EventKit: not possible.** `EKCalendar` has no sharing property or method.
-- **Shared calendars and reminders lists already sync through iCloud**, as Apple's support pages confirm. New gap: Apple's Reminders app can assign a reminder to a person, but `EKReminder` has no assignee property, so Homebase can't read or set who does a chore.
+- **Shared calendars and reminders lists already sync through iCloud**, as Apple's support pages confirm. New gap: Apple's Reminders app can assign a reminder to a person, but `EKReminder` has no assignee property, so Inglenook can't read or set who does a chore.
 - **Calendar IDs differ between phones.** A full sync loses `calendarIdentifier`. `calendarItemExternalIdentifier` (iOS 6) finds the same item across devices, except on Exchange.
 
 | Option | API, minimum OS | Notes |
@@ -22,11 +22,11 @@ Earlier findings, checked:
 | Nearby, new | Wi-Fi Aware with DeviceDiscoveryUI `DevicePicker`, iOS 26, iPhone 12 or later | The system pairs the devices. Needs the `com.apple.developer.wifi-aware` entitlement |
 | Nearby, older | Bonjour with `NWListener`/`NWBrowser`, or `NetworkListener` from iOS 26 | You bring your own security. TLS-PSK works only on the older API, without TLS 1.3 |
 | Multipeer Connectivity | | Deprecated in Xcode 27 (TN3213) |
-| Own encryption | CryptoKit `HPKE`, iOS 17 | swift-crypto 4.5.2, which Homebase pins, has HPKE, so it runs in Linux tests |
+| Own encryption | CryptoKit `HPKE`, iOS 17 | swift-crypto 4.5.2, which Inglenook pins, has HPKE, so it runs in Linux tests |
 
-- **Encryption.** Apple says: "With standard data protection, iCloud content that you share with other people is not end-to-end encrypted." Advanced Data Protection keeps shared content end-to-end encrypted only "as long as all participants" have it on. Homebase can't count on that, so it should encrypt with its own keys.
+- **Encryption.** Apple says: "With standard data protection, iCloud content that you share with other people is not end-to-end encrypted." Advanced Data Protection keeps shared content end-to-end encrypted only "as long as all participants" have it on. Inglenook can't count on that, so it should encrypt with its own keys.
 - **Storage.** The owner pays (an Apple engineer on the forums, not the docs). The data is a few kilobytes.
-- **iOS 26.** CloudKit now hides participants' email addresses from apps without `com.apple.developer.icloud-extended-share-access` (an Apple engineer on the forums). Homebase stores members' names itself, so it doesn't need that entitlement.
+- **iOS 26.** CloudKit now hides participants' email addresses from apps without `com.apple.developer.icloud-extended-share-access` (an Apple engineer on the forums). Inglenook stores members' names itself, so it doesn't need that entitlement.
 - **iOS 27.** The release notes have nothing new for family sharing, nearby networking or Multipeer.
 
 ## 2. Recommended design
@@ -51,14 +51,14 @@ Later: approved skills, and "seen" or "done" receipts.
 - **Safety code.** A joining device and the approving device both show 8 digits worked out from all the device keys. People compare them in person or on FaceTime, so no one, Apple included, can slip in a key.
 - Cost: about 500 lines with tests. If a phone loses its key, any approved device can wrap it again.
 
-**Invite and accept.** The organiser taps Settings, Family, Invite, which sends a link by Messages. The other parent taps it. Homebase accepts the share, makes a device key, writes a sealed Member record and shows the code. The organiser sees "Sam's iPhone wants to join" with the same code and approves, which wraps the key. A second device, such as an iPad, joins the same way.
+**Invite and accept.** The organiser taps Settings, Family, Invite, which sends a link by Messages. The other parent taps it. Inglenook accepts the share, makes a device key, writes a sealed Member record and shows the code. The organiser sees "Sam's iPhone wants to join" with the same code and approves, which wraps the key. A second device, such as an iPad, joins the same way.
 
 **Leaving and removal.**
 
-- The organiser removes someone with `removeParticipant`. Homebase then moves to a new epoch: a new key, wrapped for the remaining devices, with live items sealed again.
+- The organiser removes someone with `removeParticipant`. Inglenook then moves to a new epoch: a new key, wrapped for the remaining devices, with live items sealed again.
 - A member leaves by deleting the share. CloudKit then takes them off it.
-- On the departed phone, the zone disappears and Homebase deletes the family cache and keys. Personal data stays.
-- Their items stay in the organiser's zone, and events they accepted stay in their own calendar. Homebase can't take back what they saw, and it says so.
+- On the departed phone, the zone disappears and Inglenook deletes the family cache and keys. Personal data stays.
+- Their items stay in the organiser's zone, and events they accepted stay in their own calendar. Inglenook can't take back what they saw, and it says so.
 - If the organiser stops the family, it ends for everyone. I found no API to hand a share to another owner.
 
 **Conflicts.** Store one fact per record.
@@ -79,7 +79,7 @@ Later: approved skills, and "seen" or "done" receipts.
 
 | | Reads | Writes | Sends |
 | --- | --- | --- | --- |
-| Family (off by default) | Sealed items from the family zone; calendar and list titles to match tags; reminder external IDs | Items you share; keys in the Keychain; received items in the vault (Homebase data, not calendar contents) | Sealed items to iCloud through CloudKit. Apple sees the participants' Apple Accounts and record counts, sizes and times, not the contents. The invite link goes by Messages or Mail. No Homebase server |
+| Family (off by default) | Sealed items from the family zone; calendar and list titles to match tags; reminder external IDs | Items you share; keys in the Keychain; received items in the vault (Inglenook data, not calendar contents) | Sealed items to iCloud through CloudKit. Apple sees the participants' Apple Accounts and record counts, sizes and times, not the contents. The invite link goes by Messages or Mail. No Inglenook server |
 
 ## 4. Entitlements, review and membership
 
@@ -125,7 +125,7 @@ Each step is one pull request. Checks use two phones on two Apple Accounts. Ever
 
 1. Pay for the Developer Program now? **Yes.** Nothing here runs without it.
 2. Use the first set above? **Yes.** Skills come later.
-3. Encrypt with Homebase's own keys on top of iCloud? **Yes.**
+3. Encrypt with Inglenook's own keys on top of iCloud? **Yes.**
 4. Can any approved device approve new ones, or only the organiser? **Any, with the safety code.**
 5. Children in the first version? **No.** They come later, read only.
 6. Nearby mode now? **No.**
