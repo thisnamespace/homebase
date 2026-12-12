@@ -184,12 +184,24 @@ public enum ActionValidator {
             return .denied("\(name) is not set to allow this")
         }
         let grant = policy.grant(for: tool.connector)
-        if tool.effect == .write && grant.approval(for: tool.id) == .never {
+        // A fact to remember follows the learning switches instead, so an old approval on it is ignored.
+        if tool.effect == .write && tool.id != MemoryItem.saveTool && grant.approval(for: tool.id) == .never {
             return .denied("\(name) is set to never allow this")
         }
         // Inglenook only opens a Shortcut the user named in Settings (rule 5: data, not code).
         if tool.id == ShortcutLink.tool && policy.allowedShortcut(named: action.arguments["name"] ?? "") == nil {
             return .denied("Shortcuts may only run the Shortcuts on your list in Settings")
+        }
+        // A fact to remember follows the learning switch for where it came from (rule 6), in
+        // place of the action's own approval. The fixed limits below still apply.
+        let learns = tool.id == MemoryItem.saveTool
+        if learns {
+            let source = LearningSource(proposer: proposer, fromMail: action.fromMail)
+            switch policy.learning.mode(for: source) {
+            case .off: return .denied("Not remembered: learning from \(source.phrase) is off")
+            case .askMe: return .needsConfirmation
+            case .learnAndShow: break
+            }
         }
         // The fixed limits (rule 4). Anything from an email, a capture or another family member's
         // phone waits for a tap, reads included.
@@ -208,6 +220,6 @@ public enum ActionValidator {
         case .cloudBrain where !grant.cloudMayAct: return .needsConfirmation
         case .onDeviceBrain, .cloudBrain: break
         }
-        return grant.approval(for: tool.id) == .allowAndTell ? .runAndTell : .needsConfirmation
+        return learns || grant.approval(for: tool.id) == .allowAndTell ? .runAndTell : .needsConfirmation
     }
 }

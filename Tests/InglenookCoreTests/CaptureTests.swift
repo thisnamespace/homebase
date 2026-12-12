@@ -74,7 +74,8 @@ struct CaptureTests {
         #expect(manifest.onlyForYourKey(.full))
     }
 
-    /// Everything allowed, every action set to "Allow and tell me", cloud brains allowed to act:
+    /// Everything allowed, every action set to "Allow and tell me", learning without asking wherever
+    /// it may, cloud brains allowed to act:
     /// a capture still waits for a tap.
     static var wideOpen: AccessPolicy {
         var policy = AccessPolicy(allowedShortcuts: ["Holiday mode"])
@@ -84,6 +85,7 @@ struct CaptureTests {
             for tool in ToolDescriptor.all where tool.connector == connector { approvals[tool.id] = .allowAndTell }
             policy.set(Grant(access: .readWrite, cloudVisibility: .full, approvals: approvals, cloudMayAct: true), for: connector)
         }
+        for source in LearningSource.allCases { policy.learning.set(.learnAndShow, for: source) }
         return policy
     }
 

@@ -27,6 +27,8 @@ final class AppModel {
         let from: String?
         /// Who proposed it. The grant is checked again on Confirm, for the same proposer.
         var proposer: Proposer = .onDeviceBrain
+        /// The brain or app behind it, kept with a fact it asks to remember.
+        var by: String?
     }
 
     /// How to take back a change made without asking. Held in memory only, for `undoWindow`.
@@ -574,10 +576,10 @@ final class AppModel {
         for action in actions {
             switch ActionValidator.decide(action, policy: vault.policy, from: proposer) {
             case .run where skill == nil:
-                do { result.done.append(try await perform(action).message) } catch { result.refused.append(error.localizedDescription) }
+                do { result.done.append(try await perform(action, from: proposer, by: vault.brain.kind.name).message) } catch { result.refused.append(error.localizedDescription) }
             case .runAndTell:
                 do {
-                    let outcome = try await perform(action)
+                    let outcome = try await perform(action, from: proposer, by: vault.brain.kind.name)
                     let record = ActionRecord(tool: action.tool, by: vault.brain.kind.name)
                     update { $0.record(record) }
                     result.doneForYou.append(DoneForYou(summary: outcome.message, undo: outcome.undo, record: record.id))
@@ -586,7 +588,8 @@ final class AppModel {
                 }
             case .run, .needsConfirmation:
                 pending.append(PendingAction(action: action, summary: sentence(for: action),
-                                             from: skill.map { "Skill: " + $0.draft.name }, proposer: proposer))
+                                             from: skill.map { "Skill: " + $0.draft.name }, proposer: proposer,
+                                             by: vault.brain.kind.name))
             case .denied(let reason):
                 result.refused.append(reason)
             }
@@ -709,7 +712,7 @@ final class AppModel {
             switch pastedSummary(action) {
             case .success(let summary):
                 pending.append(PendingAction(action: action, summary: summary,
-                                             from: "Claude's answer you pasted", proposer: .pastedAnswer))
+                                             from: "Claude's answer you pasted", proposer: .pastedAnswer, by: "Claude"))
             case .failure(let refusal):
                 result.refused.append(refusal.reason)
             }
@@ -721,7 +724,7 @@ final class AppModel {
         pending.removeAll { $0.id == item.id }
         // Check again: the grant may have changed since the brain asked.
         if case .denied(let reason) = ActionValidator.decide(item.action, policy: vault.policy, from: item.proposer) { return reason }
-        do { return try await perform(item.action).message } catch { return error.localizedDescription }
+        do { return try await perform(item.action, from: item.proposer, by: item.by).message } catch { return error.localizedDescription }
     }
 
     /// The Clean up screen's button. It is the person's own tap, so it counts as the confirm that
@@ -773,7 +776,11 @@ final class AppModel {
 
     func clearActionLog() { update { $0.clearActionLog() } }
 
-    private func perform(_ action: ProposedAction) async throws -> (message: String, undo: UndoStep?) {
+    /// - Parameters:
+    ///   - proposer: who proposed it, so a fact to remember keeps where it came from (rule 6).
+    ///   - by: the brain or app behind it, for the same.
+    private func perform(_ action: ProposedAction, from proposer: Proposer = .onDeviceBrain,
+                         by: String? = nil) async throws -> (message: String, undo: UndoStep?) {
         let message: String
         var undo: UndoStep?
         switch action.tool {
@@ -792,7 +799,8 @@ final class AppModel {
         case "memory.save":
             let text = action.arguments["text"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             guard !text.isEmpty else { throw DeviceSourceError.badArgument("fact") }
-            let item = MemoryItem(text: text, origin: .brain)
+            let item = MemoryItem(text: text, origin: .brain,
+                                  source: LearningSource(proposer: proposer, fromMail: action.fromMail), learnedBy: by)
             update { $0.memory.append(item) }
             message = "Remembered: \(text)"
             undo = .forgetMemory(id: item.id)

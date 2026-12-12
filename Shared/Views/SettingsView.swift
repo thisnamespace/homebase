@@ -95,7 +95,7 @@ struct SettingsView: View {
 
                 Section {
                     NavigationLink("People") { PeopleView() }
-                    NavigationLink("Memory") { MemoryView() }
+                    NavigationLink("What Inglenook knows") { KnowsView() }
                     NavigationLink("Sent log") { LedgerView() }
                     NavigationLink("Done without asking") { ActionLogView() }
                 } footer: {
@@ -256,7 +256,8 @@ struct ConnectorView: View {
 
     /// The changes the brain may propose for this source, each with its own approval choice.
     private var writeTools: [ToolDescriptor] {
-        ToolDescriptor.all.filter { $0.connector == manifest.id && $0.effect == .write }
+        // Remembering a fact follows the learning switches in What Inglenook knows instead.
+        ToolDescriptor.all.filter { $0.connector == manifest.id && $0.effect == .write && $0.id != MemoryItem.saveTool }
     }
 
     var body: some View {
@@ -317,6 +318,12 @@ struct ConnectorView: View {
                     FooterText(manifest.actsOnly
                                ? "Anything that leaves the house always waits for you. After Confirm, it goes only when you tap Send."
                                : "Allow and tell me makes the change, then shows it in Ask with Undo for 5 minutes. It applies to Apple's on-device model unless you let cloud brains too. Deletes, anything from an email, skills and AI apps on a Mac always wait for you.")
+                }
+            }
+
+            if manifest.id == .memory {
+                Section {
+                    FooterText("What Inglenook learns, and from where, is set in Settings, What Inglenook knows. You can see, change and delete every fact there.")
                 }
             }
 
@@ -564,37 +571,117 @@ struct BriefingSettingsView: View {
     }
 }
 
-struct MemoryView: View {
+/// Settings, What Inglenook knows (rule 6): every fact it keeps, with where it came from, to edit
+/// or delete, and a learning switch for each source. Calendar, reminder, email and photo contents
+/// are never copied in: only the fact.
+struct KnowsView: View {
     @Environment(AppModel.self) private var model
     @State private var newFact = ""
 
     var body: some View {
+        let memory = model.vault.policy.grant(for: .memory)
         Form {
             Section {
                 TextField("Add a fact, such as who drives on Tuesdays", text: $newFact)
                 Button("Remember") {
-                    let text = newFact.trimmingCharacters(in: .whitespaces)
+                    let text = newFact.trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !text.isEmpty else { return }
                     model.update { $0.memory.append(MemoryItem(text: text, origin: .user)) }
                     newFact = ""
                 }
+                .disabled(newFact.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
+
             Section {
+                if model.vault.memory.isEmpty {
+                    Text("Nothing yet")
+                        .foregroundStyle(.secondary)
+                }
                 ForEach(model.vault.memory) { item in
-                    VStack(alignment: .leading) {
-                        Text(item.text)
-                        Text(item.origin == .brain ? "Saved by the brain" : "Added by you")
-                            .font(.footnote)
+                    NavigationLink {
+                        FactEditor(item: item)
+                    } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.text)
+                            Text("\(item.provenance). \(item.createdAt.formatted(date: .abbreviated, time: .omitted))")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 .onDelete { offsets in
                     model.update { $0.memory.remove(atOffsets: offsets) }
                 }
+            } header: {
+                Text("Facts")
             } footer: {
-                FooterText("The brain only sees memory if Memory is switched on in Connections.")
+                FooterText(memory.access >= .read
+                    ? "Tap a fact to change or delete it. Brains see these as Memory in Connections allows."
+                    : "Memory is off in Connections, so no brain sees these and none can add to them.")
+            }
+
+            Section {
+                ForEach(LearningSource.allCases, id: \.self) { source in
+                    Picker(source.name, selection: Binding(
+                        get: { model.vault.policy.learning.mode(for: source) },
+                        set: { mode in model.update { $0.policy.learning.set(mode, for: source) } }
+                    )) {
+                        ForEach(source.modes, id: \.self) { Text($0.label).tag($0) }
+                    }
+                }
+                if model.vault.policy.learning.mode(for: .ask) == .learnAndShow {
+                    Toggle("Cloud brains may learn without asking", isOn: Binding(
+                        get: { memory.cloudMayAct },
+                        set: { value in
+                            var next = memory
+                            next.cloudMayAct = value
+                            Task { await model.setGrant(next, for: .memory) }
+                        }))
+                }
+            } header: {
+                Text("Learning from")
+            } footer: {
+                FooterText("Ask me puts each new fact under Waiting for you. Learn and show me saves it, then shows it in Ask with Undo. Only your own questions can learn without asking, and only with Apple's on-device brain unless you let cloud brains too. Learning keeps the fact, never the event, email or photo it came from. It needs Memory set to read and write in Connections.")
             }
         }
-        .navigationTitle("Memory")
+        .navigationTitle("What Inglenook knows")
+    }
+}
+
+/// Changes or deletes one fact. Saving a learned fact's new words marks it as edited by you.
+struct FactEditor: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let item: MemoryItem
+    @State private var text = ""
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Fact", text: $text, axis: .vertical)
+            } footer: {
+                FooterText("\(item.provenance). \(item.createdAt.formatted(date: .long, time: .omitted)).")
+            }
+            Section {
+                Button("Save") {
+                    let words = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !words.isEmpty else { return }
+                    model.update { vault in
+                        guard let index = vault.memory.firstIndex(where: { $0.id == item.id }) else { return }
+                        vault.memory[index].text = words
+                        if vault.memory[index].origin == .brain { vault.memory[index].edited = true }
+                    }
+                    dismiss()
+                }
+                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || text == item.text)
+                Button("Delete", role: .destructive) {
+                    model.update { $0.memory.removeAll { $0.id == item.id } }
+                    dismiss()
+                }
+            }
+        }
+        .navigationTitle("Fact")
+        .onAppear { text = item.text }
     }
 }
 

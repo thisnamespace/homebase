@@ -138,14 +138,17 @@ public struct AccessPolicy: Codable, Sendable, Hashable {
     public private(set) var grants: [ConnectorID: Grant]
     /// The Shortcuts the user named in Settings. `shortcuts.run` opens only these, by name.
     public private(set) var allowedShortcuts: [String]
+    /// Whether Inglenook may learn facts from each source, and if it asks first (rule 6).
+    public var learning: LearningSettings
 
-    public init(grants: [ConnectorID: Grant] = [:], allowedShortcuts: [String] = []) {
+    public init(grants: [ConnectorID: Grant] = [:], allowedShortcuts: [String] = [], learning: LearningSettings = .standard) {
         self.grants = grants
         self.allowedShortcuts = []
+        self.learning = learning
         setAllowedShortcuts(allowedShortcuts)
     }
 
-    enum CodingKeys: String, CodingKey { case grants, allowedShortcuts }
+    enum CodingKeys: String, CodingKey { case grants, allowedShortcuts, learning }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -162,6 +165,7 @@ public struct AccessPolicy: Codable, Sendable, Hashable {
         }
         self.grants = grants
         allowedShortcuts = []
+        learning = try c.decodeIfPresent(LearningSettings.self, forKey: .learning) ?? .standard
         setAllowedShortcuts(try c.decodeIfPresent([String].self, forKey: .allowedShortcuts) ?? [])
     }
 

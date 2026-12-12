@@ -188,6 +188,8 @@ Since then, To do and voice have shipped on iPhone, so version 1 on Android is s
 
 ## Found along the way
 
+- [x] **What Inglenook knows.** **In review**, 12 Dec 2026. Rule 6 promises it, and nothing blocked it. Settings, What Inglenook knows replaces Memory: every fact with where it came from and who proposed it, to change or delete, and a learning switch for each source (Off, Ask me, Learn and show me), starting at Ask me. Only your own questions in Ask may learn without asking; email, skills, pasted answers, Mac apps, family and capture stop at Ask me. `ActionValidator` follows the switch for `memory.save` in place of its approval in Connections. Phone check still to do: a fact from Ask under each switch, then edit and delete it.
+
 - [x] **Consent before the first send off the device.** **In review**, 12 Dec 2026. Gap 1 in `docs/privacy-tiers.md`: Apple's guideline 5.1.2(i) needs it, and App Review would refuse without it. Before the first question or capture to any brain off the device, a sheet names who gets it, which sources at what level, and what they keep. It asks again for a new brain or host, or when a source would show more than was agreed. Skills wait until you've agreed from Ask. Settings, Brain lists what you agreed to, with Take back. Phone check still to do: the sheet with Claude on a key, Don't send, then Agree and send.
 
 - [x] **A better voice and the speaking mark.** #48, **In review**. Michael found iOS's default voice poor: answers now use the best voice on the device (or one picked in Settings, Brain), with sentence pauses, and the Inglenook mark floats over the app while Inglenook speaks.
