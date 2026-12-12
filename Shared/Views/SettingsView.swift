@@ -210,6 +210,28 @@ struct BrainSettingsView: View {
                 }
             }
 
+            if !model.vault.cloudConsents.isEmpty {
+                Section {
+                    ForEach(model.vault.cloudConsents, id: \.brain) { consent in
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(consent.brain.name)
+                                Text("Agreed \(consent.agreedAt.formatted(date: .abbreviated, time: .omitted))")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Take back") { model.withdrawConsent(for: consent.brain) }
+                                .accessibilityLabel("Take back sending to \(consent.brain.name)")
+                        }
+                    }
+                } header: {
+                    Text("Agreed to send to")
+                } footer: {
+                    FooterText("Taking it back means the next question asks you again before anything goes.")
+                }
+            }
+
             VoiceSettingsSection()
         }
         .navigationTitle("Brain")
