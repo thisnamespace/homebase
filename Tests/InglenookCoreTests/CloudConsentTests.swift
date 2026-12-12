@@ -123,3 +123,11 @@ struct CloudConsentTests {
         #expect(summary.keeps.contains { $0.contains("free tier") })
     }
 }
+
+extension CloudConsentTests {
+    @Test func aConsentThisBuildCantReadIsDroppedNotFatal() throws {
+        let json = #"{"version":1,"cloudConsents":[{"brain":"claude","destination":"api.anthropic.com","sources":{"calendar":"summary"},"agreedAt":0},{"brain":"somethingNew","destination":"x","sources":{},"agreedAt":0}]}"#
+        let vault = try JSONDecoder().decode(Vault.self, from: Data(json.utf8))
+        #expect(vault.cloudConsents.map(\.brain) == [.claude])
+    }
+}
