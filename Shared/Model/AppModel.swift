@@ -242,12 +242,33 @@ final class AppModel {
 
     var canWriteCalendar: Bool { vault.policy.allows(.write, on: .calendar) }
 
-    /// The user's own entry from the form. It still needs Calendars set to read and write.
-    func addEvent(_ draft: EventDraft, calendarID: String?) throws -> String {
+    /// The user's own entry from the form: a new event, or a change to the one with `id`.
+    /// It still needs Calendars set to read and write.
+    func addEvent(_ draft: EventDraft, calendarID: String?, id: String? = nil) throws -> String {
         guard canWriteCalendar else { throw DeviceSourceError.readOnly }
-        let message = try sources.saveEvent(draft, calendarID: calendarID)
+        let message = try sources.saveEvent(draft, calendarID: calendarID, id: id)
         Task { await refresh() }
         return message
+    }
+
+    /// Whether an event's row may offer Edit and Delete: Calendars set to read and write, and a
+    /// calendar that can be changed (not a subscribed, birthday or read-only one).
+    func canChange(_ event: FamilyEvent) -> Bool {
+        canWriteCalendar && sources.writableEventCalendarIDs().contains(event.calendarID)
+    }
+
+    /// Delete from an event's row. The person's own tap in the confirmation is the confirm that
+    /// `calendar.delete` always needs (rule 4); the grant is still checked, as Tidy does.
+    func deleteEvent(_ event: FamilyEvent) async -> String {
+        let action = ProposedAction(tool: "calendar.delete", arguments: ["eventID": event.id])
+        if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .onDeviceBrain) { return reason }
+        do {
+            let message = try await perform(action).message
+            await refresh()
+            return message
+        } catch {
+            return error.localizedDescription
+        }
     }
 
     /// A blank draft starting at the next full hour.
@@ -728,11 +749,15 @@ final class AppModel {
         exchanges.append(Exchange(question: "Pasted from the Claude app", result: result, pasted: true))
     }
 
-    func confirm(_ item: PendingAction) async -> String {
+    /// Runs a confirmed action. Says what happened, and whether it was refused or failed, so Today
+    /// can give the warning haptic instead of the success one.
+    func confirm(_ item: PendingAction) async -> (message: String, refused: Bool) {
         pending.removeAll { $0.id == item.id }
         // Check again: the grant may have changed since the brain asked.
-        if case .denied(let reason) = ActionValidator.decide(item.action, policy: vault.policy, from: item.proposer) { return reason }
-        do { return try await perform(item.action).message } catch { return error.localizedDescription }
+        if case .denied(let reason) = ActionValidator.decide(item.action, policy: vault.policy, from: item.proposer) {
+            return (reason, true)
+        }
+        do { return (try await perform(item.action).message, false) } catch { return (error.localizedDescription, true) }
     }
 
     /// The Clean up screen's button. It is the person's own tap, so it counts as the confirm that

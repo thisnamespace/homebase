@@ -1,30 +1,62 @@
-"""Draws the placeholder Inglenook app icon: a white house with a door, on blue.
-Run: python3 make_icon.py <out.png>
-"""
-import sys
-from PIL import Image, ImageDraw
+"""Writes the app icon, Assets/AppIcon.icon, from the mark in docs/design/logos/app-icon.svg.
 
-S = 4096  # draw large, then scale down for smooth edges
-img = Image.new("RGB", (S, S))
-px = img.load()
-top, bottom = (58, 150, 255), (0, 92, 214)
-for y in range(S):
-    t = y / (S - 1)
-    row = tuple(round(top[i] + (bottom[i] - top[i]) * t) for i in range(3))
-    for x in range(S):
-        px[x, y] = row
-d = ImageDraw.Draw(img)
-u = S / 1024
-white = (255, 255, 255)
-# One solid house: a pentagon with rounded corners, made by stroking its outline with a round pen.
-house = [(512, 268), (760, 478), (760, 760), (264, 760), (264, 478)]
-pts = [(x * u, y * u) for x, y in house]
-d.polygon(pts, fill=white)
-pen = 44 * u
-d.line(pts + [pts[0]], fill=white, width=round(pen * 2), joint="curve")
-for x, y in pts:
-    d.ellipse([x - pen, y - pen, x + pen, y + pen], fill=white)
-# The door, in the icon's own blue, with a white step under it.
-d.rounded_rectangle([452 * u, 590 * u, 572 * u, 720 * u], radius=60 * u, fill=(0, 104, 228))
-d.rectangle([452 * u, 655 * u, 572 * u, 760 * u], fill=(0, 104, 228))
-img.resize((1024, 1024), Image.LANCZOS).save(sys.argv[1], "PNG", optimize=True)
+Run from the repository root: python3 scripts/make-icon.py
+
+The icon is an Icon Composer document: the ground is a solid fill of `mark-ground`, and the arch
+and the ember are separate layers over it, so iOS and macOS can draw the light, dark and tinted
+appearances and the Liquid Glass treatment themselves (docs/design/native.md). Xcode builds flat
+icons from it for iOS 18. The colours come from docs/design/tokens.json; the shapes are those of
+app-icon.svg, with the arch's stroke turned into an outline.
+"""
+import json
+import pathlib
+
+OUT = pathlib.Path("Assets/AppIcon.icon")
+
+
+def token(name):
+    tokens = json.loads(pathlib.Path("docs/design/tokens.json").read_text())["color"]["tokens"]
+    return next(t["value"]["light"] for t in tokens if t["name"] == name)
+
+
+def icon_colour(hex_value):
+    """Icon Composer's colour form: sRGB components from 0 to 1."""
+    h = hex_value.lstrip("#")
+    parts = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)] + [1]
+    return "srgb:" + ",".join(f"{p:.5f}" for p in parts)
+
+
+def svg(body):
+    return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">{body}</svg>\n'
+
+
+# app-icon.svg draws the arch as a 96 wide stroke with round ends along
+# M288 800 V496 A224 224 0 0 1 736 496 V800. This is the same shape as a filled outline:
+# outer radius 272, inner radius 176, and a half circle of radius 48 at each foot.
+ARCH = ("M240 800V496A272 272 0 0 1 784 496V800A48 48 0 0 1 688 800V496"
+        "A176 176 0 0 0 336 496V800A48 48 0 0 1 240 800Z")
+
+
+def main():
+    assets = OUT / "Assets"
+    assets.mkdir(parents=True, exist_ok=True)
+    (assets / "Arch.svg").write_text(svg(f'<path d="{ARCH}" fill="{token("mark-arch")}"/>'))
+    (assets / "Ember.svg").write_text(svg(f'<circle cx="512" cy="664" r="80" fill="{token("mark-ember")}"/>'))
+    document = {
+        "fill": {"solid": icon_colour(token("mark-ground"))},
+        # The first group is drawn on top.
+        "groups": [
+            {"layers": [{"image-name": "Ember.svg", "name": "Ember"}],
+             "shadow": {"kind": "neutral", "opacity": 0.5},
+             "translucency": {"enabled": True, "value": 0.5}},
+            {"layers": [{"image-name": "Arch.svg", "name": "Arch"}],
+             "shadow": {"kind": "neutral", "opacity": 0.5},
+             "translucency": {"enabled": True, "value": 0.5}},
+        ],
+        "supported-platforms": {"squares": "shared"},
+    }
+    (OUT / "icon.json").write_text(json.dumps(document, indent=2, separators=(",", " : ")) + "\n")
+    print(f"Wrote {OUT}")
+
+
+main()

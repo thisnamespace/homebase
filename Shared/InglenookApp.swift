@@ -24,6 +24,8 @@ struct InglenookApp: App {
         #if os(macOS)
         .defaultSize(width: 1100, height: 760)
         #endif
+        // The menu bar on the Mac, and the shortcut list on an iPad with a keyboard.
+        .commands { InglenookCommands() }
         #if os(iOS)
         // A new clash added while Inglenook is closed. Reads only the calendar and the small
         // file outside the vault, never the vault itself.
@@ -42,6 +44,43 @@ struct InglenookApp: App {
             default: break
             }
         }
+
+        #if os(macOS)
+        // Inglenook, Settings, or Command-comma. The same screen as the Settings tab, and locked
+        // whenever the app is.
+        Settings {
+            RootView(unlocked: { SettingsView() })
+                .environment(model)
+                .frame(minWidth: 560, minHeight: 600)
+        }
+        #endif
+    }
+}
+
+/// The focused window's tab and Find, for the menu commands.
+extension FocusedValues {
+    @Entry var selectedTab: Binding<AppTab>?
+    @Entry var find: (() -> Void)?
+}
+
+/// The Go menu, with a shortcut for each tab, and Find. Each needs an unlocked window in front.
+struct InglenookCommands: Commands {
+    @FocusedValue(\.selectedTab) private var selectedTab
+    @FocusedValue(\.find) private var find
+
+    var body: some Commands {
+        CommandMenu("Go") {
+            ForEach(Array(AppTab.allCases.enumerated()), id: \.element) { index, tab in
+                Button(tab.title) { selectedTab?.wrappedValue = tab }
+                    .keyboardShortcut(KeyEquivalent(Character(String(index + 1))))
+                    .disabled(selectedTab == nil)
+            }
+        }
+        CommandGroup(after: .textEditing) {
+            Button("Find in To do") { find?() }
+                .keyboardShortcut("f")
+                .disabled(find == nil)
+        }
     }
 }
 
@@ -57,37 +96,59 @@ struct PrivacyCover: View {
     }
 }
 
-struct RootView: View {
+/// The lock screen until Face ID or Touch ID unlocks the vault, then the app.
+struct RootView<Unlocked: View>: View {
     @Environment(AppModel.self) private var model
+    let unlocked: () -> Unlocked
 
     var body: some View {
         switch model.state {
         case .unlocked:
-            MainTabs()
+            unlocked()
         case .locked, .unlocking, .failed:
             LockView()
         }
     }
 }
 
-enum AppTab: Hashable {
+extension RootView where Unlocked == MainTabs {
+    init() { self.init(unlocked: { MainTabs() }) }
+}
+
+enum AppTab: Hashable, CaseIterable {
     case today, toDo, board, ask, settings
+
+    var title: String {
+        switch self {
+        case .today: "Today"
+        case .toDo: "To do"
+        case .board: "Board"
+        case .ask: "Ask"
+        case .settings: "Settings"
+        }
+    }
 }
 
 struct MainTabs: View {
     @State private var selection = AppTab.today
+    @State private var findRequest = 0
 
     var body: some View {
         // A tab bar on iPhone; a sidebar on iPad and Mac.
         TabView(selection: $selection) {
             // Five tabs is the most an iPhone shows without a "More" tab. Skills live under Settings.
             Tab("Today", systemImage: "calendar", value: AppTab.today) { TodayView() }
-            Tab("To do", systemImage: "checklist", value: AppTab.toDo) { ToDoView() }
+            Tab("To do", systemImage: "checklist", value: AppTab.toDo) { ToDoView(findRequest: findRequest) }
             Tab("Board", systemImage: "rectangle.grid.2x2", value: AppTab.board) { BoardView() }
-            Tab("Ask", systemImage: "sparkles", value: AppTab.ask) { AskView() }
+            Tab("Ask", systemImage: "bubble.left", value: AppTab.ask) { AskView() }
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .focusedSceneValue(\.selectedTab, $selection)
+        .focusedSceneValue(\.find) {
+            selection = .toDo
+            findRequest += 1
+        }
         // The speaking mark floats above every tab while an answer is read aloud.
         .overlay(alignment: .topTrailing) {
             SpeakingMarkOverlay { selection = .ask }
@@ -121,11 +182,8 @@ struct LockView: View {
     var body: some View {
         VStack(spacing: 24) {
             Spacer()
-            Image(systemName: "lock.shield")
-                .font(.largeTitle)
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-                .accessibilityHidden(true)
+            // The lock screen is one of the places the arch appears (docs/design/brand.md).
+            StillMark()
             Text("Inglenook is locked")
                 .font(.title.weight(.semibold))
             Text("Your family's data is encrypted on this device. Unlock with Face ID, Touch ID or your passcode.")
@@ -142,6 +200,7 @@ struct LockView: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .foregroundStyle(Brand.onTile)
             .controlSize(.large)
             .disabled(model.state == .unlocking)
         }

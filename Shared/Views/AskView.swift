@@ -96,6 +96,8 @@ struct ConversationThread: View {
     /// What happened to each change confirmed or skipped under an answer.
     @State private var outcomes: [AppModel.PendingAction.ID: String] = [:]
     @State private var problem: String?
+    /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
+    @State private var confirmFeedback: ConfirmFeedback?
     @FocusState private var typing: Bool
 
     /// Changes shown under the answer that proposed them, so they aren't listed again at the bottom.
@@ -148,7 +150,10 @@ struct ConversationThread: View {
                             // The changes this answer proposed, waiting here for Confirm or Skip.
                             ForEach(result.proposed, id: \.self) { id in
                                 if let item = model.pending.first(where: { $0.id == id }) {
-                                    PendingRow(item: item) { message in outcomes[id] = message }
+                                    PendingRow(item: item) { message, refused in
+                                        confirmFeedback = ConfirmFeedback(refused: refused)
+                                        outcomes[id] = message
+                                    }
                                 } else if let outcome = outcomes[id] {
                                     Label(outcome, systemImage: "checkmark.circle")
                                 }
@@ -177,7 +182,10 @@ struct ConversationThread: View {
                     Section("Waiting for you") {
                         ForEach(Array(confirmed.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
                         ForEach(waitingElsewhere) { item in
-                            PendingRow(item: item) { message in confirmed.append(message) }
+                            PendingRow(item: item) { message, refused in
+                                confirmFeedback = ConfirmFeedback(refused: refused)
+                                confirmed.append(message)
+                            }
                         }
                     }
                 }
@@ -190,6 +198,10 @@ struct ConversationThread: View {
                     }
                     .id("end")
                 }
+            }
+            // Here, not on the row: the row leaves the list as soon as Confirm is tapped.
+            .sensoryFeedback(trigger: confirmFeedback) { _, feedback in
+                feedback.map { $0.refused ? .warning : .success }
             }
             .safeAreaInset(edge: .bottom) {
                 HStack(alignment: .bottom) {

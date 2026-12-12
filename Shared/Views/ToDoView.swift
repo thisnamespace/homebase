@@ -17,15 +17,34 @@ struct ReminderSeed: Identifiable {
 /// Everything here is the user's own action: no brain, nothing to confirm.
 struct ToDoView: View {
     @Environment(AppModel.self) private var model
+    /// Goes up each time Find is chosen from the menu or with Command-F.
+    var findRequest = 0
     @State private var person: String?
     @State private var seed: ReminderSeed?
     @State private var error: String?
+    @State private var search = ""
+    @State private var findHandled = 0
+    @FocusState private var searchFocused: Bool
+
+    /// The board's sections with only the reminders that match the search, by title or by whose they are.
+    private func matching(_ sections: [ToDoBoard.Section]) -> [ToDoBoard.Section] {
+        let query = search.trimmingCharacters(in: .whitespaces)
+        guard !query.isEmpty else { return sections }
+        return sections.compactMap { section in
+            var section = section
+            section.items = section.items.filter {
+                $0.title.localizedStandardContains(query) || ($0.person ?? $0.listTitle).localizedStandardContains(query)
+            }
+            return section.items.isEmpty ? nil : section
+        }
+    }
 
     var body: some View {
         let filters = ToDoBoardBuilder.filters(people: model.vault.people, reminders: model.reminders)
         // A filter that no longer applies, such as after the last of someone's reminders is done, falls back to All.
         let shown = person.flatMap { filters.contains($0) ? $0 : nil }
         let board = model.toDoBoard(for: shown)
+        let sections = matching(board.sections)
 
         NavigationStack {
             List {
@@ -37,6 +56,10 @@ struct ToDoView: View {
                             message: "Turn them on in Settings, Connections. Inglenook reads them on this device only.")
                     }
                 } else {
+                    if !board.sections.isEmpty || !search.isEmpty {
+                        Section { searchField }
+                    }
+
                     if !filters.isEmpty {
                         Section {
                             Picker("Show", selection: Binding(get: { shown }, set: { person = $0 })) {
@@ -59,7 +82,14 @@ struct ToDoView: View {
                         }
                     }
 
-                    ForEach(board.sections) { section in
+                    if !board.sections.isEmpty && sections.isEmpty {
+                        Section {
+                            EmptyState(title: "No matches", systemImage: "magnifyingglass",
+                                       message: "No reminder or chore matches \u{201C}\(search)\u{201D}.")
+                        }
+                    }
+
+                    ForEach(sections) { section in
                         Section(section.kind.title) {
                             ForEach(section.items) { reminder in
                                 ReminderRow(
@@ -86,12 +116,20 @@ struct ToDoView: View {
                     } label: {
                         Label("Add reminder", systemImage: "plus")
                     }
+                    .keyboardShortcut("n")
                 }
             }
             .sheet(item: $seed) { seed in
                 ReminderEditorView(seed: seed)
             }
             .refreshable { await model.refreshReminders() }
+            // Find from the menu, or Command-F, puts the cursor in the search field. The view may be
+            // new, so look at the first value too, and act on each request once.
+            .onChange(of: findRequest, initial: true) { _, request in
+                guard request != findHandled else { return }
+                findHandled = request
+                searchFocused = true
+            }
             // From Siri's "Add a chore". The form opens filled in; nothing is saved until you tap Add.
             .onChange(of: IntentInbox.shared.pendingChore, initial: true) { _, chore in
                 guard let chore else { return }
@@ -106,6 +144,31 @@ struct ToDoView: View {
                 Button("OK") { error = nil }
             } message: {
                 Text(error ?? "")
+            }
+        }
+    }
+}
+
+extension ToDoView {
+    /// Inglenook's own field, not `.searchable`: the system's field clips its text at the largest
+    /// sizes, and Apple's accessibility audit fails it (as with `EmptyState`).
+    private var searchField: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField("Search", text: $search)
+                .focused($searchFocused)
+                .submitLabel(.search)
+                .autocorrectionDisabled()
+            if !search.isEmpty {
+                Button {
+                    search = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Clear search")
             }
         }
     }
@@ -134,12 +197,12 @@ struct ReminderRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Button {
-                do { try model.setReminder(reminder, done: !reminder.isDone) } catch { onError(error.localizedDescription) }
-            } label: {
+            Button(action: toggleDone) {
                 Image(systemName: reminder.isDone ? "checkmark.circle.fill" : "circle")
                     .imageScale(.large)
+                    .symbolEffect(.bounce, value: reminder.isDone)
             }
+            .sensoryFeedback(trigger: reminder.isDone) { _, done in done ? .success : nil }
             .buttonStyle(.borderless)
             .disabled(!model.canWriteReminders)
             .accessibilityLabel(reminder.isDone ? "Mark \(reminder.title) as not done" : "Mark \(reminder.title) as done")
@@ -152,14 +215,39 @@ struct ReminderRow: View {
                 text
             }
         }
+        // Swipe right to tick off, as in Apple's Reminders.
+        .swipeActions(edge: .leading) {
+            if model.canWriteReminders {
+                Button(reminder.isDone ? "Not done" : "Done", systemImage: reminder.isDone ? "circle" : "checkmark.circle",
+                       action: toggleDone)
+                    .tint(.accentColor)
+            }
+        }
         // No full swipe: deleting a chore removes every repeat of it.
         .swipeActions(allowsFullSwipe: false) {
             if model.canWriteReminders {
-                Button("Delete", role: .destructive) {
-                    do { try model.deleteReminder(reminder) } catch { onError(error.localizedDescription) }
-                }
+                Button("Delete", role: .destructive, action: delete)
             }
         }
+        // The same actions as the swipes, for a long press or a right click.
+        .contextMenu {
+            if model.canWriteReminders {
+                Button(reminder.isDone ? "Mark as not done" : "Mark as done",
+                       systemImage: reminder.isDone ? "circle" : "checkmark.circle", action: toggleDone)
+                if let onEdit, !reminder.isDone {
+                    Button("Edit", systemImage: "pencil", action: onEdit)
+                }
+                Button("Delete", systemImage: "trash", role: .destructive, action: delete)
+            }
+        }
+    }
+
+    private func toggleDone() {
+        do { try model.setReminder(reminder, done: !reminder.isDone) } catch { onError(error.localizedDescription) }
+    }
+
+    private func delete() {
+        do { try model.deleteReminder(reminder) } catch { onError(error.localizedDescription) }
     }
 
     private var text: some View {
