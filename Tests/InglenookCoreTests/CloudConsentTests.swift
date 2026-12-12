@@ -123,3 +123,21 @@ struct CloudConsentTests {
         #expect(summary.keeps.contains { $0.contains("free tier") })
     }
 }
+
+/// Gaps 3 and 6 in docs/privacy-tiers.md.
+@Suite("What providers keep")
+struct ProviderKeepsTests {
+    @Test func everyProviderOnAKeyOrNetworkHasALineForAsk() {
+        for kind in [BrainKind.claude, .openAI, .gemini, .ollama] {
+            #expect(ConsentBook.keepsInBrief(kind)?.isEmpty == false)
+        }
+        #expect(ConsentBook.keepsInBrief(.onDevice) == nil)
+        #expect(ConsentBook.keepsInBrief(.privateCloud) == nil)
+    }
+
+    @Test func geminiWarnsAboutTheFreeTier() {
+        #expect(ConsentBook.keepsInBrief(.gemini)!.contains("free tier"))
+        #expect(ConsentBook.geminiFreeTierWarning.contains("people at Google may read them"))
+        #expect(ConsentBook.geminiFreeTierWarning.contains("billing"))
+    }
+}

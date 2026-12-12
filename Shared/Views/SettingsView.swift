@@ -187,6 +187,9 @@ struct BrainSettingsView: View {
 
             if brain.kind.needsAPIKey {
                 Section {
+                    if brain.kind == .gemini {
+                        Label(ConsentBook.geminiFreeTierWarning, systemImage: "exclamationmark.triangle")
+                    }
                     SecureField("API key", text: $apiKey)
                         .plainInput()
                     Button(saved ? "Saved" : "Save key") {

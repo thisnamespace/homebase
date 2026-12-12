@@ -61,10 +61,10 @@ The three providers differ in what they keep:
    - which sources it gets, at what level;
    - what the provider keeps (the table above).
 2. **One setting covers different brains.** "A cloud brain may see" applies to Apple, Anthropic, OpenAI, Google and your own Ollama alike. The footer now says when a choice only reaches your key. A one-page summary per brain ("Claude gets: calendars with notes, reminders, memory") would be clearer still.
-3. **Gemini's free tier.** Saving a Gemini key should say plainly that free-tier prompts may be used by Google and read by people, and point to setting up billing.
+3. **Gemini's free tier.** Done on 12 Dec 2026. Settings, Brain says, above the key field, that free-tier prompts may be used by Google and read by people, and points to setting up billing.
 4. **Siri AI needs its own limits.** If Inglenook offers tools to Siri, decide whether Siri counts as a standard brain. The safe default is yes, since its answers run on Apple's servers under Siri's terms, not Inglenook's.
 5. **Private Cloud Compute's hardware.** A developer forum thread cites reports that PCC now also runs outside Apple's own data centres. Apple's published promise hasn't changed. Watch for Apple's answer before saying more than "Apple says".
-6. **Ask's footer** names the host, but not what the provider keeps. Add one line from the table above.
+6. **Ask's footer.** Done on 12 Dec 2026. It named the host but not what the provider keeps; it now adds one line from the table above.
 
 ## Email: organise first, trust later
 
