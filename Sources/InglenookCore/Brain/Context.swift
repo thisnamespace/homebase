@@ -51,46 +51,193 @@ public enum ContextGate {
     }
 }
 
-/// What the brain sends back. Asked for as JSON so any provider's model can fill it.
+/// What the brain sends back. Cloud brains are asked for JSON; Apple's models fill the same shape
+/// through guided generation, so their output can't be malformed.
 public struct BrainReply: Codable, Sendable, Equatable {
     public var reply: String
     public var actions: [ProposedAction]
     public var skills: [SkillDraft]
     public var memories: [String]
+    /// Ids of the context items the reply talks about. Inglenook shows those items under the
+    /// answer from its own data; see `mentioned(in:)`.
+    public var mentions: [String]
 
-    public init(reply: String, actions: [ProposedAction] = [], skills: [SkillDraft] = [], memories: [String] = []) {
+    public init(reply: String, actions: [ProposedAction] = [], skills: [SkillDraft] = [], memories: [String] = [],
+                mentions: [String] = []) {
         self.reply = reply
         self.actions = actions
         self.skills = skills
         self.memories = memories
+        self.mentions = mentions
     }
 
-    enum CodingKeys: String, CodingKey { case reply, actions, skills, memories }
+    enum CodingKeys: String, CodingKey { case reply, actions, skills, memories, mentions }
 
+    /// Lenient: one malformed action, skill or id is dropped rather than losing the whole reply.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         reply = try c.decodeIfPresent(String.self, forKey: .reply) ?? ""
-        actions = try c.decodeIfPresent([ProposedAction].self, forKey: .actions) ?? []
-        skills = try c.decodeIfPresent([SkillDraft].self, forKey: .skills) ?? []
-        memories = try c.decodeIfPresent([String].self, forKey: .memories) ?? []
+        actions = (try? c.decodeIfPresent([Lossy<ProposedAction>].self, forKey: .actions))??.compactMap(\.value) ?? []
+        skills = (try? c.decodeIfPresent([Lossy<SkillDraft>].self, forKey: .skills))??.compactMap(\.value) ?? []
+        memories = (try? c.decodeIfPresent([Lossy<String>].self, forKey: .memories))??.compactMap(\.value) ?? []
+        mentions = (try? c.decodeIfPresent([Lossy<String>].self, forKey: .mentions))??.compactMap(\.value) ?? []
     }
 
-    /// Reads the first JSON object in the text. Models sometimes wrap it in a code fence or add a
-    /// sentence first. If there is no JSON at all, the whole text becomes the reply.
+    /// Shown in place of an answer that came back as JSON Inglenook couldn't read, so raw JSON never
+    /// reaches the thread.
+    public static let unreadable = "Inglenook couldn't read that answer. Try asking again."
+
+    /// Reads the reply out of the brain's text. Models sometimes wrap the JSON in a code fence, add a
+    /// sentence first, leave a trailing comma or send more than one object. If the JSON can't be
+    /// read, the "reply" text is still pulled out of it; if there is no JSON at all, the whole text
+    /// becomes the reply. Text that looks like JSON is never shown as it is.
     public static func parse(_ text: String) -> BrainReply {
+        var candidates = JSONScan.objects(in: text)
         if let start = text.firstIndex(of: "{"), let end = text.lastIndex(of: "}"), start < end {
-            let json = String(text[start...end])
-            if let data = json.data(using: .utf8), let reply = try? JSONDecoder().decode(BrainReply.self, from: data) {
+            candidates.append(String(text[start...end]))
+        }
+        for candidate in candidates {
+            if let reply = decode(candidate) ?? decode(JSONScan.removingTrailingCommas(candidate)) {
                 return reply
             }
         }
-        return BrainReply(reply: text.trimmingCharacters(in: .whitespacesAndNewlines))
+        if let salvaged = JSONScan.stringValue(forKey: "reply", in: text) {
+            return BrainReply(reply: salvaged.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if JSONScan.looksLikeJSON(trimmed) { return BrainReply(reply: unreadable) }
+        return BrainReply(reply: trimmed)
+    }
+
+    private static func decode(_ json: String) -> BrainReply? {
+        guard let data = json.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(BrainReply.self, from: data)
+    }
+
+    /// The items this reply talks about, in the order it named them, from what the brain was shown.
+    /// An id that isn't in `shown` is dropped, so a made-up id can never put a row in the thread.
+    /// Models sometimes copy the source with the id, as in "calendar E1" or "[calendar E1]".
+    public func mentioned(in shown: [ContextItem], limit: Int = 6) -> [ContextItem] {
+        let byID = Dictionary(shown.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var seen = Set<String>()
+        var result: [ContextItem] = []
+        for raw in mentions {
+            let cleaned = raw.trimmingCharacters(in: CharacterSet(charactersIn: "[] ").union(.whitespacesAndNewlines))
+            let id = byID[cleaned] != nil ? cleaned : String(cleaned.split(separator: " ").last ?? "")
+            guard let item = byID[id], seen.insert(id).inserted else { continue }
+            result.append(item)
+            if result.count == limit { break }
+        }
+        return result
+    }
+}
+
+/// Decodes one element of an array, or nil if that element is malformed.
+private struct Lossy<T: Decodable>: Decodable {
+    let value: T?
+    init(from decoder: Decoder) throws {
+        value = try? T(from: decoder)
+    }
+}
+
+/// Small, forgiving readers for the JSON that models write.
+enum JSONScan {
+    /// Each top-level `{...}` in the text, in order, matching braces outside strings.
+    static func objects(in text: String) -> [String] {
+        var result: [String] = []
+        var depth = 0, inString = false, escaped = false
+        var start: String.Index?
+        for index in text.indices {
+            let char = text[index]
+            if inString {
+                if escaped { escaped = false } else if char == "\\" { escaped = true } else if char == "\"" { inString = false }
+                continue
+            }
+            switch char {
+            case "\"": inString = true
+            case "{":
+                if depth == 0 { start = index }
+                depth += 1
+            case "}" where depth > 0:
+                depth -= 1
+                if depth == 0, let begin = start { result.append(String(text[begin...index])) }
+            default: break
+            }
+        }
+        return result
+    }
+
+    /// Drops a comma that comes just before a closing brace or bracket, outside strings.
+    static func removingTrailingCommas(_ json: String) -> String {
+        var out = ""
+        var inString = false, escaped = false
+        var pendingComma: String?
+        for char in json {
+            if inString {
+                out.append(char)
+                if escaped { escaped = false } else if char == "\\" { escaped = true } else if char == "\"" { inString = false }
+                continue
+            }
+            if char == "," {
+                if let held = pendingComma { out += held }
+                pendingComma = ","
+                continue
+            }
+            if pendingComma != nil {
+                if char.isWhitespace {
+                    pendingComma?.append(char)
+                    continue
+                }
+                if char != "}" && char != "]" { out += pendingComma! }
+                pendingComma = nil
+            }
+            if char == "\"" { inString = true }
+            out.append(char)
+        }
+        if let held = pendingComma { out += held }
+        return out
+    }
+
+    /// The string after `"key":`, even when the JSON around it is broken or cut off.
+    static func stringValue(forKey key: String, in text: String) -> String? {
+        guard let keyRange = text.range(of: "\"\(key)\"") else { return nil }
+        var index = keyRange.upperBound
+        while index < text.endIndex, text[index].isWhitespace || text[index] == ":" { index = text.index(after: index) }
+        guard index < text.endIndex, text[index] == "\"" else { return nil }
+        index = text.index(after: index)
+        var raw = "", escaped = false
+        while index < text.endIndex {
+            let char = text[index]
+            if escaped {
+                raw.append(char)
+                escaped = false
+            } else if char == "\\" {
+                raw.append(char)
+                escaped = true
+            } else if char == "\"" {
+                break
+            } else {
+                raw.append(char)
+            }
+            index = text.index(after: index)
+        }
+        if let data = "\"\(raw)\"".data(using: .utf8), let value = try? JSONDecoder().decode(String.self, from: data) {
+            return value
+        }
+        return raw.replacingOccurrences(of: "\\n", with: "\n").replacingOccurrences(of: "\\\"", with: "\"")
+    }
+
+    static func looksLikeJSON(_ text: String) -> Bool {
+        text.hasPrefix("{") || text.hasPrefix("[") || text.hasPrefix("```") || text.contains("\"reply\"")
     }
 }
 
 public enum PromptBuilder {
     /// The brain's standing instructions. It is only told about actions the user's grants allow.
-    public static func system(policy: AccessPolicy, people: [String], now: Date, timeZone: TimeZone) -> String {
+    /// - Parameter guided: Apple's models fill `BrainReply`'s shape through guided generation, so
+    ///   they are told what to put in each part rather than to write JSON.
+    public static func system(policy: AccessPolicy, people: [String], now: Date, timeZone: TimeZone,
+                              guided: Bool = false) -> String {
         let tools = ToolDescriptor.all.filter { policy.allows($0.effect, on: $0.connector) }
         let toolLines = tools.isEmpty
             ? "You may not take any actions. Answer in words only."
@@ -119,24 +266,46 @@ public enum PromptBuilder {
         every Sunday. A skill is an instruction to you plus the actions it may use. The family approves it first.
         You may propose short facts to remember, such as who drives on Tuesdays.
 
+        \(guided ? guidedFormat : jsonFormat)
+        """
+    }
+
+    /// The reply itself, for every brain: words for the family, with the items it is about named by id
+    /// so Inglenook can show them beneath it.
+    private static let replyRules = """
+        Write the reply as a few plain sentences that read well aloud: no JSON, lists, tables or markdown.
+        Don't repeat every detail of an event or reminder; name it, and put its id in mentions so Inglenook
+        shows it beneath your reply. Mention at most six items, using the ids in square brackets in the context.
+        """
+
+    private static let jsonFormat = replyRules + """
+
         Reply with one JSON object and nothing else:
         {"reply": "text for the family",
+         "mentions": ["ids of the context items the reply is about"],
          "actions": [{"tool": "an action id from the list above", "arguments": {"name": "value"}}],
          "skills": [{"name": "...", "instruction": "...", "tools": ["action ids from the list above"], "schedule": {"kind": "weekly", "weekday": 1, "hour": 18, "minute": 0}}],
          "memories": ["..."]}
         Leave out any list you don't need. Schedule kinds: "manual", "daily" (hour, minute), "weekly" (weekday 1 = Sunday, hour, minute).
         """
-    }
+
+    private static let guidedFormat = replyRules + """
+
+        Leave actions, skills and memories empty unless the family asked for a change or said something worth
+        remembering. Schedule kinds: "manual", "daily" (hour, minute), "weekly" (weekday 1 = Sunday, hour, minute).
+        """
 
     /// The question plus the context lines this brain may see.
-    /// - Parameter history: for Apple's on-device model, which takes one prompt: earlier turns are
+    /// - Parameter history: for Apple's models, which take one prompt: earlier turns are
     ///   written out before the question. Cloud brains get them as separate messages instead.
     public static func user(question: String, context: [ContextItem], history: [ConversationTurn] = []) -> String {
         let lines = lines(context)
         let block = lines.isEmpty ? "(no context shared)" : lines.joined(separator: "\n")
         var prompt = "Context:\n\(block)\n\n"
         if !history.isEmpty {
-            let said = history.map { ($0.role == .user ? "Family: " : "Inglenook: ") + $0.promptText }
+            // Plain words: Apple's models answer through guided generation, so JSON here would only
+            // teach them to put JSON inside the reply.
+            let said = history.map { ($0.role == .user ? "Family: " : "Inglenook: ") + $0.text }
             prompt += "Earlier in this conversation:\n" + said.joined(separator: "\n") + "\n\n"
         }
         return prompt + "Question: \(question)"

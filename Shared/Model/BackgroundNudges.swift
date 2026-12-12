@@ -26,7 +26,7 @@ enum BackgroundNudges {
         request.earliestBeginDate = Date(timeIntervalSinceNow: interval)
         // Fails in the Simulator, which doesn't run background tasks, and with Background App
         // Refresh off. Either way there is simply no check until Inglenook is next opened.
-        try? scheduler.submit(request)
+        scheduler.submitTaskRequest(request) { _ in }
     }
 
     static func run(now: Date = Date()) async {

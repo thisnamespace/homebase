@@ -46,6 +46,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Questions Inglenook asks on the days they apply, and what was answered. None by default.
     public var checkIns: [CheckIn]
     public var checkInLog: CheckInLog
+    /// Brains off the device the user has agreed to send to, with what each was shown. Withdrawn
+    /// in Settings, Brain. No text, no names.
+    public private(set) var cloudConsents: [CloudConsent]
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -84,12 +87,13 @@ public struct Vault: Codable, Sendable, Equatable {
         self.removeLocationWhenSharing = removeLocationWhenSharing
         self.checkIns = checkIns
         self.checkInLog = checkInLog
+        self.cloudConsents = []
     }
 
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
-        case removeLocationWhenSharing, voice, checkIns, checkInLog
+        case removeLocationWhenSharing, voice, checkIns, checkInLog, cloudConsents
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -114,6 +118,10 @@ public struct Vault: Codable, Sendable, Equatable {
         removeLocationWhenSharing = try c.decodeIfPresent(Bool.self, forKey: .removeLocationWhenSharing) ?? true
         checkIns = try c.decodeIfPresent([CheckIn].self, forKey: .checkIns) ?? []
         checkInLog = try c.decodeIfPresent(CheckInLog.self, forKey: .checkInLog) ?? .empty
+        // One record this build can't read (a brain or source from a newer one) is dropped, so it
+        // asks again, rather than stopping the vault opening.
+        cloudConsents = (try? c.decodeIfPresent([Lenient<CloudConsent>].self, forKey: .cloudConsents))?
+            .compactMap(\.value) ?? []
     }
 
     /// A new install: every connector off, the on-device brain, nothing stored.
@@ -155,6 +163,22 @@ public struct Vault: Codable, Sendable, Equatable {
     }
 
     public mutating func clearActionLog() { actionLog.removeAll() }
+
+    /// True when a send to the chosen brain must wait for the consent sheet.
+    public var needsCloudConsent: Bool {
+        ConsentBook.needsConsent(policy: policy, settings: brain, consents: cloudConsents)
+    }
+
+    /// Keeps the user's Agree on this summary, replacing anything agreed for that brain before.
+    public mutating func agree(to summary: ConsentSummary, at date: Date = Date()) {
+        cloudConsents.removeAll { $0.brain == summary.brain }
+        cloudConsents.append(ConsentBook.consent(to: summary, at: date))
+    }
+
+    /// The next send to this brain shows the consent sheet again.
+    public mutating func withdrawConsent(for brain: BrainKind) {
+        cloudConsents.removeAll { $0.brain == brain }
+    }
 
     /// Remembers that the user dealt with this email. Takes the id alone, so nothing else from the
     /// message can be stored with it.
@@ -201,4 +225,10 @@ public enum VaultCrypto {
             throw VaultError.cannotOpen
         }
     }
+}
+
+/// Decodes a value, or nil if this build can't read it.
+struct Lenient<Value: Decodable>: Decodable {
+    let value: Value?
+    init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
 }

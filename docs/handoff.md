@@ -13,13 +13,14 @@ You are on Michael's MacBook, next to Xcode and his iPhone 17 Pro. Unlike the cl
      - Every network request goes through `NetworkGuard`.
      - The AI brain proposes and `ActionValidator` decides.
      - The vault may hold what Inglenook learns, each item visible and deletable, but raw calendar, reminder, email and photo contents are read live, never copied.
-     - The app stays useful with no AI model, and still launches on iOS 18.
+     - The app stays useful with no AI model, and still launches on any iPhone with iOS 27.
 2. `README.md`, including "What it reads, writes and sends", and `docs/privacy-tiers.md`: what each brain sees, source by source, and what each provider keeps.
 3. `docs/first-run-iphone.md`: the 13 checks for a real phone.
 4. `docs/roadmap.md`: what to do next.
 5. `docs/plans/`: research plans. Each lists decisions for Michael, and says which he has made. Don't build from a plan until he has made its decisions.
    - Written 9 and 10 Dec: photos and clean-up, email (all 7 decisions agreed), family connecting, capture.
    - Written 11 Dec: `out-and-about.md`, `things-to-do.md` and `wishlists.md`, all with open questions.
+   - Written 12 Dec: `extra-support.md`. Check-ins that keep asking, their history, sounds and a voice, Sit with me, learning what works, all as an opt-in accessibility add-on. Seven decisions made, eight open. Roadmap section 8.
 6. `docs/design/README.md`: the design system, copied on 10 Dec 2026 from Michael's design page in claude.ai. Two things are decided: the apps stay native first, and the assistant's face is the mark. The name is Inglenook, decided on 10 Dec 2026: see "The name" in `AGENTS.md`. When to restyle is not decided, so don't restyle the app from it until Michael asks.
 
 ## How Michael wants work done
@@ -58,7 +59,23 @@ You are on Michael's MacBook, next to Xcode and his iPhone 17 Pro. Unlike the cl
   - Apple Maps, for walking and cycling.
 - **Things to do and wishlists** (plans, #52). Family profiles drive suggestions. Wishlists live in Reminders, gift ideas stay private in the vault, and deal checks use the brain's web search. Inglenook never buys, and has no affiliate links.
 
+## Decided on 12 Dec 2026
+
+All of this is in `docs/plans/extra-support.md`. None of it is built.
+
+- **Check-ins.** Inglenook asks whether a thing is done on the days it is due, and keeps asking until it is marked done, snoozed or skipped. For medication, meals, chores, or anything else set.
+- **Insistence.** Custom sounds, the person's name spoken, and asks that grow more insistent for a set time, then stop.
+- **History.** Missed days and the time each thing was done, for every check-in.
+- **Shaping the day.** Seven features: the timeline with countdowns, the brain dump, break this down, the rough day switch, routines as steps, a timer on a task, and asking at a place or moment.
+- **Sit with me.** A timed session where Inglenook keeps you company by voice. It records how long the task took and any note, and the brain proposes changes from what it learns.
+- **Opt-in.** The features designed with ADHD in mind are an accessibility add-on, off by default. Inglenook never asks for or stores a diagnosis.
+- **The assistant's name.** It answers to "Inglenook" and to "Nook", and Siri can wake it by either (#66). Still no face and no personality.
+
+Three open pull requests overlap, so read them first: #58 (What Inglenook knows), #66 (Nook) and #67 (hands-free across the app).
+
 ## Waiting on Michael
+
+- **Check-ins and extra support.** Eight questions in section 7 of the plan. The first decides the most: may Done be recorded from the lock screen, through a small file outside the vault with no titles in it? That changes rule 10. Until he answers, Done opens the app.
 
 - **Private Cloud Compute.** He's in the Developer Program and has applied to the Small Business Program. Next he requests the entitlement at developer.apple.com/private-cloud-compute. Don't add the entitlement to the app until Apple has assigned it, or signing breaks.
 - **Rule 1.**
@@ -78,6 +95,11 @@ The cloud Claude session also works on this repo, through branches and pull requ
 ## Facts found that affect later work
 
 - Apps can't read or set who a reminder is assigned to in Apple's Reminders.
+- An app may have 64 local notifications pending at once, a system limit. The briefing, nudges and check-ins share it.
+- A notification's sound can be a file under 30 seconds in the app's `Library/Sounds`. An app can't set the notification volume, or speak when the phone is unlocked.
+- AlarmKit (iOS 26) sounds through silent mode and a Focus. Developers report its custom sounds as unreliable through iOS 26.5, and Apple says its alarms fail for an app the user has locked or hidden with iOS's own setting.
+- Every Siri phrase must contain the app's name. A synonym in `INAlternativeAppNames` counts, at most three per language.
+- HealthKit (iOS 26) lets an app read medications and logged doses. No way to write a dose was found.
 - `calendarIdentifier` differs between phones for the same shared calendar, so person tags can't be copied between phones as they are.
 - Apps can't read the members of an Apple Family Sharing group, and EventKit can't share a calendar.
 - No app can read Apple's Duplicates album, People or Places, or add to iCloud Shared Albums or the Shared Library.

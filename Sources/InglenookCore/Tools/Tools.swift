@@ -211,3 +211,43 @@ public enum ActionValidator {
         return grant.approval(for: tool.id) == .allowAndTell ? .runAndTell : .needsConfirmation
     }
 }
+
+/// Every argument name an action takes. Apple's models propose actions through a guided type with
+/// one field per name (`GuidedAction` in the app), so a test keeps this list in step with the tools.
+public enum GuidedActionFields {
+    public static let names = ["title", "start", "end", "person", "eventID", "eventIDs", "calendarIDs", "due", "list", "reminderID", "reminderIDs", "listIDs", "text", "query", "photoIDs", "to", "subject", "body", "name"]
+}
+
+/// Small models sometimes propose adding what they were just shown. A proposal to add an event or
+/// reminder the family already has is dropped before it reaches the family.
+public enum RepeatedProposals {
+    /// - Parameters:
+    ///   - events: the events Inglenook has read. An event repeats one with the same title on the same day.
+    ///   - reminderTitles: open reminders. A reminder repeats one with the same title.
+    public static func dropping(_ actions: [ProposedAction], events: [FamilyEvent], reminderTitles: [String],
+                                calendar: Calendar) -> [ProposedAction] {
+        let reminders = Set(reminderTitles.map(normalised))
+        let dayFormatter = DateFormatter()
+        dayFormatter.calendar = calendar
+        dayFormatter.timeZone = calendar.timeZone
+        dayFormatter.locale = Locale(identifier: "en_US_POSIX")
+        dayFormatter.dateFormat = "yyyy-MM-dd"
+        let eventDays = Set(events.map { normalised($0.title) + "|" + dayFormatter.string(from: $0.start) })
+        return actions.filter { action in
+            let title = normalised(action.arguments["title"] ?? "")
+            switch action.tool {
+            case "calendar.create":
+                guard let start = action.arguments["start"], start.count >= 10 else { return true }
+                return !eventDays.contains(title + "|" + start.prefix(10))
+            case "reminders.create":
+                return !reminders.contains(title)
+            default:
+                return true
+            }
+        }
+    }
+
+    private static func normalised(_ title: String) -> String {
+        title.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+}

@@ -8,6 +8,10 @@ struct TodayView: View {
     @State private var capturing = false
     @State private var captureOff = false
     @State private var checkIn: CheckIn?
+    /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
+    @State private var confirmFeedback: ConfirmFeedback?
+    /// The event waiting for its delete to be confirmed.
+    @State private var deleting: FamilyEvent?
 
     private var calendarOn: Bool { model.vault.policy.grant(for: .calendar).access >= .read }
 
@@ -17,9 +21,18 @@ struct TodayView: View {
                 CheckInSection(open: $checkIn)
 
                 if !model.pending.isEmpty {
-                    Section("Waiting for you") {
+                    Section {
                         ForEach(model.pending) { item in
-                            PendingRow(item: item) { message = $0 }
+                            PendingRow(item: item) { result, refused in
+                                confirmFeedback = ConfirmFeedback(refused: refused)
+                                message = result
+                            }
+                        }
+                    } header: {
+                        // The ember dot: something is waiting for you. The words say it; the dot supports them.
+                        HStack(spacing: 6) {
+                            Circle().fill(Brand.ember).frame(width: 8, height: 8).accessibilityHidden(true)
+                            Text("Waiting for you")
                         }
                     }
                 }
@@ -28,7 +41,11 @@ struct TodayView: View {
                     Section("Clashes") {
                         ForEach(model.clashes) { clash in
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(clash.person).font(.headline)
+                                Label {
+                                    Text(clash.person).font(.headline)
+                                } icon: {
+                                    Image(systemName: "exclamationmark.triangle").foregroundStyle(Brand.ember)
+                                }
                                 Text("\(clash.first.title) overlaps \(clash.second.title)")
                                 Text(clash.second.start, format: .dateTime.weekday(.wide).hour().minute())
                             }
@@ -44,6 +61,7 @@ struct TodayView: View {
                         }
                         if toDoNow.count > maxToDo {
                             Text("\(toDoNow.count - maxToDo) more in To do")
+                                .contentTransition(.numericText())
                         }
                     }
                 }
@@ -55,7 +73,12 @@ struct TodayView: View {
                             if list.isEmpty {
                                 Text("Nothing on")
                             }
-                            ForEach(list) { event in EventRow(event: event) }
+                            ForEach(list) { event in
+                                EventRow(event: event)
+                                    .modifier(EventActions(event: event, canChange: model.canChange(event),
+                                                           onEdit: { editor = EditorSeed(editing: event) },
+                                                           onDelete: { deleting = event }))
+                            }
                         }
                     }
                 } else {
@@ -82,6 +105,7 @@ struct TodayView: View {
                     } label: {
                         Label("Add event", systemImage: "plus")
                     }
+                    .keyboardShortcut("n")
                 }
             }
             .sheet(item: $editor) { seed in
@@ -105,6 +129,20 @@ struct TodayView: View {
                 Text("Inglenook didn't read what you shared and hasn't kept it. To use Read this in Inglenook, turn on Capture in Settings, Connections.")
             }
             .refreshable { await model.refresh() }
+            // Deleting always takes a second tap: shared calendars lose it on every device too.
+            .confirmationDialog("Delete \(deleting?.title ?? "event")?",
+                                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                                titleVisibility: .visible, presenting: deleting) { event in
+                Button("Delete event", role: .destructive) {
+                    Task { message = await model.deleteEvent(event) }
+                }
+            } message: { event in
+                Text("It goes from \(event.calendarTitle.isEmpty ? "its calendar" : event.calendarTitle), on every device that shares it. If it repeats, only this one goes.")
+            }
+            // Here, not on the row: the row leaves the list as soon as Confirm is tapped.
+            .sensoryFeedback(trigger: confirmFeedback) { _, feedback in
+                feedback.map { $0.refused ? .warning : .success }
+            }
             .alert("Done", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) {
                 Button("OK") { message = nil }
             } message: {
@@ -127,12 +165,43 @@ struct TodayView: View {
     }
 }
 
+/// Edit and Delete on an event's row, by swipe and by long press or right click. Only for an event
+/// Inglenook may change.
+struct EventActions: ViewModifier {
+    let event: FamilyEvent
+    let canChange: Bool
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+
+    func body(content: Content) -> some View {
+        if canChange {
+            content
+                .swipeActions(allowsFullSwipe: false) {
+                    // Red, without the destructive role, so the row stays put until the dialog is answered.
+                    Button("Delete", action: onDelete).tint(.red)
+                    Button("Edit", action: onEdit)
+                }
+                .contextMenu {
+                    Button("Edit", systemImage: "pencil", action: onEdit)
+                    Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
+                }
+        } else {
+            content
+        }
+    }
+}
+
 struct EventRow: View {
     let event: FamilyEvent
+    /// In Ask, where an answer can span the week, the day goes above the time.
+    var showsDay = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Group {
+            VStack(alignment: .leading, spacing: 0) {
+                if showsDay {
+                    Text(event.start, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                }
                 if event.isAllDay {
                     Text("All day")
                 } else {
@@ -156,7 +225,8 @@ struct EventRow: View {
 struct PendingRow: View {
     @Environment(AppModel.self) private var model
     let item: AppModel.PendingAction
-    let onResult: (String) -> Void
+    /// What happened, and whether it was refused or failed.
+    let onResult: (String, Bool) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -169,12 +239,34 @@ struct PendingRow: View {
                 BoundaryBadge(leavesTo: destination)
             }
             HStack {
-                Button("Confirm") { Task { onResult(await model.confirm(item)) } }
+                Button("Confirm", action: confirm)
                     .buttonStyle(.borderedProminent)
+                    .foregroundStyle(Brand.onTile)
                 Button("Skip", role: .cancel) { model.skip(item) }
                     .buttonStyle(.bordered)
             }
         }
         .padding(.vertical, 4)
+        // The same two choices as the buttons, each still the user's own tap.
+        .swipeActions(allowsFullSwipe: false) {
+            Button("Skip") { model.skip(item) }
+        }
+        .contextMenu {
+            Button("Confirm", systemImage: "checkmark", action: confirm)
+            Button("Skip", systemImage: "xmark") { model.skip(item) }
+        }
     }
+
+    private func confirm() {
+        Task {
+            let result = await model.confirm(item)
+            onResult(result.message, result.refused)
+        }
+    }
+}
+
+/// One Confirm's haptic. A new value each time, so two confirms in a row both play.
+struct ConfirmFeedback: Equatable {
+    let id = UUID()
+    let refused: Bool
 }

@@ -258,6 +258,7 @@ struct CaptureDraftRow: View {
             HStack {
                 Button(draft.kind == .event ? "Add event" : "Add reminder", action: onAdd)
                     .buttonStyle(.borderedProminent)
+                    .foregroundStyle(Brand.onTile)
                 Button("Skip", role: .cancel, action: onSkip)
                     .buttonStyle(.bordered)
             }

@@ -63,6 +63,7 @@ struct SkillRow: View {
                 case .proposed, .paused:
                     Button("Approve") { model.setSkillStatus(skill.id, .approved) }
                         .buttonStyle(.borderedProminent)
+                        .foregroundStyle(Brand.onTile)
                         .disabled(!problems.isEmpty)
                 case .approved:
                     Button("Run now") { Task { output = await model.runNow(skill) } }

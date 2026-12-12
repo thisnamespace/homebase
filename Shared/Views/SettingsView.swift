@@ -114,7 +114,11 @@ struct SettingsView: View {
 
                 Section {
                     Button("Lock now") { model.lock() }
-                    Button { confirmErase = true } label: { Label("Erase all Inglenook data", systemImage: "trash") }
+                    // The system's red misses 4.5:1 on a grouped row, so the label takes the brand's danger.
+                    Button(role: .destructive) { confirmErase = true } label: {
+                        Label("Erase all Inglenook data", systemImage: "trash")
+                            .foregroundStyle(Brand.danger)
+                    }
                 }
             }
             .navigationTitle("Settings")
@@ -213,6 +217,28 @@ struct BrainSettingsView: View {
                     Text("Your key")
                 } footer: {
                     FooterText("Kept in this device's Keychain only. It's sent to \(brain.hosts.joined(separator: ", ")) with each question, and nowhere else.")
+                }
+            }
+
+            if !model.vault.cloudConsents.isEmpty {
+                Section {
+                    ForEach(model.vault.cloudConsents, id: \.brain) { consent in
+                        HStack {
+                            VStack(alignment: .leading) {
+                                Text(consent.brain.name)
+                                Text("Agreed \(consent.agreedAt.formatted(date: .abbreviated, time: .omitted))")
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Take back") { model.withdrawConsent(for: consent.brain) }
+                                .accessibilityLabel("Take back sending to \(consent.brain.name)")
+                        }
+                    }
+                } header: {
+                    Text("Agreed to send to")
+                } footer: {
+                    FooterText("Taking it back means the next question asks you again before anything goes.")
                 }
             }
 

@@ -53,6 +53,18 @@ enum OnDeviceBrain {
         #endif
         throw BrainError.unreadableResponse(unavailableReason)
     }
+
+    /// An answer in `BrainReply`'s shape through guided generation, so it can't be malformed.
+    static func reply(system: String, user: String) async throws -> BrainReply {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, macOS 26.0, *) {
+            let session = LanguageModelSession(instructions: system)
+            return try await session.respond(to: user, generating: GuidedReply.self, options: GuidedReply.options)
+                .content.brainReply
+        }
+        #endif
+        throw BrainError.unreadableResponse(unavailableReason)
+    }
 }
 
 /// Apple's larger model on Private Cloud Compute (iOS 27). Apple's framework makes the connection,
@@ -105,26 +117,47 @@ enum PrivateCloudBrain {
     static func respond(system: String, user: String) async throws -> String {
         #if canImport(FoundationModels)
         if #available(iOS 27.0, macOS 27.0, *) {
-            let model = PrivateCloudComputeLanguageModel()
-            let session = LanguageModelSession(model: model, instructions: system)
-            do {
-                return try await session.respond(to: user).content
-            } catch let error as PrivateCloudComputeLanguageModel.Error {
-                let status: PrivateCloudStatus
-                switch error {
-                case .quotaLimitReached:
-                    throw BrainError.unreadableResponse(
-                        PrivateCloudStatus.dailyLimitMessage(resetsAt: model.quotaUsage.resetDate, now: Date()))
-                case .networkFailure: status = .networkFailure
-                case .serviceUnavailable: status = .serviceUnavailable
-                default: status = .unknown
-                }
-                throw BrainError.unreadableResponse(status.message)
+            return try await withSession(system: system) { session in try await session.respond(to: user).content }
+        }
+        #endif
+        throw BrainError.unreadableResponse(PrivateCloudStatus.needsNewerSystem.message)
+    }
+
+    /// An answer in `BrainReply`'s shape through guided generation, so it can't be malformed.
+    static func reply(system: String, user: String) async throws -> BrainReply {
+        #if canImport(FoundationModels)
+        if #available(iOS 27.0, macOS 27.0, *) {
+            return try await withSession(system: system) { session in
+                try await session.respond(to: user, generating: GuidedReply.self, options: GuidedReply.options)
+                    .content.brainReply
             }
         }
         #endif
         throw BrainError.unreadableResponse(PrivateCloudStatus.needsNewerSystem.message)
     }
+
+    #if canImport(FoundationModels)
+    /// Runs one request on Private Cloud Compute, turning Apple's errors into words for the family.
+    @available(iOS 27.0, macOS 27.0, *)
+    private static func withSession<T>(system: String, _ body: (LanguageModelSession) async throws -> T) async throws -> T {
+        let model = PrivateCloudComputeLanguageModel()
+        let session = LanguageModelSession(model: model, instructions: system)
+        do {
+            return try await body(session)
+        } catch let error as PrivateCloudComputeLanguageModel.Error {
+            let status: PrivateCloudStatus
+            switch error {
+            case .quotaLimitReached:
+                throw BrainError.unreadableResponse(
+                    PrivateCloudStatus.dailyLimitMessage(resetsAt: model.quotaUsage.resetDate, now: Date()))
+            case .networkFailure: status = .networkFailure
+            case .serviceUnavailable: status = .serviceUnavailable
+            default: status = .unknown
+            }
+            throw BrainError.unreadableResponse(status.message)
+        }
+    }
+    #endif
 }
 
 /// Every network request in the app goes through here, and here only.
