@@ -209,6 +209,22 @@ struct BrainSettingsView: View {
                 }
             }
 
+            // Gap 2 in docs/privacy-tiers.md: what this brain gets, from the same rules as the consent sheet.
+            if let summary = ConsentBook.summary(policy: model.vault.policy, settings: brain) {
+                Section {
+                    if summary.shares.isEmpty {
+                        Text("Only what you ask. No source is shared with it yet.")
+                    }
+                    ForEach(summary.shares) { share in
+                        ValueRow(share.name, value: share.visibility.label)
+                    }
+                } header: {
+                    Text("What \(summary.recipient) gets")
+                } footer: {
+                    FooterText("Your question, family names and today's date go too. Change what it sees in Settings, Connections.")
+                }
+            }
+
             if !model.vault.cloudConsents.isEmpty {
                 Section {
                     ForEach(model.vault.cloudConsents, id: \.brain) { consent in

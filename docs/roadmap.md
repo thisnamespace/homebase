@@ -188,7 +188,7 @@ Since then, To do and voice have shipped on iPhone, so version 1 on Android is s
 
 ## Found along the way
 
-- [x] **Privacy review gaps 3 and 6.** #59, **In review**, 12 Dec 2026. Ask's footer says what the provider keeps, and Settings, Brain warns about Gemini's free tier before a key is saved.
+- [x] **Privacy review gaps 2, 3 and 6.** #59, **In review**, 12 Dec 2026. Ask's footer says what the provider keeps; Settings, Brain lists what the chosen brain gets and warns about Gemini's free tier before a key is saved.
 
 - [x] **What Inglenook knows.** #58, **In review**, 12 Dec 2026. Rule 6 promises it, and nothing blocked it. Settings, What Inglenook knows replaces Memory: every fact with where it came from and who proposed it, to change or delete, and a learning switch for each source (Off, Ask me, Learn and show me), starting at Ask me. Only your own questions in Ask may learn without asking; email, skills, pasted answers, Mac apps, family and capture stop at Ask me. `ActionValidator` follows the switch for `memory.save` in place of its approval in Connections. Phone check still to do: a fact from Ask under each switch, then edit and delete it.
 
