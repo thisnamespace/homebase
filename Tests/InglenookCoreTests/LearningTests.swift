@@ -120,3 +120,13 @@ struct LearningTests {
         #expect(!item.edited)
     }
 }
+
+extension LearningTests {
+    /// The approval picker for memory.save is gone from Connections, so an old Never there
+    /// mustn't block learning with no way to undo it.
+    @Test func anOldNeverOnRememberingIsIgnored() {
+        var policy = Self.policy(.learnAndShow)
+        policy.set(Grant(access: .readWrite, approvals: [MemoryItem.saveTool: .never]), for: .memory)
+        #expect(ActionValidator.decide(Self.fact, policy: policy, from: .onDeviceBrain) == .runAndTell)
+    }
+}

@@ -184,7 +184,8 @@ public enum ActionValidator {
             return .denied("\(name) is not set to allow this")
         }
         let grant = policy.grant(for: tool.connector)
-        if tool.effect == .write && grant.approval(for: tool.id) == .never {
+        // A fact to remember follows the learning switches instead, so an old approval on it is ignored.
+        if tool.effect == .write && tool.id != MemoryItem.saveTool && grant.approval(for: tool.id) == .never {
             return .denied("\(name) is set to never allow this")
         }
         // Inglenook only opens a Shortcut the user named in Settings (rule 5: data, not code).

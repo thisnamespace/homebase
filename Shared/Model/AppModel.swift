@@ -979,7 +979,7 @@ final class AppModel {
 
     /// An AI app's proposal always waits for you, whatever the approval choices say (rule 8).
     func queueFromConnector(_ action: ProposedAction) -> String {
-        pending.append(PendingAction(action: action, summary: sentence(for: action), from: "An AI app on this Mac", proposer: .macApp, by: "An AI app on this Mac"))
+        pending.append(PendingAction(action: action, summary: sentence(for: action), from: "An AI app on this Mac", proposer: .macApp))
         return "Queued in Inglenook. The family will see it under Waiting for you and can confirm or skip it."
     }
 
