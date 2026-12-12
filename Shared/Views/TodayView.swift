@@ -9,6 +9,8 @@ struct TodayView: View {
     @State private var captureOff = false
     /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
     @State private var confirmFeedback: ConfirmFeedback?
+    /// The event waiting for its delete to be confirmed.
+    @State private var deleting: FamilyEvent?
 
     private var calendarOn: Bool { model.vault.policy.grant(for: .calendar).access >= .read }
 
@@ -68,7 +70,12 @@ struct TodayView: View {
                             if list.isEmpty {
                                 Text("Nothing on")
                             }
-                            ForEach(list) { event in EventRow(event: event) }
+                            ForEach(list) { event in
+                                EventRow(event: event)
+                                    .modifier(EventActions(event: event, canChange: model.canChange(event),
+                                                           onEdit: { editor = EditorSeed(editing: event) },
+                                                           onDelete: { deleting = event }))
+                            }
                         }
                     }
                 } else {
@@ -118,6 +125,16 @@ struct TodayView: View {
                 Text("Inglenook didn't read what you shared and hasn't kept it. To use Read this in Inglenook, turn on Capture in Settings, Connections.")
             }
             .refreshable { await model.refresh() }
+            // Deleting always takes a second tap: shared calendars lose it on every device too.
+            .confirmationDialog("Delete \(deleting?.title ?? "event")?",
+                                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                                titleVisibility: .visible, presenting: deleting) { event in
+                Button("Delete event", role: .destructive) {
+                    Task { message = await model.deleteEvent(event) }
+                }
+            } message: { event in
+                Text("It goes from \(event.calendarTitle.isEmpty ? "its calendar" : event.calendarTitle), on every device that shares it. If it repeats, only this one goes.")
+            }
             // Here, not on the row: the row leaves the list as soon as Confirm is tapped.
             .sensoryFeedback(trigger: confirmFeedback) { _, feedback in
                 feedback.map { $0.refused ? .warning : .success }
@@ -141,6 +158,32 @@ struct TodayView: View {
     private var days: [Date] {
         let start = Calendar.current.startOfDay(for: Date())
         return (0..<7).compactMap { Calendar.current.date(byAdding: .day, value: $0, to: start) }
+    }
+}
+
+/// Edit and Delete on an event's row, by swipe and by long press or right click. Only for an event
+/// Inglenook may change.
+struct EventActions: ViewModifier {
+    let event: FamilyEvent
+    let canChange: Bool
+    let onEdit: () -> Void
+    let onDelete: () -> Void
+
+    func body(content: Content) -> some View {
+        if canChange {
+            content
+                .swipeActions(allowsFullSwipe: false) {
+                    // Red, without the destructive role, so the row stays put until the dialog is answered.
+                    Button("Delete", action: onDelete).tint(.red)
+                    Button("Edit", action: onEdit)
+                }
+                .contextMenu {
+                    Button("Edit", systemImage: "pencil", action: onEdit)
+                    Button("Delete", systemImage: "trash", role: .destructive, action: onDelete)
+                }
+        } else {
+            content
+        }
     }
 }
 
