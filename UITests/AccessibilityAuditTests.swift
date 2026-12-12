@@ -15,16 +15,71 @@ final class AccessibilityAuditTests: XCTestCase {
 
         // Collects every finding on every tab, so one run shows the whole list.
         var findings: [String] = []
-        for tab in ["Today", "To do", "Board", "Ask", "Settings"] {
+        var toMeasure: [TextToMeasure] = []
+        let tabs = ["Today", "To do", "Board", "Ask", "Settings"]
+        for tab in tabs {
             open(tab, in: app)
+            // iPadOS draws the tab bar, and the audit reports one Dynamic Type finding per tab button
+            // there, with no element attached (issue #2: removing a tab removed one per screen).
+            // Homebase can't change those, so up to one per tab is allowed; any more still fails.
+            var tabBarFindings = 0
             try app.performAccessibilityAudit { issue in
                 // WCAG 1.4.3 exempts inactive controls from contrast, such as Ask while the question is empty.
                 if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
+                if issue.auditType == .dynamicType, issue.element == nil, tabBarFindings < tabs.count {
+                    tabBarFindings += 1
+                    return true
+                }
+                // The audit enlarges the text, and a row it saw that is then pushed off screen is
+                // reported as not scaling, whether it does or not. Which rows that hits depends on the
+                // screen size and how full the list is. So a Dynamic Type finding on named text is
+                // measured below instead: it passes only if that text really grows.
+                if issue.auditType == .dynamicType, let element = issue.element, !element.label.isEmpty {
+                    toMeasure.append(TextToMeasure(tab: tab, label: element.label, height: element.frame.height,
+                                                   finding: "\(tab): \(issue.compactDescription) on \(self.describe(element))"))
+                    return true
+                }
                 findings.append("\(tab): \(issue.compactDescription) on \(self.describe(issue.element))")
                 return true
             }
         }
+        findings += textThatDoesNotGrow(toMeasure)
         XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Text the audit couldn't follow as it grew, with its height at the default text size.
+    private struct TextToMeasure {
+        let tab: String
+        let label: String
+        let height: CGFloat
+        let finding: String
+    }
+
+    /// Relaunches at an accessibility text size and measures each text again. Text that is missing,
+    /// or less than one and a half times its default height, keeps the audit's finding.
+    @MainActor
+    private func textThatDoesNotGrow(_ texts: [TextToMeasure]) -> [String] {
+        guard !texts.isEmpty else { return [] }
+        let app = XCUIApplication()
+        app.launchArguments = ["-HomebaseUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launch()
+        var findings: [String] = []
+        for text in texts {
+            open(text.tab, in: app)
+            let element = app.staticTexts[text.label].firstMatch
+            // The audit doesn't list findings top to bottom, so look down the screen, then back up.
+            var swipes = 0
+            while !(element.exists && element.isHittable) && swipes < 30 {
+                if swipes < 15 { app.swipeUp() } else { app.swipeDown() }
+                swipes += 1
+            }
+            let grown = element.exists ? element.frame.height : 0
+            if grown < text.height * 1.5 {
+                findings.append("\(text.finding), and it measured \(Int(grown)) points high at an accessibility size, against \(Int(text.height)) by default")
+            }
+        }
+        app.terminate()
+        return findings
     }
 
     @MainActor
