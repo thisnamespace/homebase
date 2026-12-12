@@ -1,7 +1,7 @@
 import Foundation
-import HomebaseCore
+import InglenookCore
 
-/// Reads and writes the sealed vault file. The file is encrypted with AES-GCM by HomebaseCore,
+/// Reads and writes the sealed vault file. The file is encrypted with AES-GCM by InglenookCore,
 /// protected by iOS file protection on iPhone and iPad, and kept out of iCloud, computer and
 /// Time Machine backups.
 struct VaultStore {
@@ -9,7 +9,7 @@ struct VaultStore {
 
     init(fileManager: FileManager = .default) {
         let support = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        fileURL = support.appendingPathComponent("Homebase", isDirectory: true).appendingPathComponent("vault.sealed")
+        fileURL = support.appendingPathComponent("Inglenook", isDirectory: true).appendingPathComponent("vault.sealed")
     }
 
     func load(key: Data) throws -> Vault {

@@ -1,11 +1,11 @@
-# XcodeGen spec. Run `scripts/setup-mac.sh` (or plain `xcodegen`) to create Homebase.xcodeproj.
+# XcodeGen spec. Run `scripts/setup-mac.sh` (or plain `xcodegen`) to create Inglenook.xcodeproj.
 # The project file is not committed. CI builds this with Xcode 27.
 # Two apps share the code in Shared/:
-#   Homebase        iPhone and iPad (iOS 18 and later; Apple's on-device model needs iOS 26)
-#   HomebaseMac     Mac (macOS 26), with the connector for Claude Desktop
+#   Inglenook        iPhone and iPad (iOS 18 and later; Apple's on-device model needs iOS 26)
+#   InglenookMac     Mac (macOS 26), with the connector for Claude Desktop
 # and one extension:
-#   HomebaseWidget  the home screen briefing widget, embedded in Homebase
-name: Homebase
+#   InglenookWidget  the home screen briefing widget, embedded in Inglenook
+name: Inglenook
 options:
   bundleIdPrefix: com.thisnamespace
   deploymentTarget:
@@ -13,7 +13,7 @@ options:
     macOS: "26.0"
   createIntermediateGroups: true
 packages:
-  HomebaseCore:
+  InglenookCore:
     path: .
 # Signing team for every target, read from Config/Local.xcconfig when that file exists.
 configFiles:
@@ -25,19 +25,19 @@ settings:
     MARKETING_VERSION: "0.4.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
-  Homebase:
+  Inglenook:
     type: application
     platform: iOS
     sources: [Shared, Assets/iOS/Assets.xcassets]
     dependencies:
-      - package: HomebaseCore
-      - target: HomebaseWidget
+      - package: InglenookCore
+      - target: InglenookWidget
     entitlements:
-      path: Platforms/iOS/Homebase.entitlements
+      path: Platforms/iOS/Inglenook.entitlements
       properties:
         com.apple.developer.default-data-protection: NSFileProtectionComplete
         # Shared with the widget: holds only the small "what may show outside the lock" file.
-        com.apple.security.application-groups: [group.com.thisnamespace.homebase]
+        com.apple.security.application-groups: [group.com.thisnamespace.inglenook]
     info:
       path: Platforms/iOS/Info.plist
       properties:
@@ -58,10 +58,10 @@ targets:
           NSAllowsLocalNetworking: true
         # Background app refresh for new-clash nudges (2.3). Needs both keys; no entitlement.
         UIBackgroundModes: [fetch]
-        BGTaskSchedulerPermittedIdentifiers: [com.thisnamespace.homebase.nudges]
+        BGTaskSchedulerPermittedIdentifiers: [com.thisnamespace.inglenook.nudges]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.homebase
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.inglenook
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: YES
@@ -71,19 +71,19 @@ targets:
         # Apple's model framework only exists from iOS 26. Weak, so the app still launches on iOS 18.
         OTHER_LDFLAGS: ["$(inherited)", "-weak_framework", "FoundationModels"]
 
-  HomebaseWidget:
+  InglenookWidget:
     type: app-extension
     platform: iOS
     # Shared/Briefing is the only app code the widget gets: no vault, no keys.
     sources: [Widget, Shared/Briefing]
     dependencies:
-      - package: HomebaseCore
+      - package: InglenookCore
     entitlements:
-      path: Platforms/iOS/HomebaseWidget.entitlements
+      path: Platforms/iOS/InglenookWidget.entitlements
       properties:
-        com.apple.security.application-groups: [group.com.thisnamespace.homebase]
+        com.apple.security.application-groups: [group.com.thisnamespace.inglenook]
     info:
-      path: Platforms/iOS/HomebaseWidget-Info.plist
+      path: Platforms/iOS/InglenookWidget-Info.plist
       properties:
         CFBundleDisplayName: Inglenook
         # The widget reads the calendar itself, under the permission given to the app.
@@ -92,21 +92,21 @@ targets:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.homebase.widget
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.inglenook.widget
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Automatic
         SKIP_INSTALL: YES
 
-  HomebaseMac:
+  InglenookMac:
     type: application
     platform: macOS
     sources: [Shared]
     dependencies:
-      - package: HomebaseCore
-      - package: HomebaseCore
-        product: HomebaseSocket
+      - package: InglenookCore
+      - package: InglenookCore
+        product: InglenookSocket
     entitlements:
-      path: Platforms/macOS/HomebaseMac.entitlements
+      path: Platforms/macOS/InglenookMac.entitlements
       properties:
         com.apple.security.app-sandbox: true
         com.apple.security.network.client: true
@@ -126,35 +126,35 @@ targets:
           NSAllowsLocalNetworking: true
     settings:
       base:
-        PRODUCT_NAME: Homebase
-        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.homebase.mac
+        PRODUCT_NAME: Inglenook
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.inglenook.mac
         CODE_SIGN_STYLE: Automatic
         ENABLE_HARDENED_RUNTIME: YES
         ENABLE_PREVIEWS: YES
 
-  HomebaseUITests:
+  InglenookUITests:
     type: bundle.ui-testing
     platform: iOS
     sources: [UITests]
     dependencies:
-      - target: Homebase
+      - target: Inglenook
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.homebase.uitests
-        TEST_TARGET_NAME: Homebase
+        PRODUCT_BUNDLE_IDENTIFIER: com.thisnamespace.inglenook.uitests
+        TEST_TARGET_NAME: Inglenook
         # Without this, a signed build of the tests fails: the target has no Info.plist.
         GENERATE_INFOPLIST_FILE: YES
 
 schemes:
-  Homebase:
+  Inglenook:
     build:
       targets:
-        Homebase: all
-        HomebaseUITests: [test]
+        Inglenook: all
+        InglenookUITests: [test]
     test:
       targets:
-        - HomebaseUITests
-  HomebaseMac:
+        - InglenookUITests
+  InglenookMac:
     build:
       targets:
-        HomebaseMac: all
+        InglenookMac: all

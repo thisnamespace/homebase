@@ -1,15 +1,15 @@
 import Foundation
-import HomebaseCore
+import InglenookCore
 #if canImport(FoundationModels)
 import FoundationModels
 #endif
 
 enum OnDeviceBrain {
     /// Apple's on-device model needs iOS 26 on an iPhone 15 Pro or newer, with Apple Intelligence
-    /// switched on. Homebase runs from iOS 18, so every use is checked at run time.
+    /// switched on. Inglenook runs from iOS 18, so every use is checked at run time.
     static var isAvailable: Bool { status == .ready }
 
-    /// Apple's availability value, mapped onto Homebase's own so the wording is tested in HomebaseCore.
+    /// Apple's availability value, mapped onto Inglenook's own so the wording is tested in InglenookCore.
     static var status: OnDeviceStatus {
         #if canImport(FoundationModels)
         if #available(iOS 26.0, macOS 26.0, *) {

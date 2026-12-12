@@ -1,5 +1,5 @@
 import Foundation
-import HomebaseCore
+import InglenookCore
 import Vision
 
 /// Reads the text in a photo or screenshot on this device with Vision. No network, no brain.

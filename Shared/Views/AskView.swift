@@ -1,4 +1,4 @@
-import HomebaseCore
+import InglenookCore
 import SwiftUI
 
 struct AskView: View {
@@ -39,7 +39,7 @@ struct AskView: View {
                     quickAdd(phrase)
                 }
             }
-            // "Talk to Homebase" with no AI model, or on a Mac with no mic button: nothing to start.
+            // "Talk to Inglenook" with no AI model, or on a Mac with no mic button: nothing to start.
             .onChange(of: IntentInbox.shared.startTalking, initial: true) { _, talk in
                 #if os(iOS)
                 let canTalk = model.brainAvailable
@@ -85,8 +85,8 @@ struct AskView: View {
     }
 }
 
-/// The conversation: each of your questions with Homebase's reply beneath it, newest at the bottom.
-/// Held in memory only and cleared when Homebase locks.
+/// The conversation: each of your questions with Inglenook's reply beneath it, newest at the bottom.
+/// Held in memory only and cleared when Inglenook locks.
 struct ConversationThread: View {
     @Environment(AppModel.self) private var model
     @Binding var question: String
@@ -227,7 +227,7 @@ struct MicButton: View {
     var onSpoken: ((String) -> Void)?
     @Environment(\.scenePhase) private var scenePhase
     @State private var speech = SpeechInput()
-    /// A hands-free conversation is going: Homebase listens again after each spoken answer.
+    /// A hands-free conversation is going: Inglenook listens again after each spoken answer.
     @State private var handsFree = false
 
     private var title: String {
@@ -270,12 +270,12 @@ struct MicButton: View {
             if speech.phase == .listening { text = heard }
         }
         .onDisappear { Task { await end() } }
-        // Only while Homebase is in front: a call, Control Centre or the app switcher ends it.
+        // Only while Inglenook is in front: a call, Control Centre or the app switcher ends it.
         // Locking ends it too, as the lock screen replaces this view.
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { Task { await end() } }
         }
-        // From Siri's "Talk to Homebase": start listening once Homebase is unlocked and in front.
+        // From Siri's "Talk to Inglenook": start listening once Inglenook is unlocked and in front.
         .onChange(of: IntentInbox.shared.startTalking && scenePhase == .active, initial: true) { _, go in
             guard go else { return }
             IntentInbox.shared.startTalking = false
@@ -311,7 +311,7 @@ struct MicButton: View {
             await speech.start()
             return
         }
-        // You paused: send what you said. Homebase answers aloud, then listens again.
+        // You paused: send what you said. Inglenook answers aloud, then listens again.
         speech.onPause = {
             Task {
                 let words = speech.text
@@ -339,7 +339,7 @@ struct MicButton: View {
 }
 #endif
 
-/// A change Homebase made without asking, with Undo for `AppModel.undoWindow`.
+/// A change Inglenook made without asking, with Undo for `AppModel.undoWindow`.
 struct DoneForYouRow: View {
     @Environment(AppModel.self) private var model
     let item: AppModel.DoneForYou

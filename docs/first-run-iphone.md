@@ -13,11 +13,11 @@ Inglenook first ran on a real phone on 8 Dec 2026, an iPhone 17 Pro. Checks 1, 2
 ## Build and install
 
 1. Clone the repository and run `scripts/setup-mac.sh`. Xcode opens the project.
-2. Select the Inglenook project in the sidebar. For the targets `Homebase` and `HomebaseWidget`, open Signing & Capabilities and pick your team.
+2. Select the Inglenook project in the sidebar. For the targets `Inglenook` and `InglenookWidget`, open Signing & Capabilities and pick your team.
 3. Run `scripts/setup-mac.sh` again. It saves the team to `Config/Local.xcconfig` so later runs keep it.
 4. Plug in the iPhone and tap Trust on the phone.
 5. On the phone, switch on Developer Mode under Settings, Privacy & Security. The phone restarts. The switch only appears after the phone has been connected to Xcode.
-6. In Xcode's toolbar, choose the `Homebase` scheme and your iPhone, then press Run.
+6. In Xcode's toolbar, choose the `Inglenook` scheme and your iPhone, then press Run.
 7. With a free account, the first launch is blocked. On the phone, open Settings, General, VPN & Device Management, tap your Apple Account and trust it. Run again.
 
 ## What to check

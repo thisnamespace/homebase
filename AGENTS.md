@@ -31,7 +31,7 @@ Every rule below serves that promise. When a new feature doesn't obviously fit, 
 
 ## The name
 
-The app is Inglenook, renamed from Homebase on 10 Dec 2026. Words people see or hear say Inglenook. Code names keep Homebase until a planned rename (roadmap M5): the Xcode project and targets, `HomebaseCore` and the other modules, bundle ids and the app group, the `homebase-mcp` helper and its `homebase_` tools, the widget's kind, and the `Homebase` folders that hold the vault and lock-screen settings. Renaming any of those in passing can break the build, drop people's widgets or lose the vault.
+The app is Inglenook, renamed from Homebase on 10 Dec 2026. Words people see or hear say Inglenook. Code names followed on 12 Dec 2026 (roadmap M5): the Xcode project and targets, `InglenookCore` and the other modules, bundle ids (`com.thisnamespace.inglenook`), the app group, the `inglenook-mcp` helper and its `inglenook_` tools, the widget's kind, and the `Inglenook` folders that hold the vault and lock-screen settings. The GitHub repository is still `thisnamespace/homebase`, and the family encryption labels (`homebase-family-key-v1` and the others in `FamilyCrypto.swift`) keep the old name because they are protocol constants. Changing a bundle id, the app group, the widget's kind or the vault folder again would drop people's widgets or lose the vault, so don't.
 
 ## Before you push
 

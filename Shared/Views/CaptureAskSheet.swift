@@ -1,4 +1,4 @@
-import HomebaseCore
+import InglenookCore
 import SwiftUI
 
 /// What a cloud brain gets for one capture, shown in full before anything goes. Nothing is sent

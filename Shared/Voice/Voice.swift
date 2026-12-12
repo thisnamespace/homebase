@@ -1,6 +1,6 @@
 import AVFoundation
 import Foundation
-import HomebaseCore
+import InglenookCore
 import Observation
 #if os(iOS)
 import Speech
@@ -325,7 +325,7 @@ enum VoiceLibrary {
     }
 }
 
-/// What the speaking mark shows: whether Homebase is speaking or listening, how loud, and whether
+/// What the speaking mark shows: whether Inglenook is speaking or listening, how loud, and whether
 /// the tile is out or tucked to its tab.
 @MainActor
 @Observable
@@ -432,7 +432,7 @@ final class SpeechInput {
 
     /// How long a pause after speaking ends your turn.
     static let pauseToSend = Duration.milliseconds(1500)
-    /// How long Homebase waits for you to start before it stops listening.
+    /// How long Inglenook waits for you to start before it stops listening.
     static let silenceToEnd = Duration.seconds(8)
     /// You paused after saying something: your turn is over.
     var onPause: (() -> Void)?

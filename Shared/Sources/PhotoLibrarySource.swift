@@ -1,7 +1,7 @@
 import CoreGraphics
 import CoreLocation
 import Foundation
-import HomebaseCore
+import InglenookCore
 import Photos
 import Vision
 #if os(iOS)
@@ -10,7 +10,7 @@ import UIKit
 import AppKit
 #endif
 
-/// The photo library, read live with PhotoKit on the device. Homebase reads dates, types, burst marks,
+/// The photo library, read live with PhotoKit on the device. Inglenook reads dates, types, burst marks,
 /// favourites and whether a photo is on this device, and for near-duplicates, blur and look-up, small
 /// local previews measured with Vision. Places are read only to find photos near another photo, and are
 /// never shown, sent or looked up. It downloads nothing from iCloud. What it finds stays in memory while

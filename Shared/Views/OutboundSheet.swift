@@ -1,4 +1,4 @@
-import HomebaseCore
+import InglenookCore
 import SwiftUI
 #if os(iOS)
 import MessageUI
@@ -7,7 +7,7 @@ import UIKit
 import AppKit
 #endif
 
-// iOS's own sheets for actions that leave the house (roadmap 2.7). Homebase only fills them in after
+// iOS's own sheets for actions that leave the house (roadmap 2.7). Inglenook only fills them in after
 // the user's Confirm tap; the message, email or invite goes only when they tap Send in the sheet.
 
 /// What this device can hand over, and opening a link with the system. Opening a link is not a

@@ -1,5 +1,5 @@
 import Foundation
-import HomebaseCore
+import InglenookCore
 import LocalAuthentication
 import Security
 
@@ -20,7 +20,7 @@ enum KeyVaultError: LocalizedError {
 /// Holds the vault key in the Keychain. The item can only be read after Face ID, Touch ID or the
 /// device passcode, only on this device, and never goes into backups or iCloud Keychain.
 struct KeyVault {
-    private let service = "com.thisnamespace.homebase"
+    private let service = "com.thisnamespace.inglenook"
     private let account = "vault-key"
 
     /// Asks for Face ID or Touch ID (passcode as fallback), then returns the vault key, creating it on first run.
@@ -87,7 +87,7 @@ struct KeyVault {
 /// API keys for cloud brains. Readable only while the device is unlocked, never synced or backed up.
 /// They are only read after the app itself has been unlocked with Face ID.
 struct APIKeyStore {
-    private let service = "com.thisnamespace.homebase.brain"
+    private let service = "com.thisnamespace.inglenook.brain"
 
     func key(for kind: String) -> String? {
         let query: [String: Any] = [

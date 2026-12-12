@@ -43,7 +43,7 @@ Later: approved skills, and "seen" or "done" receipts.
 
 **Channel.** Use iCloud only: one `Family` zone in the organiser's private database, shared zone-wide with `publicPermission = .none` and synced by two `CKSyncEngine`s (private and shared). Leave nearby out for now: it needs both phones together and iOS 26, and it's a second transport to maintain. Add it later for families who don't use iCloud.
 
-**Encryption (rules in HomebaseCore):**
+**Encryption (rules in InglenookCore):**
 
 - Each device makes a Curve25519 key pair. The private key goes in the Keychain, this device only.
 - The organiser makes a 256-bit family key with an epoch number, and wraps it with HPKE for each approved device.
@@ -84,7 +84,7 @@ Later: approved skills, and "seen" or "done" receipts.
 ## 4. Entitlements, review and membership
 
 - **Entitlements:**
-  - iCloud with CloudKit, container `iCloud.com.thisnamespace.homebase`
+  - iCloud with CloudKit, container `iCloud.com.thisnamespace.inglenook`
   - Push Notifications
   - Background Modes, remote notifications
   - `CKSharingSupported` in Info.plist
@@ -132,7 +132,7 @@ Each step is one pull request. Checks use two phones on two Apple Accounts. Ever
 7. Sign each item per device? **Not yet.**
 8. The family ends if the organiser stops it: acceptable? **Yes, with a warning.**
 
-Recommended answers used for 5.1 to 5.3; Michael to confirm. Decisions 2 to 8 had no answer on 10 Dec 2026, when Michael asked for the rest of the roadmap to be built, so 5.1 to 5.3 follow the recommended answer to each. They are plain Swift in `HomebaseCore` and need no CloudKit or paid membership.
+Recommended answers used for 5.1 to 5.3; Michael to confirm. Decisions 2 to 8 had no answer on 10 Dec 2026, when Michael asked for the rest of the roadmap to be built, so 5.1 to 5.3 follow the recommended answer to each. They are plain Swift in `InglenookCore` and need no CloudKit or paid membership.
 
 ## 7. Sources
 

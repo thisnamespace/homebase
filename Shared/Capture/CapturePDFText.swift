@@ -1,6 +1,6 @@
 import CoreGraphics
 import Foundation
-import HomebaseCore
+import InglenookCore
 import ImageIO
 import PDFKit
 import UniformTypeIdentifiers

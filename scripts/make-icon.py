@@ -1,4 +1,4 @@
-"""Draws the placeholder Homebase app icon: a white house with a door, on blue.
+"""Draws the placeholder Inglenook app icon: a white house with a door, on blue.
 Run: python3 make_icon.py <out.png>
 """
 import sys

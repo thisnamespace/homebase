@@ -36,9 +36,9 @@
 
 - Each row is a setting under Settings, Travel, with Apple Maps, Google Maps and Citymapper as choices. Citymapper is offered for public transport only.
 - If the chosen app isn't installed, the link opens its website, or Apple Maps for walking.
-- "In London" means the destination is inside Greater London's bounds. That check is plain code in HomebaseCore, with tests.
+- "In London" means the destination is inside Greater London's bounds. That check is plain code in InglenookCore, with tests.
 - The hand-off passes only the destination's name and coordinates, and only when you tap. Inglenook sends nothing itself, so it adds no host. The other app's own privacy then applies, and the button says which app it opens.
-- Links are built in HomebaseCore (`JourneyLink`), so they're tested on Linux:
+- Links are built in InglenookCore (`JourneyLink`), so they're tested on Linux:
   - Citymapper: `https://citymapper.com/directions?endcoord=…&endname=…`
   - Google Maps: the `dir` URL with `travelmode` set to `transit`, `driving`, `walking` or `bicycling`
   - Apple Maps: `MKMapItem.openInMaps` with the matching directions mode

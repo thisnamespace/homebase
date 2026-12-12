@@ -10,7 +10,7 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     func testEveryTabPassesTheAudit() throws {
         let app = XCUIApplication()
-        app.launchArguments = ["-HomebaseUITestMode"]
+        app.launchArguments = ["-InglenookUITestMode"]
         app.launch()
 
         // Collects every finding on every tab, so one run shows the whole list.
@@ -21,7 +21,7 @@ final class AccessibilityAuditTests: XCTestCase {
             open(tab, in: app)
             // iPadOS draws the tab bar, and the audit reports one Dynamic Type finding per tab button
             // there, with no element attached (issue #2: removing a tab removed one per screen).
-            // Homebase can't change those, so up to one per tab is allowed; any more still fails.
+            // Inglenook can't change those, so up to one per tab is allowed; any more still fails.
             var tabBarFindings = 0
             try app.performAccessibilityAudit { issue in
                 // WCAG 1.4.3 exempts inactive controls from contrast, such as Ask while the question is empty.
@@ -61,7 +61,7 @@ final class AccessibilityAuditTests: XCTestCase {
     private func textThatDoesNotGrow(_ texts: [TextToMeasure]) -> [String] {
         guard !texts.isEmpty else { return [] }
         let app = XCUIApplication()
-        app.launchArguments = ["-HomebaseUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
+        app.launchArguments = ["-InglenookUITestMode", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"]
         app.launch()
         var findings: [String] = []
         for text in texts {
@@ -85,7 +85,7 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     func testFreshInstallAllowsNoServers() {
         let app = XCUIApplication()
-        app.launchArguments = ["-HomebaseUITestMode"]
+        app.launchArguments = ["-InglenookUITestMode"]
         app.launch()
         open("Settings", in: app)
         // The line sits below the fold on iPhone, and list rows off screen aren't in the tree yet.

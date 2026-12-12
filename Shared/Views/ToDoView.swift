@@ -1,4 +1,4 @@
-import HomebaseCore
+import InglenookCore
 import SwiftUI
 
 /// What the reminder form starts from, wrapped so a sheet can be presented for it.
@@ -206,7 +206,7 @@ struct ReminderEditorView: View {
         ReminderDraft(title: title, due: hasDue ? due : nil, dueHasTime: hasDue && hasTime, repeats: repeats)
     }
 
-    /// The usual choices, plus "Repeats" when this reminder already has a rule Homebase doesn't offer.
+    /// The usual choices, plus "Repeats" when this reminder already has a rule Inglenook doesn't offer.
     private var repeatChoices: [ReminderRepeat] {
         ReminderRepeat.choices + (existing?.repeats == .other ? [.other] : [])
     }

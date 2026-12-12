@@ -1,12 +1,12 @@
 #!/bin/bash
-# Gets a Mac ready to build Homebase: checks Xcode, installs XcodeGen, keeps your signing
-# team between runs, and creates Homebase.xcodeproj.
+# Gets a Mac ready to build Inglenook: checks Xcode, installs XcodeGen, keeps your signing
+# team between runs, and creates Inglenook.xcodeproj.
 #
 #   scripts/setup-mac.sh                 create the project and open it in Xcode
 #   scripts/setup-mac.sh --team ID       save your Apple team ID first
 #   scripts/setup-mac.sh --no-open       create the project only (CI uses this)
 #
-# It writes two things, both ignored by git: Homebase.xcodeproj and Config/Local.xcconfig.
+# It writes two things, both ignored by git: Inglenook.xcodeproj and Config/Local.xcconfig.
 # It sends nothing anywhere. Homebrew downloads XcodeGen if it is missing.
 set -eu
 
@@ -41,7 +41,7 @@ fi
 xcode_version="$(xcodebuild -version | sed -n 's/^Xcode \([0-9][0-9]*\).*/\1/p')"
 echo "Found $(xcodebuild -version | head -1)."
 if [ -n "$xcode_version" ] && [ "$xcode_version" -lt 26 ]; then
-  echo "Homebase needs Xcode 26 or later. Xcode 27 is needed to run it on an iPhone with iOS 27." >&2
+  echo "Inglenook needs Xcode 26 or later. Xcode 27 is needed to run it on an iPhone with iOS 27." >&2
   exit 1
 fi
 
@@ -59,7 +59,7 @@ fi
 # Xcode stores the team you pick in the project file, and XcodeGen rewrites that file.
 # So before rewriting it, copy the team into Config/Local.xcconfig, which survives.
 local_config="Config/Local.xcconfig"
-project_file="Homebase.xcodeproj/project.pbxproj"
+project_file="Inglenook.xcodeproj/project.pbxproj"
 if [ -z "$team" ] && [ ! -f "$local_config" ] && [ -f "$project_file" ]; then
   team="$(sed -n 's/.*DEVELOPMENT_TEAM = "\{0,1\}\([A-Z0-9]\{10\}\)"\{0,1\};.*/\1/p' "$project_file" | head -1)"
   [ -z "$team" ] || echo "Found the team you picked in Xcode: $team."
@@ -73,11 +73,11 @@ xcodegen
 
 if [ ! -f "$local_config" ]; then
   echo
-  echo "No signing team saved yet. In Xcode: select the Homebase project, then for the targets"
-  echo "Homebase and HomebaseWidget open Signing & Capabilities and pick your team."
+  echo "No signing team saved yet. In Xcode: select the Inglenook project, then for the targets"
+  echo "Inglenook and InglenookWidget open Signing & Capabilities and pick your team."
   echo "Run this script again afterwards and it will remember the team."
 fi
 
 if [ "$open_project" = yes ]; then
-  open Homebase.xcodeproj
+  open Inglenook.xcodeproj
 fi

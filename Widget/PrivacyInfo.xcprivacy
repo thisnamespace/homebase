@@ -2,7 +2,7 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- Homebase has no server and collects nothing (AGENTS.md rule 1). No tracking, no tracking
+	<!-- Inglenook has no server and collects nothing (AGENTS.md rule 1). No tracking, no tracking
 	     domains, no data collected by the developer, and none of Apple's required-reason APIs. -->
 	<key>NSPrivacyTracking</key>
 	<false/>
