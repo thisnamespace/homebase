@@ -178,6 +178,22 @@ Plan: `docs/plans/family.md`. **Waiting on Michael** for its 8 decisions and for
 
 Since then, To do and voice have shipped on iPhone, so version 1 on Android is smaller than iPhone. Ask Michael whether To do joins Android version 1.
 
+## 8. Check-ins and extra support
+
+Plan: `docs/plans/extra-support.md`, written 12 Dec 2026 from a conversation with Michael that day. He made seven decisions then; eight are open, listed in the plan's section 7. Each step is one pull request. Branches `feat/check-ins-1-core` and so on. The plan was written by the cloud session without building anything, so treat its Apple facts as leads and check them on the Mac.
+
+- [ ] **8.1 Core.** **Ready**. The check-in model, the day's plan of asks (steps, gaps, last time, tries), wording at each briefing level, history entries and pattern counts, in `InglenookCore` beside `NudgeBuilder`. Tests in the plan's section 6.
+- [ ] **8.2 App.** **Ready** after 8.1. "Still to do today" on Today, Done with its time, Undo, the History screen, and the chain scheduled while unlocked with Done, Ask me later and Skip today as notification actions. Done opens the app until decision 1 is made.
+  - Done when a check-in on Michael's phone asks, asks again, stops on Done, and shows "Done at" with the time. The pull request says how many requests were pending at the most.
+- [ ] **8.3 Done without unlocking.** **Waiting on Michael**: decision 1, which changes rule 10. The ledger, the widget's tick button and a Siri phrase.
+- [ ] **8.4 Sounds and the voice.** **Waiting on Michael**: decision 2. Custom sounds per step, the spoken clip, the shrinking gap.
+- [ ] **8.5 The alarm step.** After 8.4. AlarmKit behind `#available(iOS 26, *)`. Done only when tried on the phone under each Focus, and with Inglenook locked.
+- [ ] **8.6 The add-on.** **Waiting on Michael**: decisions 4 and 5. The setup question, Settings, Accessibility, and a switch per feature.
+- [ ] **8.7 Shaping the day.** **Ready** after 8.2; Michael agreed all seven on 12 Dec. The timeline with countdowns, a timer on a task, the rough day switch, routines as steps and the Now view. Then "Break this down" and the brain dump, which need a brain.
+- [ ] **8.8 Sit with me.** After #67 is merged; **Waiting on Michael**: decision 3. A timed session on `HandsFreeCall` that ends on its timer.
+- [ ] **8.9 Learning what works.** After #58 is merged and 8.2. Durations, notes and patterns, then suggestions and 7 day trials.
+- [ ] **8.10 Later.** Apple Health medications and Location as sources, a Lock Screen Live Activity while a check-in waits, and a menu bar item on the Mac.
+
 ## Maintenance (any time, small)
 
 - [x] **M1 Accessibility audit (issue #2).** **Done**, #47. Inglenook's own findings are fixed (#19 and later changes); the audit now blocks CI and allows only the 5 Dynamic Type findings iPadOS draws in its tab bar. Branch `fix/accessibility-audit`. 30 to 37 findings on iPad on Xcode 27, mostly Dynamic Type on unlabelled elements, and a few contrast findings in footers iOS draws. Fix what is Inglenook's own, then make the audit blocking again in `ci.yml`. If what's left is drawn by iOS, list it in the issue and say so.
