@@ -180,7 +180,8 @@ swift test
 - `Shared/Voice`: speech to text on the device for Ask, and reading answers aloud.
 - `Widget`: the home screen briefing widget (iPhone and iPad).
 - `UITests`: Apple's accessibility audit on every tab.
-- `Assets/iOS`: the app icon. `scripts/make-icon.py` draws it.
+- `Assets/AppIcon.icon`: the app icon for iPhone and Mac, an Icon Composer document with the arch and the ember as layers. `scripts/make-icon.py` writes it from `docs/design/logos/app-icon.svg`. `Assets/iOS`, `Assets/macOS`, `Assets/Widget`: the brand's colours, which `scripts/make-colours.py` writes from `docs/design/tokens.json`.
+- `docs/design`: the design system. The app keeps the system's own surfaces, controls and text, and adds the tint, four colours with a meaning, the serif in a few places and the arch.
 - `Config`: signing settings. Your team ID goes in `Config/Local.xcconfig`, which is not committed.
 - `scripts/setup-mac.sh`: gets a Mac ready to build.
 
