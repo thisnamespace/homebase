@@ -168,15 +168,27 @@ jobs:
         timeout-minutes: 20
         run: |
           xcrun simctl bootstatus "$SIM_ID" -b
-          # So the audit can turn Calendars on and reach the screens behind it.
+          # So the audit and the flows can turn Calendars and Reminders on without iOS asking.
           xcrun simctl privacy "$SIM_ID" grant calendar com.thisnamespace.inglenook
+          xcrun simctl privacy "$SIM_ID" grant reminders com.thisnamespace.inglenook
       - name: Tests (blocking)
         timeout-minutes: 15
         run: |
           set -o pipefail
           xcodebuild test-without-building -project Inglenook.xcodeproj -scheme Inglenook \
             -destination "platform=iOS Simulator,id=$SIM_ID" \
+            -resultBundlePath TestResults.xcresult \
             ${{ matrix.tests }} CODE_SIGNING_ALLOWED=NO
+      # The report Xcode opens: each flow's screenshots, and a screen recording of any test that
+      # failed. The simulator is new each run and the flows use invented names (AGENTS.md rule 7).
+      - name: Keep the test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-report-${{ matrix.device }}
+          path: TestResults.xcresult
+          retention-days: 14
+          if-no-files-found: ignore
       - name: What the app logged (only when the tests fail)
         if: failure()
         run: |
