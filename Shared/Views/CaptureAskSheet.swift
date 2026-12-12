@@ -59,6 +59,7 @@ struct CaptureAskSheet: View {
                 }
             }
         }
+        .cloudConsentSheet(for: .capture, model: model)
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 400)
         #endif

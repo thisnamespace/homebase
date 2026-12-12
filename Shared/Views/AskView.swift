@@ -28,6 +28,7 @@ struct AskView: View {
             .sheet(item: $editor) { seed in
                 EventEditorView(seed: seed)
             }
+            .cloudConsentSheet(for: .ask, model: model)
             // From Siri's "Add a family event". With a brain, it becomes a turn in the conversation and
             // the event waits for you to confirm. Without one, the form opens filled in by plain code.
             .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in

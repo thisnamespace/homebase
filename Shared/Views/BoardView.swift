@@ -42,8 +42,10 @@ struct BoardView: View {
                             // The brand's display serif: New York, the system's own.
                             Text(context.date, format: .dateTime.weekday(.wide).day().month(.wide))
                                 .font(.system(.largeTitle, design: .serif, weight: .semibold))
+                                .accessibilityIdentifier("board.date")
                             Text(context.date, format: .dateTime.hour().minute())
                                 .font(.title)
+                                .accessibilityIdentifier("board.time")
                         }
                         .accessibilityElement(children: .combine)
                     }
