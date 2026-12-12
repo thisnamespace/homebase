@@ -94,6 +94,8 @@ struct ConversationThread: View {
     @Binding var question: String
     let footer: String
     @State private var confirmed: [String] = []
+    /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
+    @State private var confirmFeedback: ConfirmFeedback?
     @FocusState private var typing: Bool
 
     private var thinking: Bool {
@@ -154,7 +156,10 @@ struct ConversationThread: View {
                     Section("Waiting for you") {
                         ForEach(Array(confirmed.enumerated()), id: \.offset) { Label($0.element, systemImage: "checkmark.circle") }
                         ForEach(model.pending) { item in
-                            PendingRow(item: item) { message in confirmed.append(message) }
+                            PendingRow(item: item) { message, refused in
+                                confirmFeedback = ConfirmFeedback(refused: refused)
+                                confirmed.append(message)
+                            }
                         }
                     }
                 }
@@ -167,6 +172,10 @@ struct ConversationThread: View {
                     }
                     .id("end")
                 }
+            }
+            // Here, not on the row: the row leaves the list as soon as Confirm is tapped.
+            .sensoryFeedback(trigger: confirmFeedback) { _, feedback in
+                feedback.map { $0.refused ? .warning : .success }
             }
             .safeAreaInset(edge: .bottom) {
                 HStack(alignment: .bottom) {
@@ -222,20 +231,22 @@ struct ConversationThread: View {
 }
 
 #if os(iOS)
-/// Tap to speak, tap again to stop. What's heard fills the question for you to check and send.
+/// Starts a hands-free conversation: a pause sends what you said, the answer is read aloud, and
+/// Inglenook listens again. The conversation itself is `HandsFreeCall`, so it carries on across tabs.
+/// What's heard fills the question box while you speak.
 struct MicButton: View {
     @Binding var text: String
-    /// Hands-free: called with what you said once you pause. Without it, the words wait in the box.
-    var onSpoken: ((String) -> Void)?
+    /// Called with what you said once you pause.
+    let onSpoken: (String) -> Void
     @Environment(\.scenePhase) private var scenePhase
-    @State private var speech = SpeechInput()
-    /// A hands-free conversation is going: Inglenook listens again after each spoken answer.
-    @State private var handsFree = false
+
+    private var call: HandsFreeCall { .shared }
+    private var speech: SpeechInput { call.speech }
 
     private var title: String {
         switch speech.phase {
         case .listening: "Stop listening"
-        case _ where handsFree: "End conversation"
+        case _ where call.isOn: "End conversation"
         case .downloading: "Downloading the speech model…"
         default: "Speak"
         }
@@ -244,7 +255,7 @@ struct MicButton: View {
     private var icon: String {
         switch speech.phase {
         case .listening: "stop.circle.fill"
-        case _ where handsFree: "waveform.circle.fill"
+        case _ where call.isOn: "waveform.circle.fill"
         case .downloading: "arrow.down.circle"
         default: "mic"
         }
@@ -253,8 +264,8 @@ struct MicButton: View {
     var body: some View {
         Button {
             Task {
-                if speech.phase == .listening || handsFree {
-                    await end()
+                if call.isOn {
+                    await call.end()
                 } else {
                     await begin()
                 }
@@ -271,12 +282,6 @@ struct MicButton: View {
         .onChange(of: speech.text) { _, heard in
             if speech.phase == .listening { text = heard }
         }
-        .onDisappear { Task { await end() } }
-        // Only while Inglenook is in front: a call, Control Centre or the app switcher ends it.
-        // Locking ends it too, as the lock screen replaces this view.
-        .onChange(of: scenePhase) { _, phase in
-            if phase != .active { Task { await end() } }
-        }
         // From Siri's "Talk to Inglenook": start listening once Inglenook is unlocked and in front.
         .onChange(of: IntentInbox.shared.startTalking && scenePhase == .active, initial: true) { _, go in
             guard go else { return }
@@ -287,7 +292,7 @@ struct MicButton: View {
             get: { speech.phase == .needsModel },
             set: { if !$0 { speech.dismissProblem() } }
         )) {
-            Button("Download") { Task { await speech.downloadModel(); await speech.start() } }
+            Button("Download") { Task { await speech.downloadModel(); await begin() } }
             Button("Not now", role: .cancel) { speech.dismissProblem() }
         } message: {
             Text("To turn speech into text on this iPhone, iOS needs Apple's speech model for your language. iOS downloads it from Apple once. No audio or text is sent, and after that it works offline.")
@@ -303,40 +308,13 @@ struct MicButton: View {
     }
 
     private func begin() async {
-        AnswerSpeaker.shared.stop()
-        handsFree = onSpoken != nil
-        await listen()
-    }
-
-    private func listen() async {
-        guard let onSpoken else {
-            await speech.start()
-            return
+        // The binding and the send outlive this tab being on screen, so the conversation goes on
+        // from any tab.
+        let text = $text
+        await call.begin { words in
+            text.wrappedValue = ""
+            onSpoken(words)
         }
-        // You paused: send what you said. Inglenook answers aloud, then listens again.
-        speech.onPause = {
-            Task {
-                let words = speech.text
-                await speech.stop()
-                text = ""
-                onSpoken(words)
-            }
-        }
-        // Nothing said: the conversation is over.
-        speech.onSilence = { Task { await end() } }
-        AnswerSpeaker.shared.onFinish = {
-            guard handsFree else { return }
-            Task { await speech.start() }
-        }
-        await speech.start()
-        if speech.phase != .listening { handsFree = false }
-    }
-
-    private func end() async {
-        handsFree = false
-        AnswerSpeaker.shared.onFinish = nil
-        AnswerSpeaker.shared.stop()
-        await speech.stop()
     }
 }
 #endif

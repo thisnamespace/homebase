@@ -214,21 +214,36 @@ final class DeviceSources {
             ?? store.defaultCalendarForNewEvents?.calendarIdentifier
     }
 
-    func saveEvent(_ draft: EventDraft, calendarID: String?) throws -> String {
+    /// A new event, or a change to the one with `id`. A change to a repeating event changes only
+    /// that one occurrence, and only in a calendar that can be changed.
+    func saveEvent(_ draft: EventDraft, calendarID: String?, id: String? = nil) throws -> String {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         if let problem = draft.problems.first { throw DeviceSourceError.invalid(problem) }
         let chosen = calendarID.flatMap { store.calendar(withIdentifier: $0) }
         guard let calendar = (chosen?.allowsContentModifications == true ? chosen : nil) ?? store.defaultCalendarForNewEvents else {
             throw DeviceSourceError.notFound
         }
-        let event = EKEvent(eventStore: store)
+        let event: EKEvent
+        if let id {
+            guard let existing = store.event(withIdentifier: id), existing.calendar.allowsContentModifications else {
+                throw DeviceSourceError.notFound
+            }
+            event = existing
+        } else {
+            event = EKEvent(eventStore: store)
+        }
         event.title = draft.cleanTitle
         event.isAllDay = draft.isAllDay
         event.startDate = draft.start
         event.endDate = draft.isAllDay ? max(draft.end, draft.start) : max(draft.end, draft.start.addingTimeInterval(60))
         event.calendar = calendar
         try store.save(event, span: .thisEvent, commit: true)
-        return "Added \(draft.cleanTitle) to \(calendar.title)"
+        return id == nil ? "Added \(draft.cleanTitle) to \(calendar.title)" : "Saved \(draft.cleanTitle)"
+    }
+
+    /// The calendars whose events Inglenook may change or delete.
+    func writableEventCalendarIDs() -> Set<String> {
+        Set(writableEventCalendars().map(\.id))
     }
 
     // MARK: Reminders and chores by hand. Also the user's own action.

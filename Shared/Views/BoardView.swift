@@ -39,8 +39,9 @@ struct BoardView: View {
                 VStack(alignment: .leading, spacing: 24) {
                     TimelineView(.everyMinute) { context in
                         VStack(alignment: .leading, spacing: 4) {
+                            // The brand's display serif: New York, the system's own.
                             Text(context.date, format: .dateTime.weekday(.wide).day().month(.wide))
-                                .font(.largeTitle.bold())
+                                .font(.system(.largeTitle, design: .serif, weight: .semibold))
                                 .accessibilityIdentifier("board.date")
                             Text(context.date, format: .dateTime.hour().minute())
                                 .font(.title)
@@ -94,7 +95,12 @@ struct BoardView: View {
 
     private var clashCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Clashes", systemImage: "exclamationmark.triangle").font(.title2.bold())
+            Label {
+                Text("Clashes")
+            } icon: {
+                Image(systemName: "exclamationmark.triangle").foregroundStyle(Brand.ember)
+            }
+            .font(.title2.bold())
             ForEach(model.clashes) { clash in
                 Text("\(clash.person): \(clash.first.title) overlaps \(clash.second.title)")
                     .font(.title3)

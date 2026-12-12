@@ -20,14 +20,28 @@ enum PlainParser {
 struct EditorSeed: Identifiable {
     let id = UUID()
     let draft: EventDraft
+    /// The event being changed. Nil for a new one.
+    var existing: FamilyEvent?
+
+    init(draft: EventDraft) {
+        self.draft = draft
+    }
+
+    /// Opens the form on an event from the calendar, to change it.
+    init(editing event: FamilyEvent) {
+        draft = EventDraft(title: event.title, start: event.start, end: event.end, isAllDay: event.isAllDay, person: event.person)
+        existing = event
+    }
 }
 
-/// The add-event form. Everything here is the user's own entry: no brain, nothing to confirm.
+/// The form to add an event or change one. Everything here is the user's own entry: no brain,
+/// nothing to confirm.
 struct EventEditorView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
 
     let person: String?
+    let existing: FamilyEvent?
     @State private var title: String
     @State private var isAllDay: Bool
     @State private var start: Date
@@ -37,6 +51,8 @@ struct EventEditorView: View {
 
     init(seed: EditorSeed) {
         person = seed.draft.person
+        existing = seed.existing
+        _calendarID = State(initialValue: seed.existing?.calendarID ?? "")
         _title = State(initialValue: seed.draft.title)
         _isAllDay = State(initialValue: seed.draft.isAllDay)
         _start = State(initialValue: seed.draft.start)
@@ -75,17 +91,25 @@ struct EventEditorView: View {
                     }
                 }
 
+                if existing != nil {
+                    Section {
+                        EmptyView()
+                    } footer: {
+                        FooterText("If it repeats, only this one is changed.")
+                    }
+                }
+
                 if let error {
                     Section { Label(error, systemImage: "exclamationmark.octagon") }
                 }
             }
-            .navigationTitle("New event")
+            .navigationTitle(existing == nil ? "New event" : "Event")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") { save() }
+                    Button(existing == nil ? "Add" : "Save") { save() }
                         .disabled(!model.canWriteCalendar || !draft.problems.isEmpty)
                 }
             }
@@ -111,7 +135,7 @@ struct EventEditorView: View {
 
     private func save() {
         do {
-            _ = try model.addEvent(draft, calendarID: calendarID.isEmpty ? nil : calendarID)
+            _ = try model.addEvent(draft, calendarID: calendarID.isEmpty ? nil : calendarID, id: existing?.id)
             dismiss()
         } catch {
             self.error = error.localizedDescription
