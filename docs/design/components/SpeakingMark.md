@@ -17,7 +17,7 @@ How it behaves:
 - Drag it anywhere. On release it snaps to the nearest corner, 12pt in from the edges and clear of the navigation bar, the tab bar and the Ask field. It remembers the corner.
 - The chevron hides it at once. Hiding it never stops the voice; the stop control is in Ask.
 - A tap on the tile opens Ask at the answer being spoken.
-- It shows only inside Inglenook, only while unlocked, and only when reading aloud or hands-free voice is on. It never floats over other apps.
+- It shows only inside Inglenook, only while unlocked, and only when reading aloud or hands-free voice is on. It never floats over other apps. While the screen is dimmed during a hands-free conversation, the call screen shows a larger mark instead.
 
 You provide the state and, while speaking, a level from 0 to 1 taken from the device's own voice as it plays. Nothing about the mark needs the network.
 
