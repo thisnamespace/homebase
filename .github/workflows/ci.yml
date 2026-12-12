@@ -159,7 +159,10 @@ jobs:
           echo "${{ matrix.device }} on $RUNTIME: $SIM_ID"
           echo "SIM_ID=$SIM_ID" >> "$GITHUB_ENV"
           xcrun simctl boot "$SIM_ID"
+      # Usually 11 minutes. A hung build (55 minutes in run 48997658359) now fails here instead of
+      # holding a Mac runner until the job's own limit.
       - name: Build for testing
+        timeout-minutes: 25
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project Inglenook.xcodeproj -scheme Inglenook \
