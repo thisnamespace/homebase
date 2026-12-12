@@ -57,16 +57,17 @@ struct InglenookApp: App {
     }
 }
 
-/// The focused window's tab and Find, for the menu commands.
+/// The focused window's tab and Find, for the menu commands. Find is a counter To do watches,
+/// not a closure: a closure can't be compared, so it would refresh the menus on every update.
 extension FocusedValues {
     @Entry var selectedTab: Binding<AppTab>?
-    @Entry var find: (() -> Void)?
+    @Entry var findRequest: Binding<Int>?
 }
 
 /// The Go menu, with a shortcut for each tab, and Find. Each needs an unlocked window in front.
 struct InglenookCommands: Commands {
     @FocusedValue(\.selectedTab) private var selectedTab
-    @FocusedValue(\.find) private var find
+    @FocusedValue(\.findRequest) private var findRequest
 
     var body: some Commands {
         CommandMenu("Go") {
@@ -77,9 +78,12 @@ struct InglenookCommands: Commands {
             }
         }
         CommandGroup(after: .textEditing) {
-            Button("Find in To do") { find?() }
-                .keyboardShortcut("f")
-                .disabled(find == nil)
+            Button("Find in To do") {
+                selectedTab?.wrappedValue = .toDo
+                findRequest?.wrappedValue += 1
+            }
+            .keyboardShortcut("f")
+            .disabled(findRequest == nil)
         }
     }
 }
@@ -145,10 +149,7 @@ struct MainTabs: View {
         }
         .tabViewStyle(.sidebarAdaptable)
         .focusedSceneValue(\.selectedTab, $selection)
-        .focusedSceneValue(\.find) {
-            selection = .toDo
-            findRequest += 1
-        }
+        .focusedSceneValue(\.findRequest, $findRequest)
         // The speaking mark floats above every tab while an answer is read aloud.
         .overlay(alignment: .topTrailing) {
             SpeakingMarkOverlay { selection = .ask }
