@@ -50,7 +50,7 @@ You are on Michael's MacBook, next to Xcode and his iPhone 17 Pro. Unlike the cl
   - Continue in Claude is hidden once such a key is saved (#51, roadmap 2.10).
 - **The promise and rule 6** (#53).
   - The vault may hold learned facts, profiles, gift ideas and prices seen.
-  - Everything learned is listed in Settings, What Inglenook knows (not built yet).
+  - Everything learned is listed in Settings, What Inglenook knows, built on 12 Dec 2026 for memory facts. Profiles, gift ideas and prices join it when they're built.
   - Learning has a switch per source: Off, Ask me (the default), or Learn and show me.
 - **Out and about** (plan, #52). Apple Maps works out travel times. The journey opens in:
   - Citymapper, for public transport in London;

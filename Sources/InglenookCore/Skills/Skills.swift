@@ -129,20 +129,60 @@ public enum SkillBook {
     }
 }
 
-/// A fact Inglenook keeps, such as "Dad drives on Tuesdays".
+/// A fact Inglenook keeps, such as "Dad drives on Tuesdays". Listed in Settings, What Inglenook
+/// knows, with where it came from, to edit or delete (rule 6).
 public struct MemoryItem: Codable, Sendable, Hashable, Identifiable {
     public enum Origin: String, Codable, Sendable { case user, brain }
+
+    /// The action a brain proposes to remember a fact.
+    public static let saveTool = "memory.save"
 
     public var id: UUID
     public var text: String
     public var origin: Origin
     public var createdAt: Date
+    /// Where a learned fact came from. Nil for facts you added, and for facts saved before this was kept.
+    public var source: LearningSource?
+    /// The brain or app that proposed it, such as "Claude (Anthropic)".
+    public var learnedBy: String?
+    /// True once you've changed a learned fact's words.
+    public var edited: Bool
 
-    public init(id: UUID = UUID(), text: String, origin: Origin, createdAt: Date = Date()) {
+    public init(id: UUID = UUID(), text: String, origin: Origin, createdAt: Date = Date(),
+                source: LearningSource? = nil, learnedBy: String? = nil, edited: Bool = false) {
         self.id = id
         self.text = text
         self.origin = origin
         self.createdAt = createdAt
+        self.source = source
+        self.learnedBy = learnedBy
+        self.edited = edited
+    }
+
+    enum CodingKeys: String, CodingKey { case id, text, origin, createdAt, source, learnedBy, edited }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        text = try c.decode(String.self, forKey: .text)
+        origin = try c.decode(Origin.self, forKey: .origin)
+        createdAt = try c.decode(Date.self, forKey: .createdAt)
+        source = try? c.decodeIfPresent(LearningSource.self, forKey: .source)
+        learnedBy = try c.decodeIfPresent(String.self, forKey: .learnedBy)
+        edited = try c.decodeIfPresent(Bool.self, forKey: .edited) ?? false
+    }
+
+    /// Where it came from, as Settings shows it: "Learned from a question in Ask, by Claude (Anthropic)".
+    public var provenance: String {
+        switch origin {
+        case .user:
+            return "Added by you"
+        case .brain:
+            var line = "Learned"
+            if let source { line += " from \(source.phrase)" }
+            if let learnedBy, !learnedBy.isEmpty { line += ", by \(learnedBy)" }
+            return edited ? line + ". Edited by you" : line
+        }
     }
 
     public var contextItem: ContextItem {
