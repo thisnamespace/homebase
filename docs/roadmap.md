@@ -11,7 +11,7 @@ Updated 9 Dec 2026 by the cloud Claude session, after reading `main` at 27bc248 
 5. If you find new work, add it under "Found along the way" with one line on why. Don't grow an item you've taken.
 
 Every item is done only when:
-- `swift test` passes, and the `Homebase` (iPhone) and `HomebaseMac` builds succeed.
+- `swift test` passes, and the `Inglenook` (iPhone) and `InglenookMac` builds succeed.
 - CI is green on the pull request. The iPad accessibility audit is report only until M1.
 - The README's "What it reads, writes and sends" table is updated if the change reads, writes or sends anything new.
 - The pull request says what was run, with commands and results, and what wasn't, including the phone checks still to do.
@@ -65,13 +65,13 @@ Status: **Done**, **In review**, **Ready**, **Waiting on Michael**, **Later**.
 
 - [ ] **2.1 Test the Mac connector end to end.** **Later**: Michael chose on 10 Dec 2026 to finish the app first. Needs his password and Claude Desktop's config. Branch `docs/connector-test`, plus a Fix branch for each bug found.
   - Steps, also on the Connect Claude Desktop screen in the Mac app's Settings:
-    1. Run `HomebaseMac`.
-    2. `swift build -c release --product homebase-mcp`, then copy `.build/release/homebase-mcp` to `/usr/local/bin/`. Michael types his password.
+    1. Run `InglenookMac`.
+    2. `swift build -c release --product inglenook-mcp`, then copy `.build/release/inglenook-mcp` to `/usr/local/bin/`. Michael types his password.
     3. Add the config from that screen to Claude Desktop's config, then restart Claude Desktop. This briefly drops the cloud session's link to the Mac.
     4. In Inglenook on the Mac, switch on "Let AI apps on this Mac use Inglenook". Set Calendars and Reminders to read, and give cloud brains at least titles and times.
   - Done when: "What's on this week?" in Claude Desktop answers from Inglenook; "Add dentist Thursday at 9 for Sam" lands under "Waiting for you" and not in the calendar; the Sent log lists each read. The README's connector section records the result and the versions used.
 - [x] **2.2 Nudges, scheduled while unlocked.** **Done**, #24. Agreed with Michael on 10 Dec: a new clash, chores overdue (one nudge each morning), and a birthday in the next 3 days with nothing else planned that day, each with its own switch and all off by default. Branch `feat/nudges`.
-  - Rules in HomebaseCore (`NudgeBuilder`): which nudges are due, worded at the briefing level. At Counts only no title or name appears. Tests for each kind, the wording at each level, and no repeat of a nudge already sent.
+  - Rules in InglenookCore (`NudgeBuilder`): which nudges are due, worded at the briefing level. At Counts only no title or name appears. Tests for each kind, the wording at each level, and no repeat of a nudge already sent.
   - App: schedule them at each refresh, as `BriefingScheduler` does for the morning briefing. A switch per kind in Settings.
   - The vault's key needs Face ID, so nothing here may run with the vault closed.
 - [x] **2.3 Nudges from the background.** **Done**, #37. Branch `feat/nudges-background`. Hashed keys of the clashes seen sit in `LockScreenSettings`, only while the briefing and new-clash nudges are on: a decision for Michael in the pull request.
@@ -172,7 +172,7 @@ Plan: `docs/plans/family.md`. **Waiting on Michael** for its 8 decisions and for
 - Version 1 is the no-AI core: lock, encrypted vault, calendars, person tags, Today, Board, adding events by hand and quick add, then the briefing notification and widget. No Ask, skills, brains or connectors.
 - Same repo, in `android/` (modules `core` in plain Kotlin and `app` in Compose), with `spec/*.json` test cases read by both the Swift and the Kotlin tests.
 - No `INTERNET` permission. CI checks the built APK's permissions against `android/allowed-permissions.txt`.
-- App id `com.thisnamespace.homebase`, minimum Android 11 (API 30), target API 36, Kotlin, Compose, Material 3, light and dark. AndroidX and kotlinx only.
+- App id `com.thisnamespace.inglenook`, minimum Android 11 (API 30), target API 36, Kotlin, Compose, Material 3, light and dark. AndroidX and kotlinx only.
 - Four phases, one pull request each against `main`: `feat/android-core`, `feat/android-lock-and-read`, `feat/android-add-event`, `feat/android-briefing`.
 - Check tool versions on the official pages before pinning them.
 
@@ -184,11 +184,11 @@ Since then, To do and voice have shipped on iPhone, so version 1 on Android is s
 - [x] **M2 Dependabot #3 and #4.** **Done**: both merged on 10 Dec 2026, with swift-crypto 5.2.0 pinned. `actions/checkout` 4 to 7, and `swift-crypto` 4.5.2 to 5.2.0. Merge `main` into each, run the tests, and note in the pull request anything the major version changes. Michael merges.
 - [ ] **M3 Retire the handoff.** **Later**. When 1.1 to 2.1 are done, fold what's still useful from `docs/handoff.md` into `AGENTS.md` or the README, and delete it.
 - [x] **M4 Rename the app to Inglenook.** **Done**, #49. Homebase is also a UK DIY chain. The display name (so the Siri phrases follow), the permission sentences, every sentence on screen, the words sent to brains and the connector, the widget's text, the README, the public page draft and the phone checklist now say Inglenook. Still to do by hand, before TestFlight: search the name in App Store Connect (the app record needs a name no other app has) and the UK and US trade mark registers, and say "What's on today in Inglenook" to Siri on the phone.
-- [ ] **M5 Rename the code names.** **Later**, before the App Store. The Xcode project, targets, modules, bundle ids, app group and the `homebase-mcp` helper. Needs a move of the vault and lock-screen folders, kept widgets and the Claude Desktop config line, so it is its own piece of work with phone checks.
+- [x] **M5 Rename the code names.** **In review**, 12 Dec 2026, done before the App Store record exists so the bundle id is right from the start. The Xcode project (`Inglenook.xcodeproj`), targets, modules, bundle ids (`com.thisnamespace.inglenook`), app group, keychain services, widget kind, vault folders and the `inglenook-mcp` helper and its tools. Michael chose a fresh start over a migration: on his own devices, delete the old app, install again and set it up, add the widget again, and change the Claude Desktop config key and path to `inglenook-mcp`.
 
 ## Found along the way
 
-- [x] **A better voice and the speaking mark.** #48, **In review**. Michael found iOS's default voice poor: answers now use the best voice on the device (or one picked in Settings, Brain), with sentence pauses, and the Inglenook mark floats over the app while Homebase speaks.
+- [x] **A better voice and the speaking mark.** #48, **In review**. Michael found iOS's default voice poor: answers now use the best voice on the device (or one picked in Settings, Brain), with sentence pauses, and the Inglenook mark floats over the app while Inglenook speaks.
 
 - Deletes always need a tap from 2.6 onwards, calendar events included. Until then a calendar delete runs without one when "Ask before every change" is off (found in #21).
 

@@ -1,8 +1,8 @@
-import HomebaseCore
+import InglenookCore
 import SwiftUI
 
 // "Continue in Claude" (roadmap 2.8). A Claude subscription can't sign in to other apps, so on
-// iPhone and iPad Homebase hands the conversation over to the Claude app through the share sheet.
+// iPhone and iPad Inglenook hands the conversation over to the Claude app through the share sheet.
 // The Claude app is treated as a cloud brain: the hand-over is cut to each source's cloud
 // visibility, and the user sees all of it before anything leaves. On the Mac the route is the
 // connector instead.

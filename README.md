@@ -4,13 +4,13 @@ A family assistant for iPhone, iPad and Mac that orchestrates your calendars, re
 
 **The promise.** We never see your data. Inglenook keeps and learns what makes it better for your family, encrypted on your devices, and you can see, correct and delete all of it. You decide, source by source and brain by brain, what sees your data, and action by action, what it can do.
 
-Renamed from Homebase on 10 Dec 2026, because Homebase is also a UK DIY chain. The app's name, Siri phrases and words on screen say Inglenook. The Xcode project, targets, Swift modules, bundle ids and the `homebase-mcp` helper keep the old name for now. Status: builds in CI for all three with Xcode 27, and its tests run on an iPhone 17 Pro simulator. It first ran on a real phone, an iPhone 17 Pro, on 8 Dec 2026; [First run on an iPhone](docs/first-run-iphone.md) lists what has been checked there. It is not on TestFlight.
+Renamed from Homebase on 10 Dec 2026, because Homebase is also a UK DIY chain. The app's name, Siri phrases and words on screen say Inglenook. Since 12 Dec 2026 the Xcode project, targets, Swift modules, bundle ids and the `inglenook-mcp` helper say Inglenook too; only the GitHub repository keeps the old name. Status: builds in CI for all three with Xcode 27, and its tests run on an iPhone 17 Pro simulator. It first ran on a real phone, an iPhone 17 Pro, on 8 Dec 2026; [First run on an iPhone](docs/first-run-iphone.md) lists what has been checked there. It is not on TestFlight.
 
 | Build | Scheme | For |
 | --- | --- | --- |
-| iPhone | `Homebase` | Your phone: Today, To do, Board, Ask and Settings, with a tab bar |
-| iPad | `Homebase` (same app) | A sidebar layout and the Board, made for a kitchen wall |
-| Mac | `HomebaseMac` | The same app on the Mac, plus a connector so Claude Desktop can use Inglenook on your normal plan |
+| iPhone | `Inglenook` | Your phone: Today, To do, Board, Ask and Settings, with a tab bar |
+| iPad | `Inglenook` (same app) | A sidebar layout and the Board, made for a kitchen wall |
+| Mac | `InglenookMac` | The same app on the Mac, plus a connector so Claude Desktop can use Inglenook on your normal plan |
 
 ## What it does today
 
@@ -114,8 +114,8 @@ Claude subscriptions can't be used inside other apps, so this works the other wa
 2. Build and install the helper from this repository:
 
    ```sh
-   swift build -c release --product homebase-mcp
-   sudo cp .build/release/homebase-mcp /usr/local/bin/
+   swift build -c release --product inglenook-mcp
+   sudo cp .build/release/inglenook-mcp /usr/local/bin/
    ```
 
 3. In Claude Desktop, open Settings, Developer, Edit Config, and add:
@@ -123,7 +123,7 @@ Claude subscriptions can't be used inside other apps, so this works the other wa
    ```json
    {
      "mcpServers": {
-       "homebase": { "command": "/usr/local/bin/homebase-mcp" }
+       "inglenook": { "command": "/usr/local/bin/inglenook-mcp" }
      }
    }
    ```
@@ -142,11 +142,11 @@ You need a Mac with Xcode 27, which needs macOS Tahoe 26.6 or later, and [Homebr
 scripts/setup-mac.sh
 ```
 
-The script checks Xcode, installs [XcodeGen](https://github.com/yonaskolb/XcodeGen) if it is missing, creates `Homebase.xcodeproj` and opens it. CI runs the same script, so this path is tested on every pull request.
+The script checks Xcode, installs [XcodeGen](https://github.com/yonaskolb/XcodeGen) if it is missing, creates `Inglenook.xcodeproj` and opens it. CI runs the same script, so this path is tested on every pull request.
 
-In Xcode, pick your team under Signing & Capabilities for the `Homebase` and `HomebaseWidget` targets, then run the script once more. It copies the team into `Config/Local.xcconfig`, which git ignores, so you don't have to pick it again when the project is recreated.
+In Xcode, pick your team under Signing & Capabilities for the `Inglenook` and `InglenookWidget` targets, then run the script once more. It copies the team into `Config/Local.xcconfig`, which git ignores, so you don't have to pick it again when the project is recreated.
 
-Run `Homebase` on an iPhone or iPad with iOS 18 or later, or `HomebaseMac` on macOS 26. A free Apple Account is enough for your own phone. [First run on an iPhone](docs/first-run-iphone.md) has the steps and a list of what to check, and which of them have passed on a real phone so far.
+Run `Inglenook` on an iPhone or iPad with iOS 18 or later, or `InglenookMac` on macOS 26. A free Apple Account is enough for your own phone. [First run on an iPhone](docs/first-run-iphone.md) has the steps and a list of what to check, and which of them have passed on a real phone so far.
 
 CI stopped building with Xcode 26 on 8 Dec 2026, so that version is no longer checked.
 
@@ -154,8 +154,8 @@ CI stopped building with Xcode 26 on 8 Dec 2026, so that version is no longer ch
 
 TestFlight needs a paid Apple Developer Program membership. Builds installed from TestFlight last 90 days, rather than 7 from Xcode with a free account.
 
-1. In Xcode, Settings, Accounts, sign in with the Apple Account that holds the membership. Then pick that team (not "Personal Team") for `Homebase` and `HomebaseWidget`, and run `scripts/setup-mac.sh` again.
-2. In [App Store Connect](https://appstoreconnect.apple.com), Apps, add a new iOS app with the bundle id `com.thisnamespace.homebase`. The name must be unique on the App Store; the name on the home screen stays Inglenook.
+1. In Xcode, Settings, Accounts, sign in with the Apple Account that holds the membership. Then pick that team (not "Personal Team") for `Inglenook` and `InglenookWidget`, and run `scripts/setup-mac.sh` again.
+2. In [App Store Connect](https://appstoreconnect.apple.com), Apps, add a new iOS app with the bundle id `com.thisnamespace.inglenook`. The name must be unique on the App Store; the name on the home screen stays Inglenook.
 3. Run `scripts/testflight.sh`. It archives the app with a new build number and uploads it. `scripts/testflight.sh --no-upload` stops after signing, to check it.
 4. In App Store Connect, TestFlight, answer the export compliance question for the build, then add testers:
    - Internal testers are people in your App Store Connect team. They get builds straight away.
@@ -172,9 +172,9 @@ swift test
 
 ## Layout
 
-- `Sources/HomebaseCore`: every rule about access, the network, the brain, skills, memory, the vault, and the connector's MCP handler. No UI and no Apple-only frameworks, so it is tested on Linux and macOS.
-- `Sources/HomebaseSocket`: the local socket the Mac connector uses.
-- `Sources/homebase-mcp`: the helper Claude Desktop launches.
+- `Sources/InglenookCore`: every rule about access, the network, the brain, skills, memory, the vault, and the connector's MCP handler. No UI and no Apple-only frameworks, so it is tested on Linux and macOS.
+- `Sources/InglenookSocket`: the local socket the Mac connector uses.
+- `Sources/inglenook-mcp`: the helper Claude Desktop launches.
 - `Shared`: the SwiftUI app for iPhone, iPad and Mac. Face ID lock, the vault on disk, EventKit, the screens, the Siri shortcuts and the notification scheduler.
 - `Shared/Briefing`: the only app code the widget also gets. It reads the calendar, reminders and the outside-the-lock settings file; it can't reach the vault.
 - `Shared/Voice`: speech to text on the device for Ask, and reading answers aloud.

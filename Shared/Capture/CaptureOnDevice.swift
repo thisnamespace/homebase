@@ -1,5 +1,5 @@
 import Foundation
-import HomebaseCore
+import InglenookCore
 #if canImport(FoundationModels)
 import FoundationModels
 

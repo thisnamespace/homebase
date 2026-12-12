@@ -1,6 +1,6 @@
 import EventKit
 import Foundation
-import HomebaseCore
+import InglenookCore
 
 enum DeviceSourceError: LocalizedError {
     case notAllowed(String)
@@ -22,7 +22,7 @@ enum DeviceSourceError: LocalizedError {
     }
 }
 
-/// Calendars and reminders, read live from EventKit on the device. Nothing here is stored by Homebase.
+/// Calendars and reminders, read live from EventKit on the device. Nothing here is stored by Inglenook.
 @MainActor
 final class DeviceSources {
     let store = EKEventStore()
@@ -130,7 +130,7 @@ final class DeviceSources {
         return ("Added \(title) to \(event.calendar.title)", event.eventIdentifier)
     }
 
-    /// Undoes an event Homebase added a moment ago.
+    /// Undoes an event Inglenook added a moment ago.
     func removeEvent(id: String) throws {
         guard calendarAllowed else { throw DeviceSourceError.notAllowed("your calendars") }
         guard let event = store.event(withIdentifier: id) else { throw DeviceSourceError.notFound }
@@ -270,7 +270,7 @@ final class DeviceSources {
         } else {
             reminder.dueDateComponents = nil
         }
-        // A rule Homebase can't describe is kept unless the user picked a different one.
+        // A rule Inglenook can't describe is kept unless the user picked a different one.
         if draft.repeats != .other {
             reminder.recurrenceRules = Self.rule(for: draft.repeats).map { [$0] }
         }

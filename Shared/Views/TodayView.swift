@@ -1,4 +1,4 @@
-import HomebaseCore
+import InglenookCore
 import SwiftUI
 
 struct TodayView: View {
@@ -85,7 +85,7 @@ struct TodayView: View {
                 EventEditorView(seed: seed)
             }
             .sheet(isPresented: $capturing) { CaptureView() }
-            // "Read this in Homebase": Capture picks the item up. If Capture is off, it is dropped unread.
+            // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
                 guard pending else { return }
                 if model.captureOn {

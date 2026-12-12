@@ -1,6 +1,6 @@
 import EventKit
 import Foundation
-import HomebaseCore
+import InglenookCore
 
 /// Calendar and reminder clean-up through EventKit. Everything read here is copied to plain values,
 /// held by the Tidy screen while it is open, and never stored (rule 6). Deletes are only called after
@@ -141,7 +141,7 @@ extension DeviceSources {
         count > 0 ? ". Left \(count) alone: they repeat, are read only, have changed or are no longer there." : "."
     }
 
-    /// How to remove a subscribed calendar by hand, when iOS won't let Homebase.
+    /// How to remove a subscribed calendar by hand, when iOS won't let Inglenook.
     static var subscribedCalendarSteps: String {
         #if os(iOS)
         "To remove a subscribed calendar, open Settings, then Apps, Calendar, Calendar Accounts, Subscribed Calendars, choose it and tap Delete Account. If it isn't listed there, open the Calendar app, tap Calendars, tap the info button next to it, then Delete Calendar."

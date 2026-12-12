@@ -1,4 +1,4 @@
-import HomebaseCore
+import InglenookCore
 import SwiftUI
 
 /// Look photos up by a typed line: "screenshots last week", "dog", "photos from Saturday", "\"invoice\"".

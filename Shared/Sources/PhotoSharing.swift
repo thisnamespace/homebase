@@ -1,5 +1,5 @@
 import Foundation
-import HomebaseCore
+import InglenookCore
 import ImageIO
 import Photos
 import UniformTypeIdentifiers
@@ -32,7 +32,7 @@ extension PhotoLibrarySource {
 
     /// Where share copies live until the share sheet closes.
     nonisolated static var shareRoot: URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("HomebaseShare", isDirectory: true)
+        FileManager.default.temporaryDirectory.appendingPathComponent("InglenookShare", isDirectory: true)
     }
 
     /// Copies of these photos for the share sheet. With `removeLocation`, every copy is checked after it is

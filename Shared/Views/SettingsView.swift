@@ -1,4 +1,4 @@
-import HomebaseCore
+import InglenookCore
 import SwiftUI
 #if os(macOS)
 import AppKit
@@ -372,7 +372,7 @@ struct ConnectorView: View {
         return manifest.userSuppliedHost ? "Your own network only" : "Nothing. It stays on this device"
     }
 
-    /// The Shortcuts Homebase may open, by name. Data, never code (rule 5).
+    /// The Shortcuts Inglenook may open, by name. Data, never code (rule 5).
     private var shortcutList: some View {
         let names = model.vault.policy.allowedShortcuts
         return Section {
@@ -450,7 +450,7 @@ struct PeopleView: View {
     }
 }
 
-/// What may show outside Homebase's lock, and when the morning notification arrives.
+/// What may show outside Inglenook's lock, and when the morning notification arrives.
 struct BriefingSettingsView: View {
     @Environment(AppModel.self) private var model
 
@@ -606,13 +606,13 @@ struct LedgerView: View {
 }
 
 #if os(macOS)
-/// Steps for adding Homebase to Claude Desktop. The helper is built from the repository for now.
+/// Steps for adding Inglenook to Claude Desktop. The helper is built from the repository for now.
 struct ConnectorHelpView: View {
     static let config = """
     {
       "mcpServers": {
-        "homebase": {
-          "command": "/usr/local/bin/homebase-mcp"
+        "inglenook": {
+          "command": "/usr/local/bin/inglenook-mcp"
         }
       }
     }
@@ -622,7 +622,7 @@ struct ConnectorHelpView: View {
         Form {
             Section("1. Install the helper") {
                 Text("In a copy of the Inglenook repository, run:")
-                Text("swift build -c release --product homebase-mcp\nsudo cp .build/release/homebase-mcp /usr/local/bin/")
+                Text("swift build -c release --product inglenook-mcp\nsudo cp .build/release/inglenook-mcp /usr/local/bin/")
                     .font(.body.monospaced())
                     .textSelection(.enabled)
             }

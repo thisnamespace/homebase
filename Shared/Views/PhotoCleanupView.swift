@@ -1,4 +1,4 @@
-import HomebaseCore
+import InglenookCore
 import SwiftUI
 
 /// Old screenshots, burst extras, near-duplicates and blurry shots, found on the device. The person picks

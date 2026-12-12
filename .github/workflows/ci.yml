@@ -23,13 +23,13 @@ jobs:
       - run: swift test
       - name: Connector helper answers when Inglenook isn't running
         run: |
-          swift build --product homebase-mcp
+          swift build --product inglenook-mcp
           printf '%s\n' \
             '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' \
             '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
-            '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"homebase_upcoming","arguments":{}}}' \
-            | .build/debug/homebase-mcp --socket /tmp/no-homebase-here.sock | tee helper.out
-          grep -q '"name":"homebase"' helper.out
+            '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"inglenook_upcoming","arguments":{}}}' \
+            | .build/debug/inglenook-mcp --socket /tmp/no-inglenook-here.sock | tee helper.out
+          grep -q '"name":"inglenook"' helper.out
           grep -q "Inglenook isn't available" helper.out
           test "$(wc -l < helper.out)" -eq 2
 
@@ -71,7 +71,7 @@ jobs:
           print(newest['identifier'])
           ")"
           test -n "$RUNTIME"
-          IPHONE_ID="$(xcrun simctl create 'Homebase iPhone 17 Pro' 'iPhone 17 Pro' "$RUNTIME")"
+          IPHONE_ID="$(xcrun simctl create 'Inglenook iPhone 17 Pro' 'iPhone 17 Pro' "$RUNTIME")"
           IPAD_ID="$(xcrun simctl list devices available -j | python3 -c "
           import json, sys
           devices = json.load(sys.stdin)['devices'].get(sys.argv[1], [])
@@ -87,22 +87,22 @@ jobs:
       - name: Mac app builds (blocking)
         run: |
           set -o pipefail
-          xcodebuild build -project Homebase.xcodeproj -scheme HomebaseMac \
+          xcodebuild build -project Inglenook.xcodeproj -scheme InglenookMac \
             -destination "platform=macOS" CODE_SIGNING_ALLOWED=NO
       - name: iPhone build and tests (blocking)
         run: |
           set -o pipefail
-          xcodebuild test -project Homebase.xcodeproj -scheme Homebase \
+          xcodebuild test -project Inglenook.xcodeproj -scheme Inglenook \
             -destination "platform=iOS Simulator,id=$IPHONE_ID" \
-            -skip-testing:HomebaseUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit \
+            -skip-testing:InglenookUITests/AccessibilityAuditTests/testEveryTabPassesTheAudit \
             CODE_SIGNING_ALLOWED=NO
       - name: What the app logged (only when the iPhone tests fail)
         if: failure()
         run: |
           xcrun simctl spawn "$IPHONE_ID" log show --last 15m --style compact \
-            --predicate 'process == "Homebase"' | tail -200 || true
+            --predicate 'process == "Inglenook"' | tail -200 || true
           ls -la ~/Library/Logs/DiagnosticReports/ || true
-          for report in ~/Library/Logs/DiagnosticReports/Homebase*; do
+          for report in ~/Library/Logs/DiagnosticReports/Inglenook*; do
             [ -f "$report" ] && head -120 "$report"
           done || true
       # Blocking since issue #2: the only findings allowed are the ones iPadOS draws in its tab bar.
@@ -117,7 +117,7 @@ jobs:
           xcrun simctl shutdown "$IPHONE_ID" || true
           xcrun simctl boot "$IPAD_ID"
           xcrun simctl bootstatus "$IPAD_ID" -b
-          xcodebuild test -project Homebase.xcodeproj -scheme Homebase \
+          xcodebuild test -project Inglenook.xcodeproj -scheme Inglenook \
             -destination "platform=iOS Simulator,id=$IPAD_ID" \
-            -only-testing:HomebaseUITests/AccessibilityAuditTests \
+            -only-testing:InglenookUITests/AccessibilityAuditTests \
             CODE_SIGNING_ALLOWED=NO

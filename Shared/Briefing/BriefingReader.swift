@@ -1,9 +1,9 @@
 import EventKit
 import Foundation
-import HomebaseCore
+import InglenookCore
 
 // This folder is compiled into the app and the widget. Keep it to Foundation, EventKit and
-// HomebaseCore: no vault, no keys, no UI.
+// InglenookCore: no vault, no keys, no UI.
 
 /// Reads events live from the device's calendars.
 enum CalendarReader {
@@ -84,11 +84,11 @@ enum ReminderReader {
     }
 }
 
-/// The one small file Homebase keeps outside its encrypted vault, so the widget and Siri know
-/// what they may show while Homebase is locked. It never holds events, and it is deleted
+/// The one small file Inglenook keeps outside its encrypted vault, so the widget and Siri know
+/// what they may show while Inglenook is locked. It never holds events, and it is deleted
 /// whenever the briefing is off.
 enum LockScreenStore {
-    static let appGroup = "group.com.thisnamespace.homebase"
+    static let appGroup = "group.com.thisnamespace.inglenook"
 
     static var fileURL: URL {
         #if os(iOS)
@@ -97,7 +97,7 @@ enum LockScreenStore {
         }
         #endif
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return support.appendingPathComponent("Homebase", isDirectory: true).appendingPathComponent("lockscreen.json")
+        return support.appendingPathComponent("Inglenook", isDirectory: true).appendingPathComponent("lockscreen.json")
     }
 
     static func load() -> LockScreenSettings {
@@ -138,7 +138,7 @@ enum BriefingReader {
 
 extension BriefingReader {
     /// What's left to do, at the level the user allowed outside the lock. Nil when the briefing
-    /// is off, Reminders are off in Homebase, or iOS hasn't given access.
+    /// is off, Reminders are off in Inglenook, or iOS hasn't given access.
     static func leftToDo(settings: LockScreenSettings, now: Date = Date()) async -> Briefing? {
         guard settings.level != .off, settings.remindersReadable, ReminderReader.allowed else { return nil }
         let reminders = await ReminderReader.current(store: EKEventStore(), personTags: settings.personTags, now: now)

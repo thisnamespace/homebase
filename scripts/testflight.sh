@@ -7,7 +7,7 @@
 # Needs: a paid Apple Developer Program team set in Config/Local.xcconfig (run
 # scripts/setup-mac.sh after choosing the team in Xcode), that team's Apple Account signed in
 # under Xcode, Settings, Accounts, and an app in App Store Connect with the bundle id
-# com.thisnamespace.homebase. Xcode creates certificates and profiles as needed.
+# com.thisnamespace.inglenook. Xcode creates certificates and profiles as needed.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -31,9 +31,9 @@ xcodegen generate --quiet
 
 echo "Archiving build $BUILD"
 xcodebuild archive \
-  -project Homebase.xcodeproj -scheme Homebase -configuration Release \
+  -project Inglenook.xcodeproj -scheme Inglenook -configuration Release \
   -destination "generic/platform=iOS" \
-  -archivePath "$OUT/Homebase.xcarchive" \
+  -archivePath "$OUT/Inglenook.xcarchive" \
   -allowProvisioningUpdates \
   CURRENT_PROJECT_VERSION="$BUILD" \
   -quiet
@@ -58,7 +58,7 @@ PLIST
 
 echo "Exporting ($DESTINATION)"
 xcodebuild -exportArchive \
-  -archivePath "$OUT/Homebase.xcarchive" \
+  -archivePath "$OUT/Inglenook.xcarchive" \
   -exportOptionsPlist "$OUT/ExportOptions.plist" \
   -exportPath "$OUT/export" \
   -allowProvisioningUpdates \

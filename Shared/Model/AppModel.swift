@@ -1,8 +1,8 @@
 import Foundation
-import HomebaseCore
+import InglenookCore
 import Observation
 #if os(macOS)
-import HomebaseSocket
+import InglenookSocket
 #endif
 #if os(iOS)
 import WidgetKit
@@ -47,7 +47,7 @@ final class AppModel {
     }
 
     /// A draft waiting in iOS's own sheet after Confirm (roadmap 2.7). Held in memory only, and
-    /// dropped when the sheet closes or Homebase locks: never written to the vault (rule 6).
+    /// dropped when the sheet closes or Inglenook locks: never written to the vault (rule 6).
     struct Outbound: Identifiable {
         enum Kind {
             case message(OutgoingMessage)
@@ -108,7 +108,7 @@ final class AppModel {
 
     init() {
         #if DEBUG
-        isUITest = ProcessInfo.processInfo.arguments.contains("-HomebaseUITestMode")
+        isUITest = ProcessInfo.processInfo.arguments.contains("-InglenookUITestMode")
         if isUITest {
             // UI tests run in the simulator with no passcode: use a throwaway key and never touch disk.
             key = VaultCrypto.newKey()
@@ -121,7 +121,7 @@ final class AppModel {
 
     var clashes: [Clash] { ClashDetector.clashes(in: events) }
 
-    /// True when the user chose a briefing but iOS notifications are off for Homebase.
+    /// True when the user chose a briefing but iOS notifications are off for Inglenook.
     private(set) var notificationsDenied = false
 
     // MARK: Lock
@@ -146,7 +146,7 @@ final class AppModel {
     func lock() {
         guard !isUITest, state == .unlocked else { return }
         persist()
-        // An answer isn't read out once Homebase is locked.
+        // An answer isn't read out once Inglenook is locked.
         AnswerSpeaker.shared.stop()
         key = nil
         vault = .fresh
@@ -406,7 +406,7 @@ final class AppModel {
         if outside != LockScreenStore.load() { LockScreenStore.save(outside) }
     }
 
-    /// Takes in the nudges the background check scheduled while Homebase was locked, before the
+    /// Takes in the nudges the background check scheduled while Inglenook was locked, before the
     /// small file outside the vault is written again, so none is sent twice.
     private func absorbBackgroundNudges() {
         let merged = vault.nudgeHistory.absorbing(LockScreenStore.load().clashNudges)
@@ -571,7 +571,7 @@ final class AppModel {
     }
 
     /// Called once the share sheet says it shared. The Sent log gets where it went and the sources, no contents.
-    /// If Homebase locked while the share sheet was open, the line waits in memory until the next unlock.
+    /// If Inglenook locked while the share sheet was open, the line waits in memory until the next unlock.
     func recordHandover(_ handover: Handover, to destination: String) {
         let record = EgressRecord(host: destination, purpose: "Continue in Claude", sources: handover.sources,
                                   bytesSent: handover.text.utf8.count)
@@ -582,7 +582,7 @@ final class AppModel {
         update { $0.record(record) }
     }
 
-    /// Sent log lines for hand-overs and capture sends that finished while Homebase was locked. No contents.
+    /// Sent log lines for hand-overs and capture sends that finished while Inglenook was locked. No contents.
     @ObservationIgnored private var unloggedHandovers: [EgressRecord] = []
 
     private func logUnloggedHandovers() {
@@ -592,8 +592,8 @@ final class AppModel {
         update { vault in records.forEach { vault.record($0) } }
     }
 
-    /// Who a pasted change is about, checked against what Homebase has read. A pasted answer can say
-    /// anything, so a change to an event or reminder Homebase can't find is refused, and a Confirm
+    /// Who a pasted change is about, checked against what Inglenook has read. A pasted answer can say
+    /// anything, so a change to an event or reminder Inglenook can't find is refused, and a Confirm
     /// always shows the title. Photos are only cleared up from Clean up.
     private func pastedSummary(_ action: ProposedAction) -> Result<String, PastedRefusal> {
         switch action.tool {
@@ -741,7 +741,7 @@ final class AppModel {
     // MARK: Acting for you: Messages, Mail, invites and Shortcuts (roadmap 2.7)
 
     /// Fills in iOS's own sheet, or opens Mail or Shortcuts. Only reached after Confirm, since every
-    /// one of these always waits for a tap (rule 4). Homebase sends nothing itself.
+    /// one of these always waits for a tap (rule 4). Inglenook sends nothing itself.
     private func handOff(_ action: ProposedAction) async throws -> String {
         switch action.tool {
         case OutgoingMessage.tool:
@@ -775,7 +775,7 @@ final class AppModel {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             outboundFolder = folder
             let file = folder.appendingPathComponent(InviteFile.fileName(for: event))
-            let text = InviteFile.ics(for: event, uid: UUID().uuidString + "@homebase", now: Date())
+            let text = InviteFile.ics(for: event, uid: UUID().uuidString + "@inglenook", now: Date())
             #if os(iOS)
             try Data(text.utf8).write(to: file, options: [.atomic, .completeFileProtection])
             #else
@@ -874,7 +874,7 @@ final class AppModel {
     // MARK: Connector for AI apps on this Mac
 
     /// Today's data for an AI app, built fresh for each request and never written to disk.
-    /// Nil while Homebase is locked.
+    /// Nil while Inglenook is locked.
     func connectorSnapshot(days: Int) async -> ConnectorSnapshot? {
         guard state == .unlocked else { return nil }
         let policy = vault.policy
@@ -915,12 +915,12 @@ final class AppModel {
     #if os(macOS)
     @ObservationIgnored private var connectorServer: LineSocketServer?
 
-    /// Inside the app's sandbox folder. homebase-mcp looks here by default.
+    /// Inside the app's sandbox folder. inglenook-mcp looks here by default.
     static var connectorSocketPath: String { NSHomeDirectory() + "/hb.sock" }
 
     private(set) var connectorError: String?
 
-    /// Listens only while Homebase is unlocked and the user has switched the connector on.
+    /// Listens only while Inglenook is unlocked and the user has switched the connector on.
     func syncConnector() {
         let wanted = state == .unlocked && vault.localConnectorEnabled && !isUITest
         if wanted, connectorServer == nil {

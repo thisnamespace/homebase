@@ -1,5 +1,5 @@
 import CoreTransferable
-import HomebaseCore
+import InglenookCore
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -17,7 +17,7 @@ enum CaptureItem: Transferable {
     }
 }
 
-/// Paste, pick or drop a school letter, a screenshot or some text, and Homebase proposes the events
+/// Paste, pick or drop a school letter, a screenshot or some text, and Inglenook proposes the events
 /// and reminders in it. Plain code reads the dates, then Apple's model too when it's the chosen brain.
 /// A cloud brain reads it only after you tap Ask and see what goes. Nothing is kept: the text and the
 /// drafts go when the sheet closes, and only what you add is written, to Calendar and Reminders (rule 6).
@@ -94,7 +94,7 @@ struct CaptureView: View {
                 take(items)
                 return !items.isEmpty
             }
-            // From "Read this in Homebase", once unlocked.
+            // From "Read this in Inglenook", once unlocked.
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
                 guard pending, let handover = IntentInbox.shared.pendingCapture else { return }
                 IntentInbox.shared.pendingCapture = nil

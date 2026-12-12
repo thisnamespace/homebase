@@ -1,9 +1,9 @@
 import Foundation
-import HomebaseCore
+import InglenookCore
 import UserNotifications
 
 /// Schedules nudges as local notifications, as `BriefingScheduler` does for the morning
-/// briefing. No push server: `NudgeBuilder` works them out on the device while Homebase is
+/// briefing. No push server: `NudgeBuilder` works them out on the device while Inglenook is
 /// unlocked, and iOS holds them until the morning notification time.
 enum NudgeScheduler {
     static let prefix = "nudge-"

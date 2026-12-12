@@ -1,13 +1,13 @@
-import HomebaseCore
+import InglenookCore
 import SwiftUI
 import WidgetKit
 
-// The widget can't open Homebase's encrypted vault. It reads the calendar live, and shows only
+// The widget can't open Inglenook's encrypted vault. It reads the calendar live, and shows only
 // what the user allowed outside the lock in Settings, Briefing: nothing, counts, or details.
 //
 // The layout follows Apple's Calendar widget: the date and all-day events on the left, and on
 // the right the rest of today, or tomorrow once today is over. `WidgetBoardBuilder` in
-// HomebaseCore decides what goes where, so that part is tested without a device.
+// InglenookCore decides what goes where, so that part is tested without a device.
 
 struct BriefingEntry: TimelineEntry {
     let date: Date
@@ -391,7 +391,7 @@ struct BriefingWidgetView: View {
 
 struct BriefingWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "HomebaseBriefing", provider: BriefingProvider()) { entry in
+        StaticConfiguration(kind: "InglenookBriefing", provider: BriefingProvider()) { entry in
             BriefingWidgetView(entry: entry)
                 .containerBackground(.background, for: .widget)
         }
@@ -402,7 +402,7 @@ struct BriefingWidget: Widget {
 }
 
 @main
-struct HomebaseWidgetBundle: WidgetBundle {
+struct InglenookWidgetBundle: WidgetBundle {
     var body: some Widget {
         BriefingWidget()
     }
