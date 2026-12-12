@@ -9,6 +9,7 @@ struct TodayView: View {
     @State private var captureOff = false
     @State private var checkIn: CheckIn?
     @State private var now = Date()
+    @State private var roughDay: RoughDayProposal?
     /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
     @State private var confirmFeedback: ConfirmFeedback?
     /// The event waiting for its delete to be confirmed.
@@ -63,6 +64,16 @@ struct TodayView: View {
                         if toDoNow.count > maxToDo {
                             Text("\(toDoNow.count - maxToDo) more in To do")
                                 .contentTransition(.numericText())
+                        }
+                    }
+                }
+
+                if !model.roughDayProposal(now: now).isEmpty {
+                    Section {
+                        Button {
+                            roughDay = model.roughDayProposal()
+                        } label: {
+                            Label("Rough day? Move things to tomorrow", systemImage: "arrow.uturn.forward")
                         }
                     }
                 }
@@ -126,6 +137,7 @@ struct TodayView: View {
             }
             .sheet(isPresented: $capturing) { CaptureView() }
             .sheet(item: $checkIn) { item in CheckInSheet(checkIn: item) }
+            .sheet(item: $roughDay) { proposal in RoughDaySheet(proposal: proposal) }
             // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
                 guard pending else { return }
