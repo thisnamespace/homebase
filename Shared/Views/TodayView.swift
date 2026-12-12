@@ -7,6 +7,7 @@ struct TodayView: View {
     @State private var editor: EditorSeed?
     @State private var capturing = false
     @State private var captureOff = false
+    @State private var checkIn: CheckIn?
     /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
     @State private var confirmFeedback: ConfirmFeedback?
     /// The event waiting for its delete to be confirmed.
@@ -17,6 +18,8 @@ struct TodayView: View {
     var body: some View {
         NavigationStack {
             List {
+                CheckInSection(open: $checkIn)
+
                 if !model.pending.isEmpty {
                     Section {
                         ForEach(model.pending) { item in
@@ -109,6 +112,7 @@ struct TodayView: View {
                 EventEditorView(seed: seed)
             }
             .sheet(isPresented: $capturing) { CaptureView() }
+            .sheet(item: $checkIn) { item in CheckInSheet(checkIn: item) }
             // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
                 guard pending else { return }

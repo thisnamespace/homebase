@@ -94,6 +94,16 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    NavigationLink {
+                        CheckInsSettingsView()
+                    } label: {
+                        ValueRow("Check-ins", value: model.checkIns.isEmpty ? "None" : String(model.checkIns.count))
+                    }
+                } footer: {
+                    FooterText("Questions Inglenook asks on the days you choose, such as whether the bins are out.")
+                }
+
+                Section {
                     NavigationLink("People") { PeopleView() }
                     NavigationLink("Memory") { MemoryView() }
                     NavigationLink("Sent log") { LedgerView() }

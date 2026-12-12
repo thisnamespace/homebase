@@ -138,7 +138,7 @@ final class AppModel {
     private let oldKeychainKeys = APIKeyStore()
     let sources = DeviceSources()
     let photos = PhotoLibrarySource()
-    private let isUITest: Bool
+    let isUITest: Bool
 
     init() {
         #if DEBUG
@@ -527,6 +527,7 @@ final class AppModel {
         }
         await loadReminders()
         await syncBriefing()
+        await syncCheckIns()
         await runDueSkills()
     }
 

@@ -43,6 +43,9 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Takes where each photo was taken out of the copies Inglenook shares. On by default; the only thing
     /// about photos the vault keeps.
     public var removeLocationWhenSharing: Bool
+    /// Questions Inglenook asks on the days they apply, and what was answered. None by default.
+    public var checkIns: [CheckIn]
+    public var checkInLog: CheckInLog
     /// Brains off the device the user has agreed to send to, with what each was shown. Withdrawn
     /// in Settings, Brain. No text, no names.
     public private(set) var cloudConsents: [CloudConsent]
@@ -68,7 +71,9 @@ public struct Vault: Codable, Sendable, Equatable {
         voice: VoiceSettings = .automatic,
         nudges: NudgeSettings = .off,
         nudgeHistory: NudgeHistory = .empty,
-        removeLocationWhenSharing: Bool = true
+        removeLocationWhenSharing: Bool = true,
+        checkIns: [CheckIn] = [],
+        checkInLog: CheckInLog = .empty
     ) {
         self.version = Vault.currentVersion
         self.policy = policy
@@ -87,6 +92,8 @@ public struct Vault: Codable, Sendable, Equatable {
         self.nudges = nudges
         self.nudgeHistory = nudgeHistory
         self.removeLocationWhenSharing = removeLocationWhenSharing
+        self.checkIns = checkIns
+        self.checkInLog = checkInLog
         self.cloudConsents = []
         self.brainKeys = [:]
         self.sharedWithOthers = []
@@ -95,7 +102,7 @@ public struct Vault: Codable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
-        case removeLocationWhenSharing, voice, cloudConsents, brainKeys, sharedWithOthers
+        case removeLocationWhenSharing, voice, checkIns, checkInLog, cloudConsents, brainKeys, sharedWithOthers
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -118,6 +125,8 @@ public struct Vault: Codable, Sendable, Equatable {
         nudges = try c.decodeIfPresent(NudgeSettings.self, forKey: .nudges) ?? .off
         nudgeHistory = try c.decodeIfPresent(NudgeHistory.self, forKey: .nudgeHistory) ?? .empty
         removeLocationWhenSharing = try c.decodeIfPresent(Bool.self, forKey: .removeLocationWhenSharing) ?? true
+        checkIns = try c.decodeIfPresent([CheckIn].self, forKey: .checkIns) ?? []
+        checkInLog = try c.decodeIfPresent(CheckInLog.self, forKey: .checkInLog) ?? .empty
         // One record this build can't read (a brain or source from a newer one) is dropped, so it
         // asks again, rather than stopping the vault opening.
         cloudConsents = (try? c.decodeIfPresent([Lenient<CloudConsent>].self, forKey: .cloudConsents))?

@@ -44,4 +44,4 @@ The assistant answers to "Inglenook" and to "Nook", which Michael chose on 12 De
 
 ## Commits
 
-Conventional Commits with a capital subject, as in the other thisnamespace repositories. Agents work on branches and pull requests. Michael reviews; since 11 Dec 2026 he has asked for a pull request to be merged once every CI check is green.
+Conventional Commits with a capital subject, as in the other thisnamespace repositories. Agents work on branches and pull requests. Michael reviews and merges. Open the pull request and carry on with the next piece of work: don't wait for CI to merge it (12 Dec 2026).

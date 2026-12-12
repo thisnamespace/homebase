@@ -141,15 +141,25 @@ public struct CheckInToday: Codable, Sendable, Hashable {
     public var day: String
     /// Ask me later: nothing before this time.
     public var laterUntil: Date?
-    public var asks: Int
+    /// Asks already gone off, from chains since replaced.
+    public var asked: Int
+    /// When the asks now with iOS go off.
+    public var scheduled: [Date]
     public var putOffs: Int
 
-    public init(checkInID: String, day: String, laterUntil: Date? = nil, asks: Int = 0, putOffs: Int = 0) {
+    public init(checkInID: String, day: String, laterUntil: Date? = nil, asked: Int = 0, scheduled: [Date] = [],
+                putOffs: Int = 0) {
         self.checkInID = checkInID
         self.day = day
         self.laterUntil = laterUntil
-        self.asks = asks
+        self.asked = asked
+        self.scheduled = scheduled
         self.putOffs = putOffs
+    }
+
+    /// How many asks had gone off by `time`.
+    public func asks(by time: Date) -> Int {
+        asked + scheduled.filter { $0 <= time }.count
     }
 }
 
@@ -239,11 +249,13 @@ public struct CheckInLog: Codable, Sendable, Equatable {
         switch answer {
         case .done(let at):
             entries.append(CheckInEntry(checkInID: checkIn.id, day: day, outcome: .done, at: at,
-                                        asks: today.asks, putOffs: today.putOffs))
+                                        asks: today.asks(by: now), putOffs: today.putOffs))
         case .skip(let at):
             entries.append(CheckInEntry(checkInID: checkIn.id, day: day, outcome: .skipped, at: at,
-                                        asks: today.asks, putOffs: today.putOffs))
+                                        asks: today.asks(by: now), putOffs: today.putOffs))
         case .later(let until):
+            today.asked = today.asks(by: now)
+            today.scheduled = []
             today.laterUntil = until
             today.putOffs += 1
             open.append(today)
@@ -256,16 +268,20 @@ public struct CheckInLog: Codable, Sendable, Equatable {
         guard let entry = entry(checkIn.id, day: day) else { return }
         entries.removeAll { $0.checkInID == checkIn.id && $0.day == day }
         open.removeAll { $0.checkInID == checkIn.id && $0.day == day }
-        open.append(CheckInToday(checkInID: checkIn.id, day: day, asks: entry.asks, putOffs: entry.putOffs))
+        open.append(CheckInToday(checkInID: checkIn.id, day: day, asked: entry.asks, putOffs: entry.putOffs))
     }
 
-    /// Notes that the asks planned for today have been handed to iOS, for the history's count.
-    public mutating func noteAsks(_ count: Int, for checkIn: CheckIn, now: Date, calendar: Calendar) {
+    /// Notes when today's asks, just handed to iOS in place of any before, go off, so the history
+    /// can count those that did. Asks from the old chain that have gone off are kept in the count.
+    public mutating func noteAsks(_ fires: [Date], for checkIn: CheckIn, now: Date, calendar: Calendar) {
         let day = CheckInPlanner.stamp(now, calendar)
         guard entry(checkIn.id, day: day) == nil else { return }
         var today = openDay(checkIn.id, day: day) ?? CheckInToday(checkInID: checkIn.id, day: day)
+        let ahead = fires.filter { $0 > now && CheckInPlanner.stamp($0, calendar) == day }.sorted()
+        guard today.scheduled.filter({ $0 > now }) != ahead else { return }
         open.removeAll { $0.checkInID == checkIn.id && $0.day == day }
-        today.asks = max(today.asks, count)
+        today.asked = today.asks(by: now)
+        today.scheduled = ahead
         open.append(today)
     }
 
@@ -308,8 +324,9 @@ public struct CheckInLog: Codable, Sendable, Equatable {
                    entry(checkIn.id, day: CheckInPlanner.stamp(day, calendar)) == nil {
                     let stamp = CheckInPlanner.stamp(day, calendar)
                     let opened = openDay(checkIn.id, day: stamp)
+                    let last = checkIn.time(checkIn.lastAsk, on: day, calendar: calendar) ?? now
                     entries.append(CheckInEntry(checkInID: checkIn.id, day: stamp, outcome: .notMarked,
-                                                asks: opened?.asks ?? 0, putOffs: opened?.putOffs ?? 0))
+                                                asks: opened?.asks(by: last) ?? 0, putOffs: opened?.putOffs ?? 0))
                 }
                 guard let next = calendar.date(byAdding: .day, value: 1, to: day) else { break }
                 day = next
@@ -372,14 +389,25 @@ public enum CheckInPlanner {
         }
     }
 
-    /// Every check-in's asks for today, cut to the soonest `budget`, which the caller sets to what
-    /// is left of `systemLimit` after the briefing and nudges.
+    /// The most pending requests check-ins may use: iOS's limit, less the 7 mornings of the
+    /// briefing and the most nudges `NudgeBuilder` schedules, so together they never pass 64.
+    public static let budget = systemLimit - 7
+        - (NudgeBuilder.maxClashNudges + 1 + NudgeBuilder.maxBirthdayNudges)
+
+    /// Every check-in's asks for today and the next `days - 1` days, cut to the soonest `budget`.
+    /// Inglenook plans again at each unlock, so later days fill in as the nearer ones pass.
     public static func plan(checkIns: [CheckIn], now: Date, log: CheckInLog, level: BriefingLevel,
-                            titles: [String: String] = [:], budget: Int, calendar: Calendar) -> [CheckInAsk] {
-        let all = checkIns.flatMap { checkIn -> [CheckInAsk] in
-            var title: String?
-            if case .reminder(let id) = checkIn.subject { title = titles[id] }
-            return asks(for: checkIn, now: now, log: log, level: level, title: title, calendar: calendar)
+                            titles: [String: String] = [:], days: Int = 1, budget: Int = budget,
+                            calendar: Calendar) -> [CheckInAsk] {
+        let today = calendar.startOfDay(for: now)
+        let all = (0..<max(days, 1)).flatMap { offset -> [CheckInAsk] in
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today) else { return [] }
+            let from = offset == 0 ? now : day
+            return checkIns.flatMap { checkIn -> [CheckInAsk] in
+                var title: String?
+                if case .reminder(let id) = checkIn.subject { title = titles[id] }
+                return asks(for: checkIn, now: from, log: log, level: level, title: title, calendar: calendar)
+            }
         }
         return Array(all.sorted { ($0.fire, $0.key) < ($1.fire, $1.key) }.prefix(max(budget, 0)))
     }
@@ -450,6 +478,27 @@ public enum CheckInPlanner {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         let month = parts.month ?? 0, day = parts.day ?? 0
         return "\(parts.year ?? 0)-\(month < 10 ? "0" : "")\(month)-\(day < 10 ? "0" : "")\(day)"
+    }
+}
+
+/// The history as CSV, for the share sheet. Only what the user chose to export leaves, and only
+/// when they share it.
+public enum CheckInExport {
+    public static func csv(_ checkIn: CheckIn, title: String, log: CheckInLog, calendar: Calendar) -> String {
+        var lines = ["Check-in,Day,Outcome,Time,Asks,Put off,Added later"]
+        let name = "\"" + title.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        for entry in log.entries.filter({ $0.checkInID == checkIn.id }).sorted(by: { $0.day < $1.day }) {
+            let outcome: String
+            switch entry.outcome {
+            case .done: outcome = "Done"
+            case .skipped: outcome = "Skipped"
+            case .notMarked: outcome = "Not marked"
+            }
+            let time = entry.at.map { BriefingBuilder.time($0, calendar) } ?? ""
+            lines.append([name, entry.day, outcome, time, String(entry.asks), String(entry.putOffs),
+                          entry.addedLater ? "Yes" : "No"].joined(separator: ","))
+        }
+        return lines.joined(separator: "\n") + "\n"
     }
 }
 

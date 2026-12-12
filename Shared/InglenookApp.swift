@@ -6,6 +6,11 @@ struct InglenookApp: App {
     @State private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        // Before launch finishes, so a check-in button that launched Inglenook isn't missed.
+        NotificationResponder.shared.install()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
@@ -134,6 +139,7 @@ enum AppTab: Hashable, CaseIterable {
 }
 
 struct MainTabs: View {
+    @Environment(AppModel.self) private var model
     @State private var selection = AppTab.today
     @State private var findRequest = 0
 
@@ -169,6 +175,12 @@ struct MainTabs: View {
         // Siri handed over a chore: show To do, which opens the form.
         .onChange(of: IntentInbox.shared.pendingChore, initial: true) { _, chore in
             if chore != nil { selection = .toDo }
+        }
+        // A check-in's notification was tapped: show Today and record the button pressed.
+        .onChange(of: NotificationResponder.shared.pendingCheckIn, initial: true) { _, response in
+            guard response != nil else { return }
+            selection = .today
+            Task { await model.takeCheckInResponse() }
         }
         // "Read this in Inglenook" handed something over: show Today, which opens Capture.
         .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
