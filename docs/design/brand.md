@@ -34,7 +34,8 @@ Everything else is the platform's: backgrounds, navigation bars and their titles
 - Say what happens, and to what. "Nothing is added until you tap Add."
 - State privacy as fact, never as a boast. "Nothing. iOS syncs your calendars as it does today."
 - Address the reader as "you". The product is "Inglenook", never "I" or "we".
-- The AI is "the brain" in general and its real name once chosen: "Claude", "Apple's on-device model". It has no persona, no name and no human face. Its only presence is the speaking mark: the arch, with the ember moving as it talks.
+- The AI is "the brain" in general and its real name once chosen: "Claude", "Apple's on-device model". It has no persona and no human face. Its only presence is the speaking mark: the arch, with the ember moving as it talks.
+- The assistant answers to "Inglenook" and to "Nook", whichever voice is chosen. In text it is "Inglenook". The name never stands in for the brain's: the boundary badge still says which model answered.
 - Use the product's own words: clash (not conflict), chore, briefing, brain, source, skill, Board, To do, "Waiting for you", Confirm and Skip.
 - Write a path to a setting with commas: "Settings, Connections".
 - Use invented names in every example and screenshot: Sam, Ella. Never a real family's data.
