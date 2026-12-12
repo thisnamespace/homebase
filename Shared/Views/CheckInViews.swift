@@ -354,24 +354,22 @@ struct CheckInHistoryView: View {
                 }
             } header: {
                 SectionHeader("Last \(CheckInPatterns.recentDays) due days")
+            } footer: {
+                FooterText("The share button exports this history as a CSV file. It leaves Inglenook only if you share it.")
             }
-
-            Section {
+        }
+        .navigationTitle("History")
+        // In the toolbar, where iOS puts sharing. As a row at the foot of the list, the iPad audit
+        // found its text clipped at the sheet's edge, depending on where the list had scrolled.
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
                 ShareLink(item: CheckInExport.csv(checkIn, title: model.checkInTitle(checkIn), log: model.vault.checkInLog,
                                                   calendar: .current),
                           preview: SharePreview("Check-in history")) {
                     Label("Export as CSV", systemImage: "square.and.arrow.up")
-                        // Takes the row's whole width, so it wraps rather than clips at large text
-                        // sizes. On iPad it was drawn at its default width and clipped there.
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-            } footer: {
-                FooterText("Leaves Inglenook only if you share it.")
             }
         }
-        .navigationTitle("History")
         .sheet(item: Binding(get: { correcting.map(DayToCorrect.init) }, set: { correcting = $0?.entry })) { item in
             CheckInCorrection(checkIn: checkIn, entry: item.entry)
         }

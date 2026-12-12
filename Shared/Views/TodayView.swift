@@ -8,6 +8,8 @@ struct TodayView: View {
     @State private var capturing = false
     @State private var captureOff = false
     @State private var checkIn: CheckIn?
+    @State private var now = Date()
+    @State private var roughDay: RoughDayProposal?
     /// Set after each Confirm: success when it ran, a warning when it was refused or failed.
     @State private var confirmFeedback: ConfirmFeedback?
     /// The event waiting for its delete to be confirmed.
@@ -66,6 +68,16 @@ struct TodayView: View {
                     }
                 }
 
+                if !model.roughDayProposal(now: now).isEmpty {
+                    Section {
+                        Button {
+                            roughDay = model.roughDayProposal()
+                        } label: {
+                            Label("Rough day? Move things to tomorrow", systemImage: "arrow.uturn.forward")
+                        }
+                    }
+                }
+
                 if calendarOn {
                     ForEach(days, id: \.self) { day in
                         Section(day.formatted(.dateTime.weekday(.wide).day().month(.wide))) {
@@ -73,12 +85,16 @@ struct TodayView: View {
                             if list.isEmpty {
                                 Text("Nothing on")
                             }
-                            ForEach(list) { event in
-                                EventRow(event: event)
+                            let nowAt = DayTimeline.nowIndex(list, day: day, now: now, calendar: .current)
+                            ForEach(Array(list.enumerated()), id: \.element.id) { index, event in
+                                if index == nowAt { NowLine(now: now) }
+                                EventRow(event: event,
+                                         countdown: DayTimeline.countdown(event, now: now, calendar: .current))
                                     .modifier(EventActions(event: event, canChange: model.canChange(event),
                                                            onEdit: { editor = EditorSeed(editing: event) },
                                                            onDelete: { deleting = event }))
                             }
+                            if let nowAt, nowAt == list.count, !list.isEmpty { NowLine(now: now) }
                         }
                     }
                 } else {
@@ -91,6 +107,14 @@ struct TodayView: View {
                 }
             }
             .navigationTitle("Today")
+            // Moves the now line and the countdowns along while Today is on screen.
+            .task {
+                now = Date()
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(30))
+                    now = Date()
+                }
+            }
             .toolbar {
                 if model.captureOn {
                     Button {
@@ -113,6 +137,7 @@ struct TodayView: View {
             }
             .sheet(isPresented: $capturing) { CaptureView() }
             .sheet(item: $checkIn) { item in CheckInSheet(checkIn: item) }
+            .sheet(item: $roughDay) { proposal in RoughDaySheet(proposal: proposal) }
             // "Read this in Inglenook": Capture picks the item up. If Capture is off, it is dropped unread.
             .onChange(of: IntentInbox.shared.pendingCapture != nil, initial: true) { _, pending in
                 guard pending else { return }
@@ -195,6 +220,8 @@ struct EventRow: View {
     let event: FamilyEvent
     /// In Ask, where an answer can span the week, the day goes above the time.
     var showsDay = false
+    /// "In 25 minutes" or "On now", on Today's own day.
+    var countdown: String?
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -216,7 +243,26 @@ struct EventRow: View {
                 if let person = event.person {
                     Text(person).font(.footnote)
                 }
+                if let countdown {
+                    Text(countdown).font(.footnote.weight(.semibold))
+                }
             }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// The line for now in today's events, with the time.
+struct NowLine: View {
+    let now: Date
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("Now, \(now.formatted(date: .omitted, time: .shortened))")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.tint)
+            Capsule().fill(.tint).frame(height: 2)
+                .accessibilityHidden(true)
         }
         .accessibilityElement(children: .combine)
     }
