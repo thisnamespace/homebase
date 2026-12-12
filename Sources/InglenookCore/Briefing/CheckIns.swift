@@ -55,11 +55,14 @@ public struct CheckIn: Codable, Sendable, Hashable, Identifiable {
     public var isMedication: Bool
     /// The first day it applies. Days before it have no entry.
     public var created: Date
+    /// A routine's steps, shown one at a time: "Medication", "Breakfast", "Teeth". Nil for a single
+    /// question. Optional so check-ins saved before routines still load.
+    public var routine: [String]?
 
     public init(id: String = UUID().uuidString, subject: CheckInSubject, person: String? = nil,
                 weekdays: Set<Int> = Set(1...7), start: Int, lastAsk: Int, gap: Int = 20, maxTries: Int = 10,
                 keepAsking: Bool = false, steps: [CheckInStep] = [.banner], shrinkingGap: Bool = false,
-                isMedication: Bool = false, created: Date) {
+                isMedication: Bool = false, created: Date, routine: [String] = []) {
         self.id = id
         self.subject = subject
         self.person = person
@@ -74,7 +77,12 @@ public struct CheckIn: Codable, Sendable, Hashable, Identifiable {
         self.shrinkingGap = shrinkingGap
         self.isMedication = isMedication
         self.created = created
+        let cleaned = routine.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        self.routine = cleaned.isEmpty ? nil : cleaned
     }
+
+    /// The routine's steps, or none for a single question.
+    public var routineSteps: [String] { routine ?? [] }
 
     public func isDue(on day: Date, calendar: Calendar) -> Bool {
         calendar.startOfDay(for: day) >= calendar.startOfDay(for: created)
@@ -146,15 +154,18 @@ public struct CheckInToday: Codable, Sendable, Hashable {
     /// When the asks now with iOS go off.
     public var scheduled: [Date]
     public var putOffs: Int
+    /// How many of a routine's steps are done today. Nil until the first.
+    public var stepsDone: Int?
 
     public init(checkInID: String, day: String, laterUntil: Date? = nil, asked: Int = 0, scheduled: [Date] = [],
-                putOffs: Int = 0) {
+                putOffs: Int = 0, stepsDone: Int? = nil) {
         self.checkInID = checkInID
         self.day = day
         self.laterUntil = laterUntil
         self.asked = asked
         self.scheduled = scheduled
         self.putOffs = putOffs
+        self.stepsDone = stepsDone
     }
 
     /// How many asks had gone off by `time`.
@@ -262,13 +273,44 @@ public struct CheckInLog: Codable, Sendable, Equatable {
         }
     }
 
-    /// Undo on today's Done or Skip: back to waiting, keeping the count of asks so far.
+    /// Undo on today's Done or Skip: back to waiting, keeping the count of asks so far. A routine
+    /// goes back to its last step, not the first.
     public mutating func undo(_ checkIn: CheckIn, now: Date, calendar: Calendar) {
         let day = CheckInPlanner.stamp(now, calendar)
         guard let entry = entry(checkIn.id, day: day) else { return }
         entries.removeAll { $0.checkInID == checkIn.id && $0.day == day }
         open.removeAll { $0.checkInID == checkIn.id && $0.day == day }
-        open.append(CheckInToday(checkInID: checkIn.id, day: day, asked: entry.asks, putOffs: entry.putOffs))
+        let steps = checkIn.routineSteps.count
+        open.append(CheckInToday(checkInID: checkIn.id, day: day, asked: entry.asks, putOffs: entry.putOffs,
+                                 stepsDone: entry.outcome == .done && steps > 1 ? steps - 1 : nil))
+    }
+
+    // MARK: Routines
+
+    /// The step to show now, from 0, while a routine waits today. Nil for a single question or once answered.
+    public func currentStep(of checkIn: CheckIn, now: Date, calendar: Calendar) -> Int? {
+        guard !checkIn.routineSteps.isEmpty, case .waiting = state(of: checkIn, on: now, now: now, calendar: calendar) else {
+            return nil
+        }
+        let done = openDay(checkIn.id, day: CheckInPlanner.stamp(now, calendar))?.stepsDone ?? 0
+        return min(done, checkIn.routineSteps.count - 1)
+    }
+
+    /// Done on a check-in: for a routine, ticks the step showing and moves to the next; the last
+    /// step, or a check-in with no steps, records Done for the day. Returns true once the day is done.
+    @discardableResult
+    public mutating func completeStep(_ checkIn: CheckIn, at: Date, now: Date, calendar: Calendar) throws -> Bool {
+        let steps = checkIn.routineSteps.count
+        guard steps > 1, let current = currentStep(of: checkIn, now: now, calendar: calendar), current < steps - 1 else {
+            try answer(.done(at: at), for: checkIn, now: now, calendar: calendar)
+            return true
+        }
+        let day = CheckInPlanner.stamp(now, calendar)
+        var today = openDay(checkIn.id, day: day) ?? CheckInToday(checkInID: checkIn.id, day: day)
+        open.removeAll { $0.checkInID == checkIn.id && $0.day == day }
+        today.stepsDone = current + 1
+        open.append(today)
+        return false
     }
 
     /// Notes when today's asks, just handed to iOS in place of any before, go off, so the history
@@ -381,9 +423,10 @@ public enum CheckInPlanner {
               let last = checkIn.time(checkIn.lastAsk, on: now, calendar: calendar) else { return [] }
         let day = stamp(now, calendar)
         let times = schedule(checkIn, first: first, last: last, laterUntil: laterUntil)
+        let next = log.currentStep(of: checkIn, now: now, calendar: calendar)
         return times.enumerated().compactMap { index, slot in
             guard slot.fire > now, !log.pauses.contains(where: { $0.covers(slot.fire) }) else { return nil }
-            let words = wording(checkIn, step: slot.step, level: level, title: title)
+            let words = wording(checkIn, step: slot.step, level: level, title: title, routineStep: next)
             return CheckInAsk(key: key(checkIn.id, day: day, attempt: index), checkInID: checkIn.id, fire: slot.fire,
                               attempt: index, step: slot.step, title: words.title, body: words.body)
         }
@@ -442,13 +485,19 @@ public enum CheckInPlanner {
     /// At Titles, times and names: whose it is and the question. Below that: only that a check-in
     /// is waiting, with no question, title or name, as the briefing level allows on the lock screen.
     public static func wording(_ checkIn: CheckIn, step: CheckInStep, level: BriefingLevel,
-                               title: String? = nil) -> (title: String, body: String) {
+                               title: String? = nil, routineStep: Int? = nil) -> (title: String, body: String) {
         switch level {
         case .details:
-            let question: String
+            var question: String
             switch checkIn.subject {
             case .own(let text): question = BriefingBuilder.short(text)
             case .reminder: question = title.map { "Have you done \(BriefingBuilder.short($0))?" } ?? "A check-in is waiting."
+            }
+            // A routine says which step is next: "Morning: Breakfast, 2 of 3".
+            let steps = checkIn.routineSteps
+            if !steps.isEmpty {
+                let index = min(routineStep ?? 0, steps.count - 1)
+                question += ": \(BriefingBuilder.short(steps[index])), \(index + 1) of \(steps.count)"
             }
             if let person = checkIn.person.map(BriefingBuilder.short), !person.isEmpty {
                 return ("\(person), check-in", question)

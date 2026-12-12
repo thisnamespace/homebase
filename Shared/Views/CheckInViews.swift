@@ -42,6 +42,9 @@ struct CheckInRow: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.checkInTitle(checkIn)).foregroundStyle(Color.primary)
+                        if let step = model.checkInStepLine(checkIn) {
+                            Text("Now: \(step)").font(.footnote.weight(.semibold)).foregroundStyle(Color.primary)
+                        }
                         Text(CheckInText.status(state, checkIn: checkIn)).font(.footnote).foregroundStyle(Color.primary)
                     }
                     Spacer(minLength: 0)
@@ -53,9 +56,9 @@ struct CheckInRow: View {
             .accessibilityHint("Shows the answers and history")
 
             if case .waiting = state {
-                Button("Done") { Task { await model.answer(.done(at: Date()), for: checkIn) } }
+                Button("Done") { Task { await model.completeStep(checkIn) } }
                     .buttonStyle(.bordered)
-                    .accessibilityLabel("Done: \(model.checkInTitle(checkIn))")
+                    .accessibilityLabel("Done: \(model.checkInStepLine(checkIn) ?? model.checkInTitle(checkIn))")
             }
         }
     }
@@ -78,8 +81,27 @@ struct CheckInSheet: View {
                 }
                 switch state {
                 case .waiting:
+                    if let current = model.vault.checkInLog.currentStep(of: checkIn, now: Date(), calendar: .current) {
+                        Section {
+                            ForEach(Array(checkIn.routineSteps.enumerated()), id: \.offset) { index, step in
+                                Label(step, systemImage: index < current ? "checkmark.circle.fill"
+                                                         : index == current ? "circle.inset.filled" : "circle")
+                                    .accessibilityLabel(step + (index < current ? ", done" : index == current ? ", now" : ""))
+                            }
+                        } header: {
+                            SectionHeader("Steps")
+                        }
+                    }
                     Section {
-                        Button("Done") { answer(.done(at: Date())) }
+                        Button(model.checkInStepLine(checkIn).map { "Done: \($0)" } ?? "Done") {
+                            Task {
+                                if let problem = await model.completeStep(checkIn) {
+                                    self.problem = problem
+                                } else if case .done = model.checkInState(checkIn) {
+                                    dismiss()
+                                }
+                            }
+                        }
                     }
                     Section {
                         Button("In 10 minutes") { answer(.later(until: Date().addingTimeInterval(10 * 60))) }
@@ -194,6 +216,7 @@ struct CheckInEditor: View {
     @State private var gap: Int
     @State private var maxTries: Int
     @State private var isMedication: Bool
+    @State private var routine: [String]
     private let original: CheckIn
     private let isNew: Bool
 
@@ -214,6 +237,7 @@ struct CheckInEditor: View {
         _gap = State(initialValue: checkIn.gap)
         _maxTries = State(initialValue: checkIn.maxTries)
         _isMedication = State(initialValue: checkIn.isMedication)
+        _routine = State(initialValue: checkIn.routineSteps)
     }
 
     var body: some View {
@@ -253,6 +277,20 @@ struct CheckInEditor: View {
                     }
                 } footer: {
                     FooterText("After the last ask, an unanswered check-in is Not marked. Tomorrow starts clean.")
+                }
+
+                if case .own = original.subject {
+                    Section {
+                        ForEach(routine.indices, id: \.self) { index in
+                            TextField("Step \(index + 1)", text: $routine[index])
+                        }
+                        .onDelete { routine.remove(atOffsets: $0) }
+                        Button("Add a step") { routine.append("") }
+                    } header: {
+                        SectionHeader("Steps")
+                    } footer: {
+                        FooterText("Optional. A routine, such as Medication, Breakfast, Teeth, shows one step at a time and is done when the last one is.")
+                    }
                 }
 
                 Section {
@@ -300,7 +338,8 @@ struct CheckInEditor: View {
         let saved = CheckIn(id: checkIn.id, subject: checkIn.subject, person: person.isEmpty ? nil : person,
                             weekdays: weekdays, start: Self.minutes(start), lastAsk: Self.minutes(last), gap: gap,
                             maxTries: maxTries, keepAsking: keepAsking, steps: checkIn.steps,
-                            shrinkingGap: checkIn.shrinkingGap, isMedication: isMedication, created: checkIn.created)
+                            shrinkingGap: checkIn.shrinkingGap, isMedication: isMedication, created: checkIn.created,
+                            routine: routine)
         Task {
             await model.saveCheckIn(saved)
             dismiss()

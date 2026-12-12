@@ -70,6 +70,33 @@ extension AppModel {
         return nil
     }
 
+    /// Done on a check-in: a routine ticks the step showing and moves on; the last step, or a check-in
+    /// with no steps, records Done for the day. Returns a sentence if it couldn't be recorded.
+    @discardableResult
+    func completeStep(_ checkIn: CheckIn, at: Date = Date(), now: Date = Date()) async -> String? {
+        guard !checkIn.routineSteps.isEmpty else { return await answer(.done(at: at), for: checkIn, now: now) }
+        var log = vault.checkInLog
+        let finished: Bool
+        do {
+            finished = try log.completeStep(checkIn, at: at, now: now, calendar: .current)
+        } catch CheckInError.alreadyDone {
+            return "This was already marked done today."
+        } catch {
+            return "This check-in isn't due today."
+        }
+        update { $0.checkInLog = log }
+        if finished, !isUITest { CheckInScheduler.removeDelivered(checkIn, on: now) }
+        await syncCheckIns()
+        return nil
+    }
+
+    /// "Breakfast, 2 of 3" while a routine waits today.
+    func checkInStepLine(_ checkIn: CheckIn, now: Date = Date()) -> String? {
+        guard let index = vault.checkInLog.currentStep(of: checkIn, now: now, calendar: .current) else { return nil }
+        let steps = checkIn.routineSteps
+        return "\(steps[index]), \(index + 1) of \(steps.count)"
+    }
+
     func undoCheckIn(_ checkIn: CheckIn, now: Date = Date()) async {
         update { $0.checkInLog.undo(checkIn, now: now, calendar: .current) }
         await syncCheckIns()
@@ -98,7 +125,7 @@ extension AppModel {
               let checkIn = checkIns.first(where: { $0.id == response.checkInID }),
               response.day == CheckInPlanner.stamp(response.at, .current) else { return }
         switch action {
-        case .done: await answer(.done(at: response.at), for: checkIn, now: response.at)
+        case .done: await completeStep(checkIn, at: response.at, now: response.at)
         case .skip: await answer(.skip(at: response.at), for: checkIn, now: response.at)
         case .later: await answer(.later(until: response.at.addingTimeInterval(10 * 60)), for: checkIn, now: response.at)
         }
