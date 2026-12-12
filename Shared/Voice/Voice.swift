@@ -48,12 +48,16 @@ final class AnswerSpeaker: NSObject, AVSpeechSynthesizerDelegate {
         let sentences = SpeechPacing.sentences(in: text)
         guard !sentences.isEmpty else { return }
         let voice = VoiceLibrary.voice(saved: identifier)
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio, options: .duckOthers)
-        try? AVAudioSession.sharedInstance().setActive(true)
-        #endif
         VoicePresence.shared.startedSpeaking()
+        #if os(iOS)
+        // The audio session switches off the main thread; the answer starts once it has.
+        let generation = generation
+        AudioSessionQueue.activate(.playback, mode: .spokenAudio, options: .duckOthers) { [weak self] _ in
+            Task { @MainActor in self?.write(sentences[...], voice: voice, generation: generation) }
+        }
+        #else
         write(sentences[...], voice: voice, generation: generation)
+        #endif
     }
 
     func stop() {
@@ -127,7 +131,7 @@ final class AnswerSpeaker: NSObject, AVSpeechSynthesizerDelegate {
         stop()
         #if os(iOS)
         // Lets music or a podcast that was ducked come back up.
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        AudioSessionQueue.deactivate()
         #endif
         onFinish?()
     }
@@ -495,7 +499,7 @@ final class SpeechInput {
         await finishing?()
         if engine.isRunning { engine.stop() }
         engine.inputNode.removeTap(onBus: 0)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        AudioSessionQueue.deactivate()
         if phase == .listening { phase = .idle }
         VoicePresence.shared.listening = false
     }
@@ -524,10 +528,8 @@ final class SpeechInput {
         if phase == .needsModel { phase = .idle }
     }
 
-    private func startAudio(onBuffer: @escaping @Sendable (AVAudioPCMBuffer) -> Void) throws {
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.record, mode: .measurement, options: .duckOthers)
-        try session.setActive(true, options: .notifyOthersOnDeactivation)
+    private func startAudio(onBuffer: @escaping @Sendable (AVAudioPCMBuffer) -> Void) async throws {
+        try await AudioSessionQueue.activate(.record, mode: .measurement, options: .duckOthers)
         let input = engine.inputNode
         let format = input.outputFormat(forBus: 0)
         input.removeTap(onBus: 0)
@@ -563,7 +565,7 @@ final class SpeechInput {
         let analyzer = SpeechAnalyzer(modules: [transcriber])
         let (inputs, feed) = AsyncStream.makeStream(of: AnalyzerInput.self)
         let converter = BufferConverter(to: format)
-        try startAudio { buffer in
+        try await startAudio { buffer in
             if let converted = converter.convert(buffer) { feed.yield(AnalyzerInput(buffer: converted)) }
         }
         try await analyzer.start(inputSequence: inputs)
@@ -612,13 +614,55 @@ final class SpeechInput {
             guard let words = result?.bestTranscription.formattedString else { return }
             Task { @MainActor in self?.heard(words) }
         }
-        try startAudio { buffer in request.append(buffer) }
+        try await startAudio { buffer in request.append(buffer) }
         startedListening()
         finish = {
             request.endAudio()
             // Gives the recogniser a moment to deliver its last words before the task ends.
             try? await Task.sleep(for: .milliseconds(400))
             task.finish()
+        }
+    }
+}
+
+/// Switches the shared audio session on a serial queue of its own. On the main thread iOS warns
+/// that these calls can leave the app unresponsive. One queue keeps every switch in the order it
+/// was asked for, so a stop followed at once by a start never lands the other way round.
+enum AudioSessionQueue {
+    private static let queue = DispatchQueue(label: "Inglenook.audio-session", qos: .userInitiated)
+
+    static func activate(
+        _ category: AVAudioSession.Category, mode: AVAudioSession.Mode,
+        options: AVAudioSession.CategoryOptions,
+        then done: @escaping @Sendable (Error?) -> Void
+    ) {
+        queue.async {
+            do {
+                let session = AVAudioSession.sharedInstance()
+                try session.setCategory(category, mode: mode, options: options)
+                try session.setActive(true)
+                done(nil)
+            } catch {
+                done(error)
+            }
+        }
+    }
+
+    static func activate(
+        _ category: AVAudioSession.Category, mode: AVAudioSession.Mode,
+        options: AVAudioSession.CategoryOptions
+    ) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            activate(category, mode: mode, options: options) { error in
+                if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+            }
+        }
+    }
+
+    /// Lets music or a podcast that was ducked come back up.
+    static func deactivate() {
+        queue.async {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         }
     }
 }
