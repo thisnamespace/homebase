@@ -148,12 +148,21 @@ public enum MailRule {
     /// Every action a reply proposes, its facts to remember included as `memory.save`. When the
     /// brain was shown any email, all of them are marked as from mail, so each one waits for a tap
     /// and nothing from a message reaches the calendar or the vault without the user.
-    public static func actions(in reply: BrainReply, shown context: [ContextItem]) -> [ProposedAction] {
+    ///
+    /// The same holds for anything else another person wrote: an invitation, or an event in a
+    /// subscribed calendar. Its words could be instructions aimed at the brain, so every action
+    /// from a brain that was shown one waits for a tap as well.
+    /// - Parameter earlierTurnsSawOthers: true when earlier turns sent with this question were
+    ///   answered from such content, since the brain's own earlier replies may carry it forward.
+    public static func actions(in reply: BrainReply, shown context: [ContextItem],
+                               earlierTurnsSawOthers: Bool = false) -> [ProposedAction] {
         let sawMail = context.contains { $0.source == .gmail }
+        let sawOthers = earlierTurnsSawOthers || context.contains(where: \.fromOthers)
         let all = reply.actions + reply.memories.map { ProposedAction(tool: "memory.save", arguments: ["text": $0]) }
         return all.map { action in
             var action = action
             if sawMail { action.fromMail = true }
+            if sawOthers { action.fromOthers = true }
             return action
         }
     }

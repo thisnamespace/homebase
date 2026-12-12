@@ -2,6 +2,7 @@ import Foundation
 import InglenookCore
 import Observation
 #if os(macOS)
+import AppKit
 import InglenookSocket
 #endif
 #if os(iOS)
@@ -133,7 +134,8 @@ final class AppModel {
     private var key: Data?
     private let store = VaultStore()
     private let keyVault = KeyVault()
-    let apiKeys = APIKeyStore()
+    /// Where keys were kept before they moved into the vault. Read once on unlock, then emptied.
+    private let oldKeychainKeys = APIKeyStore()
     let sources = DeviceSources()
     let photos = PhotoLibrarySource()
     let isUITest: Bool
@@ -148,6 +150,11 @@ final class AppModel {
         }
         #else
         isUITest = false
+        #endif
+        #if os(macOS)
+        // A Mac's app doesn't go to the background when the lid shuts or the screen locks, so
+        // watch for those: the vault and the connector close with the Mac.
+        Task { [weak self] in await MacLock.watch { self?.lock() } }
         #endif
     }
 
@@ -166,6 +173,7 @@ final class AppModel {
             vault = try store.load(key: key)
             self.key = key
             state = .unlocked
+            moveKeysIntoVault()
             logUnloggedHandovers()
             syncConnector()
             await refresh()
@@ -202,6 +210,35 @@ final class AppModel {
         syncConnector()
     }
 
+    // MARK: Brain keys
+
+    /// The key for a brain on your own account. In the vault, so only readable while unlocked.
+    func brainKey(for kind: BrainKind) -> String? { vault.brainKey(for: kind) }
+
+    func setBrainKey(_ key: String?, for kind: BrainKind) {
+        update { $0.setBrainKey(key, for: kind) }
+    }
+
+    /// Keys used to sit in the Keychain, readable whenever the device was unlocked. Each is
+    /// moved into the vault on the first unlock after the update, and deleted from the Keychain
+    /// only once the vault holding it is saved.
+    private func moveKeysIntoVault() {
+        guard let key, !isUITest else { return }
+        var moved = false
+        for kind in BrainKind.allCases where kind.needsAPIKey {
+            guard let old = oldKeychainKeys.key(for: kind.rawValue) else { continue }
+            if vault.brainKey(for: kind) == nil { vault.setBrainKey(old, for: kind) }
+            moved = true
+        }
+        guard moved else { return }
+        do {
+            try store.save(vault, key: key)
+            oldKeychainKeys.deleteAll()
+        } catch {
+            // Left in the Keychain; the next unlock tries again.
+        }
+    }
+
     private func persist() {
         guard let key, !isUITest else { return }
         do {
@@ -225,10 +262,17 @@ final class AppModel {
 
     func eraseEverything() {
         try? store.erase()
-        apiKeys.deleteAll()
+        oldKeychainKeys.deleteAll()
         vault = .fresh
         events = []
         reminders = []
+        // Nothing from before the erase is left in memory either.
+        pending = []
+        outbound = nil
+        finishOutbound()
+        undone = []
+        unloggedHandovers = []
+        newConversation()
         persist()
         Task { await syncBriefing() }
     }
@@ -339,7 +383,7 @@ final class AppModel {
             record = EgressRecord(host: BrainKind.privateCloudDestination, purpose: "Capture", sources: share.sources,
                                   bytesSent: (system + user).utf8.count)
         } else {
-            let request = try CaptureBrain.request(share, settings: settings, apiKey: apiKeys.key(for: settings.kind.rawValue),
+            let request = try CaptureBrain.request(share, settings: settings, apiKey: vault.brainKey(for: settings.kind),
                                                    now: now, timeZone: .current)
             try checkConsentStillCovers()
             let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
@@ -496,10 +540,15 @@ final class AppModel {
     private func context() async -> [ContextItem] {
         var items: [ContextItem] = []
         if vault.policy.grant(for: .calendar).access >= .read {
-            items += events.map { $0.contextItem() }
+            // A calendar the user marked as shared outside the family holds other people's words.
+            items += events.map { event in
+                var event = event
+                if vault.sharedWithOthers.contains(event.calendarID) { event.fromOthers = true }
+                return event.contextItem()
+            }
         }
         if vault.policy.grant(for: .reminders).access >= .read {
-            items += await sources.openReminders(personTags: vault.personTags)
+            items += await sources.openReminders(personTags: vault.personTags, sharedWithOthers: vault.sharedWithOthers)
         }
         if vault.policy.grant(for: .memory).access >= .read {
             items += vault.memory.map(\.contextItem)
@@ -511,15 +560,22 @@ final class AppModel {
 
     /// One turn of the conversation in Ask: the earlier turns go with the question, if the brain
     /// and access haven't changed since they were said.
-    /// - Parameter spoken: you said it rather than typed it, so the answer is read out whatever the switch says.
-    func say(_ question: String, spoken: Bool = false) async {
+    /// - Parameters:
+    ///   - spoken: you said it rather than typed it, so the answer is read out whatever the switch says.
+    ///   - handedOver: the words came from Siri or a Shortcut, not from typing or speaking in Ask.
+    ///     A Shortcut can pass any text, so every change that turn proposes waits for a tap,
+    ///     whatever the approval choices say (rules 4 and 10).
+    func say(_ question: String, spoken: Bool = false, handedOver: Bool = false) async {
         let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         let exchange = Exchange(question: text)
         exchanges.append(exchange)
         let brain = vault.brain.kind, policy = vault.policy
+        // The rest of this conversation waits too: the brain's reply to it goes back as history.
+        if handedOver { threadSawOthers = true }
         do {
-            let result = try await ask(text, history: conversation.history(brain: brain, policy: policy), consentFrom: .ask)
+            let result = try await ask(text, history: conversation.history(brain: brain, policy: policy),
+                                       consentFrom: .ask, mustConfirm: handedOver)
             // Locked or started afresh while waiting: the thread is gone, so the answer is dropped too.
             guard state == .unlocked, let index = exchanges.firstIndex(where: { $0.id == exchange.id }) else { return }
             exchanges[index].result = result
@@ -535,18 +591,25 @@ final class AppModel {
 
     /// True when the brain is Claude, ChatGPT or Gemini and its key is saved.
     var hasBrainOnYourKey: Bool {
-        vault.brain.kind.usesYourKey && apiKeys.key(for: vault.brain.kind.rawValue) != nil
+        vault.brain.kind.usesYourKey && vault.brainKey(for: vault.brain.kind) != nil
     }
 
     func newConversation() {
         conversation.clear()
         exchanges = []
+        threadSawOthers = false
     }
+
+    /// True once a turn of this conversation was answered from something another person wrote,
+    /// such as an invitation. The brain's own replies go back to it as history, so later turns
+    /// are treated the same way until the conversation starts afresh.
+    @ObservationIgnored private var threadSawOthers = false
 
     /// - Parameter consentFrom: the screen that may show the consent sheet. Nil for a skill,
     ///   which then fails until you've agreed from Ask.
+    /// - Parameter mustConfirm: every action this turn proposes waits for a tap.
     func ask(_ question: String, fromSkill skill: Skill? = nil, history: [ConversationTurn] = [],
-             consentFrom origin: ConsentOrigin? = nil) async throws -> AskResult {
+             consentFrom origin: ConsentOrigin? = nil, mustConfirm: Bool = false) async throws -> AskResult {
         try await requireConsent(from: origin)
         let all = await context()
         var visible = ContextGate.filter(all, policy: vault.policy, brain: vault.brain.kind)
@@ -579,7 +642,7 @@ final class AppModel {
             result.sentTo = BrainKind.privateCloudDestination
         } else {
             let request = try BrainRequest.make(
-                settings: vault.brain, apiKey: apiKeys.key(for: vault.brain.kind.rawValue), system: system, user: user,
+                settings: vault.brain, apiKey: vault.brainKey(for: vault.brain.kind), system: system, user: user,
                 history: history)
             try checkConsentStillCovers()
             let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
@@ -594,9 +657,17 @@ final class AppModel {
         result.reply = reply.reply
         result.mentions = reply.mentioned(in: visible)
 
+        // Anything from a brain that was shown an email or another person's words waits for a tap.
+        if skill == nil {
+            if history.isEmpty && !mustConfirm { threadSawOthers = false }
+            if visible.contains(where: \.fromOthers) { threadSawOthers = true }
+        }
+        // Only the arguments each action declares: a brain is told those and no others.
+        let tagged = MailRule.actions(in: reply, shown: visible,
+                                      earlierTurnsSawOthers: mustConfirm || (skill == nil && threadSawOthers))
+            .map(\.keepingDeclaredArguments)
         let reminderTitles = visible.filter { $0.source == .reminders }.map(\.title)
-        var actions = RepeatedProposals.dropping(reply.actions, events: events, reminderTitles: reminderTitles, calendar: .current)
-            + reply.memories.map { ProposedAction(tool: "memory.save", arguments: ["text": $0]) }
+        var actions = RepeatedProposals.dropping(tagged, events: events, reminderTitles: reminderTitles, calendar: .current)
         if let skill {
             // A skill may only use the actions it was approved with, and its writes always wait for you.
             actions = actions.filter { skill.draft.tools.contains($0.tool) }
@@ -616,10 +687,15 @@ final class AppModel {
                     result.refused.append(error.localizedDescription)
                 }
             case .run, .needsConfirmation:
-                let waiting = PendingAction(action: action, summary: sentence(for: action),
-                                            from: skill.map { "Skill: " + $0.draft.name }, proposer: proposer)
-                pending.append(waiting)
-                result.proposed.append(waiting.id)
+                switch summary(for: action, askedBy: skill == nil ? "The brain" : "The skill") {
+                case .success(let summary):
+                    let waiting = PendingAction(action: action, summary: summary,
+                                                from: skill.map { "Skill: " + $0.draft.name }, proposer: proposer)
+                    pending.append(waiting)
+                    result.proposed.append(waiting.id)
+                case .failure(let refusal):
+                    result.refused.append(refusal.reason)
+                }
             case .denied(let reason):
                 result.refused.append(reason)
             }
@@ -705,22 +781,54 @@ final class AppModel {
     /// always shows the title. Photos are only cleared up from Clean up.
     private func pastedSummary(_ action: ProposedAction) -> Result<String, PastedRefusal> {
         switch action.tool {
-        case "calendar.delete":
-            guard let event = events.first(where: { $0.id == action.arguments["eventID"] }) else {
-                return .failure(PastedRefusal("Claude's answer named an event Inglenook can't find"))
-            }
-            return .success("Delete event: \(event.title)")
-        case "reminders.complete":
-            guard let reminder = reminders.first(where: { $0.id == action.arguments["reminderID"] }) else {
-                return .failure(PastedRefusal("Claude's answer named a reminder Inglenook can't find"))
-            }
-            return .success("Tick off reminder: \(reminder.title)")
         case "photos.delete", "photos.find":
             return .failure(PastedRefusal("Photos can't be changed from a pasted answer. Use Settings, Photos, Clean up"))
         default:
-            return .success(Self.describe(action))
+            return summary(for: action, askedBy: "Claude's answer")
         }
     }
+
+    /// The words on a card under "Waiting for you". A change to something that already exists
+    /// names it, read live: the Confirm tap is what rule 4 rests on, and "Delete an event" says
+    /// nothing about which. A proposal naming something Inglenook can't find is refused, whoever
+    /// made it: a brain, a skill, a pasted answer or an AI app on the Mac.
+    private func summary(for action: ProposedAction, askedBy who: String) -> Result<String, PastedRefusal> {
+        let a = action.arguments
+        func named(_ verb: String, _ ids: [String], _ one: String, _ many: String,
+                   _ title: (String) -> String?) -> Result<String, PastedRefusal> {
+            let titles = ids.compactMap(title)
+            guard !ids.isEmpty, titles.count == ids.count else {
+                return .failure(PastedRefusal("\(who) named \(ids.count == 1 ? "\(Self.article(one)) \(one)" : many) Inglenook can't find"))
+            }
+            return .success(ProposalSentence.naming(verb, titles, singular: one, plural: many))
+        }
+        switch action.tool {
+        case "calendar.delete":
+            return named("Delete", [a["eventID"] ?? ""], "event", "events") { id in
+                self.events.first { $0.id == id }?.title ?? self.sources.eventTitle(id: id)
+            }
+        case "reminders.complete":
+            return named("Tick off", [a["reminderID"] ?? ""], "reminder", "reminders") { id in
+                self.reminders.first { $0.id == id }?.title ?? self.sources.reminderTitle(id: id)
+            }
+        case "calendar.deleteMany":
+            return named("Delete", TidyRules.ids(a["eventIDs"]), "event", "events") { self.sources.eventTitle(id: $0) }
+        case "reminders.deleteMany":
+            return named("Delete", TidyRules.ids(a["reminderIDs"]), "reminder", "reminders") { self.sources.reminderTitle(id: $0) }
+        case "calendar.deleteCalendars":
+            return named("Delete", TidyRules.ids(a["calendarIDs"]), "calendar", "calendars") {
+                self.sources.collectionTitle(id: $0, list: false)
+            }
+        case "reminders.deleteLists":
+            return named("Delete", TidyRules.ids(a["listIDs"]), "list", "lists") {
+                self.sources.collectionTitle(id: $0, list: true)
+            }
+        default:
+            return .success(sentence(for: action))
+        }
+    }
+
+    private static func article(_ noun: String) -> String { noun.hasPrefix("e") ? "an" : "a" }
 
     struct PastedRefusal: Error {
         let reason: String
@@ -734,7 +842,7 @@ final class AppModel {
         let answer = PastedAnswer.parse(text)
         guard !answer.reply.isEmpty || !answer.actions.isEmpty else { return }
         var result = AskResult(reply: answer.reply)
-        for action in answer.actions {
+        for action in answer.actions.map(\.keepingDeclaredArguments) {
             if case .denied(let reason) = ActionValidator.decide(action, policy: vault.policy, from: .pastedAnswer) {
                 result.refused.append(reason)
                 continue
@@ -829,6 +937,13 @@ final class AppModel {
         case "memory.save":
             let text = action.arguments["text"]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             guard !text.isEmpty else { throw DeviceSourceError.badArgument("fact") }
+            // A fact is a sentence. A brain can't fill the vault, or tuck a page of text into every later question.
+            guard text.count <= MemoryItem.maxBrainTextLength else {
+                throw DeviceSourceError.invalid("That's too long to remember as one fact. Keep it to a sentence or two.")
+            }
+            guard vault.memory.filter({ $0.origin == .brain }).count < MemoryItem.maxBrainItems else {
+                throw DeviceSourceError.invalid("Memory is full. Delete some facts in Settings, Memory, first.")
+            }
             let item = MemoryItem(text: text, origin: .brain)
             update { $0.memory.append(item) }
             message = "Remembered: \(text)"
@@ -930,9 +1045,9 @@ final class AppModel {
         let a = action.arguments
         switch action.tool {
         case "calendar.create":
-            return "Add event: \(a["title"] ?? "?") at \(a["start"] ?? "?")" + (a["person"].map { " for \($0)" } ?? "")
+            return "Add event: \(clean(a["title"])) at \(clean(a["start"]))" + (a["person"].map { " for \(clean($0))" } ?? "")
         case "calendar.delete": return "Delete an event"
-        case "reminders.create": return "Add reminder: \(a["title"] ?? "?")"
+        case "reminders.create": return "Add reminder: \(clean(a["title"]))"
         case "reminders.complete": return "Tick off a reminder"
         case "memory.save": return "Remember: \(a["text"] ?? "?")"
         case "photos.find": return "Find photos: \(a["query"] ?? "?")"
@@ -943,6 +1058,12 @@ final class AppModel {
         case "reminders.deleteLists": return "Delete " + TidyRules.count(TidyRules.ids(a["listIDs"]).count, "list", "lists")
         default: return action.tool
         }
+    }
+
+    /// A value a brain or an AI app wrote, on one line and cut short, so it can't pass itself
+    /// off as more of the card.
+    private static func clean(_ value: String?) -> String {
+        value.map(ProposalSentence.clean) ?? "?"
     }
 
     static func photoIDs(_ arguments: [String: String]) -> [String] {
@@ -1008,9 +1129,22 @@ final class AppModel {
 
     /// An AI app's proposal always waits for you, whatever the approval choices say (rule 8).
     func queueFromConnector(_ action: ProposedAction) -> String {
-        pending.append(PendingAction(action: action, summary: sentence(for: action), from: "An AI app on this Mac", proposer: .macApp))
-        return "Queued in Inglenook. The family will see it under Waiting for you and can confirm or skip it."
+        let action = action.keepingDeclaredArguments
+        // An AI app can't bury "Waiting for you" under proposals.
+        guard pending.filter({ $0.proposer == .macApp }).count < Self.maxWaitingFromConnector else {
+            return "Not queued: too many changes from AI apps are already waiting in Inglenook. Ask the family to confirm or skip them first."
+        }
+        switch summary(for: action, askedBy: "The AI app") {
+        case .success(let summary):
+            pending.append(PendingAction(action: action, summary: summary, from: "An AI app on this Mac", proposer: .macApp))
+            return "Queued in Inglenook. The family will see it under Waiting for you and can confirm or skip it."
+        case .failure(let refusal):
+            return "Not queued: \(refusal.reason)."
+        }
     }
+
+    /// The most proposals from AI apps on the Mac that may wait at once.
+    static let maxWaitingFromConnector = 20
 
     func recordConnector(tool: String, sources: [ConnectorID]) {
         guard !sources.isEmpty else { return }
@@ -1060,6 +1194,30 @@ final class AppModel {
 }
 
 #if os(macOS)
+/// Locks Inglenook when the Mac sleeps, its screen sleeps or locks, or another user switches in.
+enum MacLock {
+    @MainActor
+    static func watch(_ lock: @escaping @MainActor () -> Void) async {
+        let workspace = NSWorkspace.shared.notificationCenter
+        let names = [NSWorkspace.willSleepNotification, NSWorkspace.screensDidSleepNotification,
+                     NSWorkspace.sessionDidResignActiveNotification]
+        await withTaskGroup(of: Void.self) { group in
+            for name in names {
+                group.addTask {
+                    for await _ in workspace.notifications(named: name).map({ _ in () }) { await lock() }
+                }
+            }
+            // The lock screen itself, which the workspace doesn't report.
+            group.addTask {
+                let locked = Notification.Name("com.apple.screenIsLocked")
+                for await _ in DistributedNotificationCenter.default().notifications(named: locked).map({ _ in () }) {
+                    await lock()
+                }
+            }
+        }
+    }
+}
+
 /// Connects the MCP handler to the app. AppModel is main-actor isolated, so each call hops there.
 struct AppConnectorSource: ConnectorSource {
     let model: AppModel

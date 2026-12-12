@@ -160,6 +160,14 @@ enum PrivateCloudBrain {
     #endif
 }
 
+/// Refuses every HTTP redirect, so a request only ever reaches the host `NetworkGuard` checked.
+private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                    newRequest request: URLRequest) async -> URLRequest? {
+        nil
+    }
+}
+
 /// Every network request in the app goes through here, and here only.
 enum GuardedHTTP {
     struct Result {
@@ -174,7 +182,10 @@ enum GuardedHTTP {
         // Ephemeral: no cookies, cache or credentials written to disk.
         let session = URLSession(configuration: .ephemeral)
         defer { session.finishTasksAndInvalidate() }
-        let (data, response) = try await session.data(for: request)
+        // The guard checked this host only, so a redirect is never followed: it would send the
+        // body, and a key in a header, to a host nobody switched on. The 3xx reply comes back
+        // as it is and is reported below like any other failure.
+        let (data, response) = try await session.data(for: request, delegate: NoRedirects())
         if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
             let message = String(data: data.prefix(300), encoding: .utf8) ?? ""
             throw BrainError.provider(status: http.statusCode, message: message)

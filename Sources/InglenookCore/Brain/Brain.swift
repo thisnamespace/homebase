@@ -148,7 +148,7 @@ public enum BrainRequest {
 
         case .ollama:
             guard let host = HostName.host(of: settings.ollamaHost),
-                  let url = URL(string: "http://\(HostName.hostAndPort(of: settings.ollamaHost) ?? host)/api/chat") else {
+                  let url = URL(string: "\(HostName.scheme(of: settings.ollamaHost))://\(HostName.hostAndPort(of: settings.ollamaHost) ?? host)/api/chat") else {
                 throw BrainError.badHost
             }
             request = URLRequest(url: url)
@@ -198,6 +198,11 @@ public enum BrainRequest {
 
 /// Small helpers for user-typed hosts such as "192.168.1.20:11434" or "http://homeassistant.local:8123".
 public enum HostName {
+    /// "https" when the user typed it, otherwise "http", which iOS allows on the home network only.
+    public static func scheme(of input: String) -> String {
+        input.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("https://") ? "https" : "http"
+    }
+
     public static func hostAndPort(of input: String) -> String? {
         var value = input.trimmingCharacters(in: .whitespacesAndNewlines)
         if value.isEmpty { return nil }

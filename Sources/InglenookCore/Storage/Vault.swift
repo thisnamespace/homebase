@@ -49,6 +49,13 @@ public struct Vault: Codable, Sendable, Equatable {
     /// Brains off the device the user has agreed to send to, with what each was shown. Withdrawn
     /// in Settings, Brain. No text, no names.
     public private(set) var cloudConsents: [CloudConsent]
+    /// API keys for Claude, ChatGPT and Gemini, by brain. Sealed with the rest of the vault, so
+    /// they can only be read after Face ID, Touch ID or the passcode, like everything else here.
+    public private(set) var brainKeys: [String: String]
+    /// Identifiers of the calendars and reminder lists the user says people outside the family
+    /// add to. iOS can't tell Inglenook which lists are shared, so the user marks them. What is
+    /// in them counts as other people's words: a brain shown one has its actions wait (rule 4).
+    public var sharedWithOthers: Set<String>
 
     public init(
         policy: AccessPolicy = AccessPolicy(),
@@ -88,12 +95,14 @@ public struct Vault: Codable, Sendable, Equatable {
         self.checkIns = checkIns
         self.checkInLog = checkInLog
         self.cloudConsents = []
+        self.brainKeys = [:]
+        self.sharedWithOthers = []
     }
 
     enum CodingKeys: String, CodingKey {
         case version, policy, brain, homeAssistantHost, personTags, skills, memory, ledger, localConnectorEnabled, briefing
         case readAnswersAloud, handledMailIDs, nudges, nudgeHistory, actionLog
-        case removeLocationWhenSharing, voice, checkIns, checkInLog, cloudConsents
+        case removeLocationWhenSharing, voice, checkIns, checkInLog, cloudConsents, brainKeys, sharedWithOthers
     }
 
     /// Fields added after the first release are optional, so older vault files still open.
@@ -122,6 +131,21 @@ public struct Vault: Codable, Sendable, Equatable {
         // asks again, rather than stopping the vault opening.
         cloudConsents = (try? c.decodeIfPresent([Lenient<CloudConsent>].self, forKey: .cloudConsents))?
             .compactMap(\.value) ?? []
+        brainKeys = try c.decodeIfPresent([String: String].self, forKey: .brainKeys) ?? [:]
+        sharedWithOthers = try c.decodeIfPresent(Set<String>.self, forKey: .sharedWithOthers) ?? []
+    }
+
+    /// The saved key for a brain on the user's own account, or nil.
+    public func brainKey(for kind: BrainKind) -> String? {
+        guard kind.needsAPIKey, let key = brainKeys[kind.rawValue], !key.isEmpty else { return nil }
+        return key
+    }
+
+    /// Saves a key, or removes it when `key` is nil or blank. Only for brains that take one.
+    public mutating func setBrainKey(_ key: String?, for kind: BrainKind) {
+        guard kind.needsAPIKey else { return }
+        let trimmed = key?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        brainKeys[kind.rawValue] = trimmed.isEmpty ? nil : trimmed
     }
 
     /// A new install: every connector off, the on-device brain, nothing stored.

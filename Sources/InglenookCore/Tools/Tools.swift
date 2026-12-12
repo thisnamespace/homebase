@@ -115,6 +115,10 @@ public struct ProposedAction: Codable, Sendable, Hashable, Identifiable {
     /// True when the action came from an email, or from a brain that was shown one.
     /// Such actions always wait for the user, whatever the grant says.
     public var fromMail: Bool
+    /// True when the brain that proposed it was shown something another person wrote, such as an
+    /// invitation. Such actions always wait for the user too. Set by `MailRule.actions` only: it
+    /// is not read from a brain's reply, so a brain can't clear it.
+    public var fromOthers = false
 
     public init(id: UUID = UUID(), tool: String, arguments: [String: String], fromMail: Bool = false) {
         self.id = id
@@ -124,6 +128,17 @@ public struct ProposedAction: Codable, Sendable, Hashable, Identifiable {
     }
 
     enum CodingKeys: String, CodingKey { case tool, arguments, fromMail }
+
+    /// The action with only the arguments its tool declares. For anything a brain, a pasted
+    /// answer or an AI app proposes: they are told those arguments and no others, so an extra
+    /// one, such as notes on a new event, is dropped unread. An unknown tool is left as it is,
+    /// and `ActionValidator` refuses it.
+    public var keepingDeclaredArguments: ProposedAction {
+        guard let descriptor = ToolDescriptor.descriptor(tool) else { return self }
+        var copy = self
+        copy.arguments = arguments.filter { descriptor.arguments[$0.key] != nil }
+        return copy
+    }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -173,11 +188,18 @@ public enum ActionDecision: Sendable, Equatable {
 }
 
 public enum ActionValidator {
+    /// The most text one action's arguments may hold, names and values together.
+    public static let maxArgumentCharacters = 20_000
+
     /// Decides what happens to an action the brain proposed. Unknown tools and anything
     /// above the user's grant are refused, whatever the brain says. Rule 4.
     public static func decide(_ action: ProposedAction, policy: AccessPolicy, from proposer: Proposer) -> ActionDecision {
         guard let tool = ToolDescriptor.descriptor(action.tool) else {
-            return .denied("Unknown action \(action.tool)")
+            return .denied("Unknown action \(String(action.tool.prefix(60)))")
+        }
+        // An email can run to pages; nothing a brain or an AI app proposes needs more than this.
+        guard action.arguments.reduce(0, { $0 + $1.key.count + $1.value.count }) <= maxArgumentCharacters else {
+            return .denied("That is too long for Inglenook to act on")
         }
         let name = ConnectorManifest.manifest(for: tool.connector).name
         guard policy.allows(tool.effect, on: tool.connector) else {
@@ -196,7 +218,8 @@ public enum ActionValidator {
         if proposer == .capture && !policy.allows(.read, on: .capture) {
             return .denied("Capture is off")
         }
-        if action.fromMail || proposer == .capture || proposer == .family { return .needsConfirmation }
+        // The same goes for a brain that was shown another person's words, such as an invitation.
+        if action.fromMail || action.fromOthers || proposer == .capture || proposer == .family { return .needsConfirmation }
         // Anything from a pasted answer waits too, reads included: no grant or choice lifts it.
         if proposer == .pastedAnswer { return .needsConfirmation }
         guard tool.effect == .write else { return .run }

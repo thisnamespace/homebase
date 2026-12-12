@@ -205,7 +205,13 @@ struct MailDatesTests {
         let gmail = "mx.google.com; dmarc=fail header.from=riverside-school.example.com"
         #expect(AuthenticationResults.senderCheck(headers: [planted, gmail], fromAddress: from) == .failed)
         #expect(AuthenticationResults.senderCheck(headers: [planted], fromAddress: from) == .notVerified)
-        // A pass hidden in a comment counts for nothing.
+        // A planted header that names Gmail's server doesn't outvote Gmail's own, in either order.
+        let forged = "mx.google.com; dmarc=pass header.from=riverside-school.example.com"
+        #expect(AuthenticationResults.senderCheck(headers: [forged, gmail], fromAddress: from) == .failed)
+        #expect(AuthenticationResults.senderCheck(headers: [gmail, forged], fromAddress: from) == .failed)
+        let unsure = "mx.google.com; dmarc=none header.from=riverside-school.example.com"
+        #expect(AuthenticationResults.senderCheck(headers: [forged, unsure], fromAddress: from) == .notVerified)
+                // A pass hidden in a comment counts for nothing.
         let comment = "mx.google.com; spf=fail (dmarc=pass header.from=riverside-school.example.com)"
         #expect(AuthenticationResults.senderCheck(headers: [comment], fromAddress: from) == .notVerified)
         // A pass for a different domain is not a pass for this one.
