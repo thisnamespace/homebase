@@ -70,6 +70,11 @@ final class AppModel {
         var refused: [String] = []
         var proposedSkills = 0
         var sentTo: String?
+        /// The events, reminders and facts the answer talks about, from what the brain was shown.
+        /// Shown beneath it from Inglenook's own data, never from the brain's words.
+        var mentions: [ContextItem] = []
+        /// Changes this answer proposed, which wait under it for Confirm or Skip.
+        var proposed: [PendingAction.ID] = []
     }
 
     private(set) var state: LockState = .locked
@@ -549,20 +554,22 @@ final class AppModel {
         if vault.brain.kind == .onDevice { visible = Array(visible.prefix(OnDeviceBrain.contextItemLimit)) }
         if vault.brain.kind == .privateCloud { visible = Array(visible.prefix(await PrivateCloudBrain.contextItemLimit())) }
 
-        let system = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current)
+        let guided = vault.brain.kind.runsOnAppleModels
+        let system = PromptBuilder.system(policy: vault.policy, people: vault.people, now: Date(), timeZone: .current,
+                                          guided: guided)
         // Apple's models take one prompt, so they get the earlier turns written into it.
         let user = PromptBuilder.user(question: question, context: visible,
                                       history: vault.brain.kind.runsOnAppleModels ? history : [])
 
         var result = AskResult(reply: "")
-        let text: String
+        let reply: BrainReply
         if vault.brain.kind == .onDevice {
             guard OnDeviceBrain.isAvailable else { throw BrainError.unreadableResponse(OnDeviceBrain.unavailableReason) }
-            text = try await OnDeviceBrain.respond(system: system, user: user)
+            reply = try await OnDeviceBrain.reply(system: system, user: user)
         } else if vault.brain.kind == .privateCloud {
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
             try checkConsentStillCovers()
-            text = try await PrivateCloudBrain.respond(system: system, user: user)
+            reply = try await PrivateCloudBrain.reply(system: system, user: user)
             // Logged after Apple answers, like an HTTP send that succeeded. No contents, only the sources.
             let purpose = skill.map { "Skill: " + $0.draft.name } ?? "Question"
             let record = EgressRecord(host: BrainKind.privateCloudDestination, purpose: purpose,
@@ -580,13 +587,15 @@ final class AppModel {
                 host: sent.host, purpose: purpose, sources: ContextGate.sources(of: visible), bytesSent: sent.bytesSent)
             update { $0.record(record) }
             result.sentTo = sent.host
-            text = try BrainRequest.text(from: sent.data, kind: vault.brain.kind)
+            reply = BrainReply.parse(try BrainRequest.text(from: sent.data, kind: vault.brain.kind))
         }
 
-        let reply = BrainReply.parse(text)
         result.reply = reply.reply
+        result.mentions = reply.mentioned(in: visible)
 
-        var actions = reply.actions + reply.memories.map { ProposedAction(tool: "memory.save", arguments: ["text": $0]) }
+        let reminderTitles = visible.filter { $0.source == .reminders }.map(\.title)
+        var actions = RepeatedProposals.dropping(reply.actions, events: events, reminderTitles: reminderTitles, calendar: .current)
+            + reply.memories.map { ProposedAction(tool: "memory.save", arguments: ["text": $0]) }
         if let skill {
             // A skill may only use the actions it was approved with, and its writes always wait for you.
             actions = actions.filter { skill.draft.tools.contains($0.tool) }
@@ -606,8 +615,10 @@ final class AppModel {
                     result.refused.append(error.localizedDescription)
                 }
             case .run, .needsConfirmation:
-                pending.append(PendingAction(action: action, summary: sentence(for: action),
-                                             from: skill.map { "Skill: " + $0.draft.name }, proposer: proposer))
+                let waiting = PendingAction(action: action, summary: sentence(for: action),
+                                            from: skill.map { "Skill: " + $0.draft.name }, proposer: proposer)
+                pending.append(waiting)
+                result.proposed.append(waiting.id)
             case .denied(let reason):
                 result.refused.append(reason)
             }
