@@ -308,12 +308,14 @@ final class AppModel {
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
             let system = CaptureBrain.system(people: share.people, now: now, timeZone: .current)
             let user = CaptureBrain.user(share.text)
+            try checkConsentStillCovers()
             reply = try await PrivateCloudBrain.respond(system: system, user: user)
             record = EgressRecord(host: BrainKind.privateCloudDestination, purpose: "Capture", sources: share.sources,
                                   bytesSent: (system + user).utf8.count)
         } else {
             let request = try CaptureBrain.request(share, settings: settings, apiKey: apiKeys.key(for: settings.kind.rawValue),
                                                    now: now, timeZone: .current)
+            try checkConsentStillCovers()
             let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
             reply = try BrainRequest.text(from: sent.data, kind: settings.kind)
             record = EgressRecord(host: sent.host, purpose: "Capture", sources: share.sources, bytesSent: sent.bytesSent)
@@ -538,6 +540,7 @@ final class AppModel {
             text = try await OnDeviceBrain.respond(system: system, user: user)
         } else if vault.brain.kind == .privateCloud {
             guard PrivateCloudBrain.isAvailable else { throw BrainError.unreadableResponse(PrivateCloudBrain.unavailableReason) }
+            try checkConsentStillCovers()
             text = try await PrivateCloudBrain.respond(system: system, user: user)
             // Logged after Apple answers, like an HTTP send that succeeded. No contents, only the sources.
             let purpose = skill.map { "Skill: " + $0.draft.name } ?? "Question"
@@ -549,6 +552,7 @@ final class AppModel {
             let request = try BrainRequest.make(
                 settings: vault.brain, apiKey: apiKeys.key(for: vault.brain.kind.rawValue), system: system, user: user,
                 history: history)
+            try checkConsentStillCovers()
             let sent = try await GuardedHTTP.send(request, networkGuard: vault.networkGuard)
             let purpose = skill.map { "Skill: " + $0.draft.name } ?? "Question"
             let record = EgressRecord(
@@ -612,6 +616,13 @@ final class AppModel {
             throw ConsentError.declined(summary.recipient)
         }
         update { $0.agree(to: summary) }
+    }
+
+    /// Checked again just before anything goes: a setting changed while the context was gathered
+    /// mustn't send more than you agreed to.
+    private func checkConsentStillCovers() throws {
+        guard vault.needsCloudConsent else { return }
+        throw ConsentError.declined(ConsentBook.summary(policy: vault.policy, settings: vault.brain)?.recipient ?? vault.brain.kind.name)
     }
 
     /// Your answer on the consent sheet. Closing the sheet any other way counts as No.

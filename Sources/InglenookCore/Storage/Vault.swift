@@ -109,7 +109,10 @@ public struct Vault: Codable, Sendable, Equatable {
         nudges = try c.decodeIfPresent(NudgeSettings.self, forKey: .nudges) ?? .off
         nudgeHistory = try c.decodeIfPresent(NudgeHistory.self, forKey: .nudgeHistory) ?? .empty
         removeLocationWhenSharing = try c.decodeIfPresent(Bool.self, forKey: .removeLocationWhenSharing) ?? true
-        cloudConsents = try c.decodeIfPresent([CloudConsent].self, forKey: .cloudConsents) ?? []
+        // One record this build can't read (a brain or source from a newer one) is dropped, so it
+        // asks again, rather than stopping the vault opening.
+        cloudConsents = (try? c.decodeIfPresent([Lenient<CloudConsent>].self, forKey: .cloudConsents))?
+            .compactMap(\.value) ?? []
     }
 
     /// A new install: every connector off, the on-device brain, nothing stored.
@@ -213,4 +216,10 @@ public enum VaultCrypto {
             throw VaultError.cannotOpen
         }
     }
+}
+
+/// Decodes a value, or nil if this build can't read it.
+struct Lenient<Value: Decodable>: Decodable {
+    let value: Value?
+    init(from decoder: Decoder) throws { value = try? Value(from: decoder) }
 }
