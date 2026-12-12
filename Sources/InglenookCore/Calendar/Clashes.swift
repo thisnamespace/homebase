@@ -13,9 +13,33 @@ public struct FamilyEvent: Codable, Sendable, Hashable, Identifiable {
     public var notes: String?
     /// The family member this event belongs to, from the calendar's person tag.
     public var person: String?
+    /// True for an invitation someone else organised, or an event in a subscribed calendar: its
+    /// title, place and notes are another person's words.
+    public var fromOthers: Bool
+
+    enum CodingKeys: String, CodingKey {
+        case id, title, start, end, isAllDay, calendarID, calendarTitle, location, notes, person, fromOthers
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        title = try c.decode(String.self, forKey: .title)
+        start = try c.decode(Date.self, forKey: .start)
+        end = try c.decode(Date.self, forKey: .end)
+        isAllDay = try c.decodeIfPresent(Bool.self, forKey: .isAllDay) ?? false
+        calendarID = try c.decode(String.self, forKey: .calendarID)
+        calendarTitle = try c.decodeIfPresent(String.self, forKey: .calendarTitle) ?? ""
+        location = try c.decodeIfPresent(String.self, forKey: .location)
+        notes = try c.decodeIfPresent(String.self, forKey: .notes)
+        person = try c.decodeIfPresent(String.self, forKey: .person)
+        fromOthers = try c.decodeIfPresent(Bool.self, forKey: .fromOthers) ?? false
+    }
 
     public init(id: String, title: String, start: Date, end: Date, isAllDay: Bool = false, calendarID: String,
-                calendarTitle: String = "", location: String? = nil, notes: String? = nil, person: String? = nil) {
+                calendarTitle: String = "", location: String? = nil, notes: String? = nil, person: String? = nil,
+                fromOthers: Bool = false) {
+        self.fromOthers = fromOthers
         self.id = id
         self.title = title
         self.start = start
@@ -49,7 +73,8 @@ public struct FamilyEvent: Codable, Sendable, Hashable, Identifiable {
             .compactMap { $0 }
             .filter { !$0.isEmpty }
             .joined(separator: "; ")
-        return ContextItem(id: id, source: .calendar, title: title, when: when, detail: detail.isEmpty ? nil : detail)
+        return ContextItem(id: id, source: .calendar, title: title, when: when, detail: detail.isEmpty ? nil : detail,
+                           fromOthers: fromOthers)
     }
 }
 

@@ -52,7 +52,7 @@ The three providers differ in what they keep:
   - anything that leaves the house: a message, an email, an invite, a Shortcut;
   - anything that came from an email;
   - anything an app on the Mac proposes.
-- Keys are kept in the iPhone's Keychain. Nothing goes to an Inglenook server, because there isn't one.
+- API keys are kept in the encrypted vault, so they can only be read after Inglenook is unlocked. Nothing goes to an Inglenook server, because there isn't one.
 
 ## Gaps this review found
 

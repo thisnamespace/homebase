@@ -46,9 +46,9 @@ Later: approved skills, and "seen" or "done" receipts.
 **Encryption (rules in InglenookCore):**
 
 - Each device makes a Curve25519 key pair. The private key goes in the Keychain, this device only.
-- The organiser makes a 256-bit family key with an epoch number, and wraps it with HPKE for each approved device.
+- The organiser makes a 256-bit family key with an epoch number, and wraps it with HPKE for each approved device. The wrap uses HPKE's authenticated mode, so a device opens a wrapped key only when a device it has already approved made it.
 - Each item is sealed with AES-GCM. The record name, type and epoch are associated data, so a ciphertext can't be moved to another record. It's stored in `encryptedValues["box"]`, so phones with Advanced Data Protection get Apple's layer too.
-- **Safety code.** A joining device and the approving device both show 8 digits worked out from all the device keys. People compare them in person or on FaceTime, so no one, Apple included, can slip in a key.
+- **Safety code.** A joining device and the approving device both show 40 digits, in eight groups of five, worked out from all the device keys. People compare them in person or on FaceTime, so no one, Apple included, can slip in a key. Eight digits was too short: someone in the middle could try keys until two codes matched.
 - Cost: about 500 lines with tests. If a phone loses its key, any approved device can wrap it again.
 
 **Invite and accept.** The organiser taps Settings, Family, Invite, which sends a link by Messages. The other parent taps it. Inglenook accepts the share, makes a device key, writes a sealed Member record and shows the code. The organiser sees "Sam's iPhone wants to join" with the same code and approves, which wraps the key. A second device, such as an iPad, joins the same way.

@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     container: swift:6.2
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: swift test
       - name: Connector helper answers when Inglenook isn't running
         run: |
@@ -38,7 +38,7 @@ jobs:
     # The Xcode 27 image: the Xcode a new Mac gets from the App Store.
     runs-on: xcode-27
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The image's default Xcode can be older than its newest simulator runtime. Use the newest
       # released Xcode 27 on the image, which is also what the App Store installs on a new Mac.
       - name: Select the newest released Xcode 27
@@ -83,7 +83,7 @@ jobs:
             device: ipad
             tests: -only-testing:InglenookUITests/AccessibilityAuditTests
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select the newest released Xcode 27
         run: |
           NEWEST="$(ls -d /Applications/Xcode_27.[0-9].app | sort -t. -k2 -n | tail -1)"
@@ -125,7 +125,10 @@ jobs:
             -destination "platform=iOS Simulator,id=$SIM_ID" CODE_SIGNING_ALLOWED=NO
       - name: Wait for the simulator to finish booting
         timeout-minutes: 20
-        run: xcrun simctl bootstatus "$SIM_ID" -b
+        run: |
+          xcrun simctl bootstatus "$SIM_ID" -b
+          # So the audit can turn Calendars on and reach the screens behind it.
+          xcrun simctl privacy "$SIM_ID" grant calendar com.thisnamespace.inglenook
       - name: Tests (blocking)
         timeout-minutes: 15
         run: |

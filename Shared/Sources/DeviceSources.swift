@@ -81,10 +81,31 @@ final class DeviceSources {
             id: event.eventIdentifier ?? id, title: event.title ?? "Untitled",
             start: event.startDate, end: event.endDate, isAllDay: event.isAllDay,
             calendarID: event.calendar.calendarIdentifier, calendarTitle: event.calendar.title,
-            location: event.location, person: personTags[event.calendar.calendarIdentifier])
+            location: event.location, person: personTags[event.calendar.calendarIdentifier],
+            fromOthers: CalendarReader.isFromOthers(event))
     }
 
-    func openReminders(personTags: [String: String]) async -> [ContextItem] {
+    // Titles for the card under "Waiting for you", read live so it names what it would change.
+
+    func eventTitle(id: String) -> String? {
+        guard calendarAllowed, let event = store.event(withIdentifier: id) else { return nil }
+        return event.title ?? "Untitled"
+    }
+
+    func reminderTitle(id: String) -> String? {
+        guard remindersAllowed, let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else { return nil }
+        return reminder.title ?? "Untitled"
+    }
+
+    /// A calendar's or a reminder list's title.
+    func collectionTitle(id: String, list: Bool) -> String? {
+        guard list ? remindersAllowed : calendarAllowed, let calendar = store.calendar(withIdentifier: id),
+              calendar.allowedEntityTypes.contains(list ? .reminder : .event) else { return nil }
+        return calendar.title
+    }
+
+    /// - Parameter sharedWithOthers: lists the user says people outside the family add to.
+    func openReminders(personTags: [String: String], sharedWithOthers: Set<String> = []) async -> [ContextItem] {
         guard remindersAllowed else { return [] }
         let predicate = store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: nil)
         return await withCheckedContinuation { continuation in
@@ -101,7 +122,8 @@ final class DeviceSources {
                         source: .reminders,
                         title: reminder.title ?? "Untitled",
                         when: due.map { "due " + formatter.string(from: $0) },
-                        detail: detail)
+                        detail: detail,
+                        fromOthers: sharedWithOthers.contains(reminder.calendar.calendarIdentifier))
                 }
                 continuation.resume(returning: Array(items))
             }

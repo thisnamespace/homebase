@@ -85,6 +85,53 @@ final class AccessibilityAuditTests: XCTestCase {
         return findings
     }
 
+    /// The screen where calendars shared outside the family are marked. It only shows once
+    /// Calendars is on, which needs iOS's permission, so the test allows it when iOS asks.
+    @MainActor
+    func testSharedOutsideTheFamilyPassesTheAudit() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-InglenookUITestMode"]
+        app.launch()
+        open("Settings", in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Connections'")).firstMatch, in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Calendars'")).firstMatch, in: app)
+        tap(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Inglenook may'")).firstMatch, in: app)
+        app.buttons["Read only"].firstMatch.tap()
+        let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow Full Access"]
+        if allow.waitForExistence(timeout: 5) { allow.tap() }
+
+        let link = app.buttons["Shared outside the family"].firstMatch
+        var swipes = 0
+        while !(link.waitForExistence(timeout: 2) && link.isHittable) && swipes < 5 {
+            app.swipeUp()
+            swipes += 1
+        }
+        try XCTSkipUnless(link.exists, "Calendars could not be turned on here, so the screen is not shown.")
+        link.tap()
+        XCTAssertTrue(app.navigationBars["Shared outside the family"].waitForExistence(timeout: 5))
+
+        var findings: [String] = []
+        try app.performAccessibilityAudit { issue in
+            // The same allowances as the tabs: iPadOS's own tab bar, and inactive controls.
+            if issue.auditType == .contrast, let element = issue.element, !element.isEnabled { return true }
+            if issue.auditType == .dynamicType, issue.element == nil { return true }
+            findings.append("\(issue.compactDescription) on \(self.describe(issue.element))")
+            return true
+        }
+        XCTAssertTrue(findings.isEmpty, "Accessibility audit findings:\n" + findings.joined(separator: "\n"))
+    }
+
+    /// Scrolls to a row if it is below the fold, then taps it.
+    @MainActor
+    private func tap(_ element: XCUIElement, in app: XCUIApplication) {
+        var swipes = 0
+        while !(element.waitForExistence(timeout: 2) && element.isHittable) && swipes < 5 {
+            app.swipeUp()
+            swipes += 1
+        }
+        element.tap()
+    }
+
     @MainActor
     func testFreshInstallAllowsNoServers() {
         let app = XCUIApplication()

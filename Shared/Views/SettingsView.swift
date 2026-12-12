@@ -190,19 +190,19 @@ struct BrainSettingsView: View {
                     SecureField("API key", text: $apiKey)
                         .plainInput()
                     Button(saved ? "Saved" : "Save key") {
-                        model.apiKeys.set(apiKey, for: brain.kind.rawValue)
+                        model.setBrainKey(apiKey, for: brain.kind)
                         apiKey = ""
                         saved = true
                     }
                     .disabled(apiKey.isEmpty)
                     Button("Remove key", role: .destructive) {
-                        model.apiKeys.set(nil, for: brain.kind.rawValue)
+                        model.setBrainKey(nil, for: brain.kind)
                         saved = false
                     }
                 } header: {
                     Text("Your key")
                 } footer: {
-                    FooterText("Kept in this device's Keychain only. It's sent to \(brain.hosts.joined(separator: ", ")) with each question, and nowhere else.")
+                    FooterText("Kept in Inglenook's encrypted vault on this device only, behind Face ID. It's sent to \(brain.hosts.joined(separator: ", ")) with each question, and nowhere else.")
                 }
             }
 
@@ -231,8 +231,8 @@ struct BrainSettingsView: View {
             VoiceSettingsSection()
         }
         .navigationTitle("Brain")
-        .onAppear { saved = model.apiKeys.key(for: brain.kind.rawValue) != nil }
-        .onChange(of: brain.kind) { _, kind in saved = model.apiKeys.key(for: kind.rawValue) != nil }
+        .onAppear { saved = model.brainKey(for: brain.kind) != nil }
+        .onChange(of: brain.kind) { _, kind in saved = model.brainKey(for: kind) != nil }
     }
 
     private func footer(for kind: BrainKind) -> String {
@@ -357,6 +357,13 @@ struct ConnectorView: View {
 
             if (manifest.id == .calendar || manifest.id == .reminders) && grant.access > .off {
                 Section {
+                    NavigationLink("Shared outside the family") { SharedWithOthersView(lists: manifest.id == .reminders) }
+                } footer: {
+                    FooterText(manifest.id == .reminders
+                               ? "iOS doesn't tell Inglenook which lists you share. Mark any that people outside the family add to, and the brain will ask before acting on what's in them."
+                               : "Invitations and subscribed calendars are treated this way already. Mark any other calendar that people outside the family add to.")
+                }
+                Section {
                     NavigationLink("Tidy") { TidyView() }
                 } footer: {
                     FooterText("Duplicate events, unused calendars, reminders ticked off over a year ago and empty lists. You choose what goes.")
@@ -439,6 +446,43 @@ struct ConnectorView: View {
 
     private func setShortcuts(_ names: [String]) {
         model.update { $0.policy.setAllowedShortcuts(names) }
+    }
+}
+
+/// The calendars or reminder lists people outside the family add to. iOS has no way to tell an
+/// app which are shared, so the user marks them. What is in a marked one counts as someone
+/// else's words: when the brain is shown any of it, every change it proposes waits for a tap.
+struct SharedWithOthersView: View {
+    @Environment(AppModel.self) private var model
+    /// Reminder lists, or calendars.
+    let lists: Bool
+
+    var body: some View {
+        let all = model.sources.calendars().filter { $0.title.hasSuffix(" (reminders)") == lists }
+        Form {
+            if all.isEmpty {
+                Text(lists ? "There are no reminder lists to show." : "There are no calendars to show.")
+            }
+            Section {
+                ForEach(all) { item in
+                    Toggle(isOn: Binding(
+                        get: { model.vault.sharedWithOthers.contains(item.id) },
+                        set: { on in
+                            model.update { vault in
+                                if on { vault.sharedWithOthers.insert(item.id) } else { vault.sharedWithOthers.remove(item.id) }
+                            }
+                        })) {
+                        VStack(alignment: .leading) {
+                            Text(item.title)
+                            Text(item.account).font(.footnote)
+                        }
+                    }
+                }
+            } footer: {
+                FooterText("Turn on each one that someone outside your family can add to. Inglenook still reads it. When the brain is shown anything from it, each change the brain proposes waits for your Confirm, whatever you chose under Allow and tell me.")
+            }
+        }
+        .navigationTitle("Shared outside the family")
     }
 }
 

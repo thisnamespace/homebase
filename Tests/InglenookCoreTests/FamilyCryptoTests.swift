@@ -20,6 +20,9 @@ struct FamilyCryptoTests {
     static let bobPrivate = hex("5dab087e624a8a4b79e17f8b83800ee66f3bb1292618b6fd1c2f8b27ff88e0eb")
     static let bobPublic = hex("de9edb7d7b7dc1b4d35b61c2ece435373f8343c85b78674dadfc7e146f882b4f")
     static let carolPrivate = Data(repeating: 0x42, count: 32)
+    /// The approved device that wraps the family key for the others.
+    static let organiserPrivate = Data(repeating: 0x24, count: 32)
+    static let organiserPhone = UUID(uuidString: "00000000-0000-0000-0000-0000000000D4")!
 
     static let samPhone = UUID(uuidString: "00000000-0000-0000-0000-0000000000A1")!
     static let ellaPhone = UUID(uuidString: "00000000-0000-0000-0000-0000000000B2")!
@@ -32,6 +35,7 @@ struct FamilyCryptoTests {
     var alice: FamilyDeviceKey { try! FamilyDeviceKey(rawRepresentation: Self.alicePrivate) }
     var bob: FamilyDeviceKey { try! FamilyDeviceKey(rawRepresentation: Self.bobPrivate) }
     var carol: FamilyDeviceKey { try! FamilyDeviceKey(rawRepresentation: Self.carolPrivate) }
+    var organiser: FamilyDeviceKey { try! FamilyDeviceKey(rawRepresentation: Self.organiserPrivate) }
     func familyKey(epoch: UInt32 = 3) -> FamilyKey { try! FamilyKey(epoch: epoch, rawRepresentation: Self.familyKeyBytes) }
 
     // MARK: Test vectors
@@ -43,9 +47,11 @@ struct FamilyCryptoTests {
     }
 
     @Test func safetyCodeVector() throws {
-        #expect(try FamilySafetyCode.digits(for: [Self.alicePublic, Self.bobPublic]) == "64675775")
-        #expect(try FamilySafetyCode.digits(for: [Self.alicePublic]) == "67745746")
-        #expect(try FamilySafetyCode.display(for: [Self.alicePublic, Self.bobPublic]) == "6467 5775")
+        #expect(try FamilySafetyCode.digits(for: [Self.alicePublic, Self.bobPublic]) == "5738384204525532291516185931677517220848")
+        #expect(try FamilySafetyCode.display(for: [Self.alicePublic]) == "84006 55906 99412 45717 71240 85156 37935 38096")
+        #expect(try FamilySafetyCode.display(for: [Self.alicePublic, Self.bobPublic]) == "57383 84204 52553 22915 16185 93167 75172 20848")
+        // 40 digits: long enough that nobody in the middle can make two codes match by trying keys.
+        #expect(try FamilySafetyCode.digits(for: [Self.alicePublic]).count == 40)
     }
 
     @Test func associatedDataVector() {
@@ -113,7 +119,7 @@ struct FamilyCryptoTests {
     @Test func badKeysAreRefused() {
         #expect(throws: FamilyCryptoError.badKey) { try FamilyDeviceKey(rawRepresentation: Data(count: 31)) }
         #expect(throws: FamilyCryptoError.badKey) { try FamilyKey(epoch: 1, rawRepresentation: Data(count: 16)) }
-        #expect(throws: FamilyCryptoError.badKey) { try familyKey().wrap(forDevice: Self.samPhone, publicKey: Data(count: 31)) }
+        #expect(throws: FamilyCryptoError.badKey) { try familyKey().wrap(forDevice: Self.samPhone, publicKey: Data(count: 31), by: organiser, senderDeviceID: Self.organiserPhone) }
     }
 
     // MARK: Wrapping
@@ -121,8 +127,8 @@ struct FamilyCryptoTests {
     @Test func eachApprovedDeviceUnwrapsTheSameKey() throws {
         let key = familyKey()
         for (device, id) in [(alice, Self.samPhone), (bob, Self.ellaPhone)] {
-            let wrapped = try key.wrap(forDevice: id, publicKey: device.publicKey)
-            let unwrapped = try wrapped.unwrap(with: device, deviceID: id)
+            let wrapped = try key.wrap(forDevice: id, publicKey: device.publicKey, by: organiser, senderDeviceID: Self.organiserPhone)
+            let unwrapped = try wrapped.unwrap(with: device, deviceID: id, sender: Self.organiserPhone, senderPublicKey: organiser.publicKey)
             #expect(unwrapped.epoch == 3)
             #expect(unwrapped.rawRepresentation == Self.familyKeyBytes)
             #expect(wrapped.ciphertext.range(of: Self.familyKeyBytes) == nil)
@@ -130,44 +136,72 @@ struct FamilyCryptoTests {
     }
 
     @Test func aWrappedKeyOpensOnlyForItsDevice() throws {
-        let wrapped = try familyKey().wrap(forDevice: Self.samPhone, publicKey: alice.publicKey)
-        #expect(throws: FamilyCryptoError.notForThisDevice) { try wrapped.unwrap(with: bob, deviceID: Self.ellaPhone) }
-        #expect(throws: FamilyCryptoError.cannotOpen) { try wrapped.unwrap(with: bob, deviceID: Self.samPhone) }
+        let wrapped = try familyKey().wrap(forDevice: Self.samPhone, publicKey: alice.publicKey, by: organiser, senderDeviceID: Self.organiserPhone)
+        #expect(throws: FamilyCryptoError.notForThisDevice) { try wrapped.unwrap(with: bob, deviceID: Self.ellaPhone, sender: Self.organiserPhone, senderPublicKey: organiser.publicKey) }
+        #expect(throws: FamilyCryptoError.cannotOpen) { try wrapped.unwrap(with: bob, deviceID: Self.samPhone, sender: Self.organiserPhone, senderPublicKey: organiser.publicKey) }
         // Relabelling it for another device or epoch breaks it.
         var relabelled = wrapped
         relabelled.deviceID = Self.ellaPhone
-        #expect(throws: FamilyCryptoError.cannotOpen) { try relabelled.unwrap(with: alice, deviceID: Self.ellaPhone) }
+        #expect(throws: FamilyCryptoError.cannotOpen) { try relabelled.unwrap(with: alice, deviceID: Self.ellaPhone, sender: Self.organiserPhone, senderPublicKey: organiser.publicKey) }
         relabelled = wrapped
         relabelled.epoch = 4
-        #expect(throws: FamilyCryptoError.cannotOpen) { try relabelled.unwrap(with: alice, deviceID: Self.samPhone) }
+        #expect(throws: FamilyCryptoError.cannotOpen) { try relabelled.unwrap(with: alice, deviceID: Self.samPhone, sender: Self.organiserPhone, senderPublicKey: organiser.publicKey) }
+    }
+
+    /// Anyone can read a device's public key in the shared zone. A key wrapped by someone who
+    /// isn't an approved device must not open, whoever it claims to be from.
+    @Test func aKeyWrappedByAnUnapprovedDeviceIsRefused() throws {
+        let attackersKey = try FamilyKey(epoch: 4, rawRepresentation: Data(repeating: 0xEE, count: 32))
+        // Carol is not approved. She wraps her own key for Sam's phone and says the organiser sent it.
+        let forged = try attackersKey.wrap(forDevice: Self.samPhone, publicKey: alice.publicKey,
+                                           by: carol, senderDeviceID: Self.organiserPhone)
+        #expect(throws: FamilyCryptoError.cannotOpen) {
+            try forged.unwrap(with: alice, deviceID: Self.samPhone, sender: Self.organiserPhone, senderPublicKey: organiser.publicKey)
+        }
+        // Naming herself doesn't help: the receiver only offers devices it has approved.
+        let named = try attackersKey.wrap(forDevice: Self.samPhone, publicKey: alice.publicKey,
+                                          by: carol, senderDeviceID: Self.oldIPad)
+        #expect(throws: FamilyCryptoError.notFromThatDevice) {
+            try named.unwrap(with: alice, deviceID: Self.samPhone, sender: Self.organiserPhone, senderPublicKey: organiser.publicKey)
+        }
+        // A real wrap with its sender swapped afterwards fails too.
+        var relabelled = try familyKey().wrap(forDevice: Self.samPhone, publicKey: alice.publicKey,
+                                              by: organiser, senderDeviceID: Self.organiserPhone)
+        relabelled.senderDeviceID = Self.ellaPhone
+        #expect(throws: FamilyCryptoError.cannotOpen) {
+            try relabelled.unwrap(with: alice, deviceID: Self.samPhone, sender: Self.ellaPhone, senderPublicKey: bob.publicKey)
+        }
+        #expect(throws: FamilyCryptoError.badKey) {
+            try relabelled.unwrap(with: alice, deviceID: Self.samPhone, sender: Self.ellaPhone, senderPublicKey: Data(count: 31))
+        }
     }
 
     @Test func aWrappedKeyRoundTripsAsJSON() throws {
-        let wrapped = try familyKey().wrap(forDevice: Self.samPhone, publicKey: alice.publicKey)
+        let wrapped = try familyKey().wrap(forDevice: Self.samPhone, publicKey: alice.publicKey, by: organiser, senderDeviceID: Self.organiserPhone)
         let decoded = try JSONDecoder().decode(FamilyWrappedKey.self, from: JSONEncoder().encode(wrapped))
-        #expect(try decoded.unwrap(with: alice, deviceID: Self.samPhone).rawRepresentation == Self.familyKeyBytes)
+        #expect(try decoded.unwrap(with: alice, deviceID: Self.samPhone, sender: Self.organiserPhone, senderPublicKey: organiser.publicKey).rawRepresentation == Self.familyKeyBytes)
     }
 
     // MARK: Removal and a new epoch
 
     @Test func aRemovedDeviceCannotOpenANewEpoch() throws {
         let old = familyKey(epoch: 3)
-        let oldIPadKey = try old.wrap(forDevice: Self.oldIPad, publicKey: carol.publicKey).unwrap(with: carol, deviceID: Self.oldIPad)
+        let oldIPadKey = try old.wrap(forDevice: Self.oldIPad, publicKey: carol.publicKey, by: organiser, senderDeviceID: Self.organiserPhone).unwrap(with: carol, deviceID: Self.oldIPad, sender: Self.organiserPhone, senderPublicKey: organiser.publicKey)
         // The old iPad is removed: the next key is wrapped only for the phones that stay.
-        let (next, wrapped) = try old.rotated(for: [Self.samPhone: alice.publicKey, Self.ellaPhone: bob.publicKey])
+        let (next, wrapped) = try old.rotated(for: [Self.samPhone: alice.publicKey, Self.ellaPhone: bob.publicKey], by: organiser, senderDeviceID: Self.organiserPhone)
         #expect(next.epoch == 4)
         #expect(next.rawRepresentation != old.rawRepresentation)
         #expect(Set(wrapped.map(\.deviceID)) == [Self.samPhone, Self.ellaPhone])
 
         let box = try next.seal(Self.fact, recordName: "fact.1", recordType: "Fact")
         // Phones that stay open it.
-        let sam = try wrapped.first { $0.deviceID == Self.samPhone }!.unwrap(with: alice, deviceID: Self.samPhone)
-        let ella = try wrapped.first { $0.deviceID == Self.ellaPhone }!.unwrap(with: bob, deviceID: Self.ellaPhone)
+        let sam = try wrapped.first { $0.deviceID == Self.samPhone }!.unwrap(with: alice, deviceID: Self.samPhone, sender: Self.organiserPhone, senderPublicKey: organiser.publicKey)
+        let ella = try wrapped.first { $0.deviceID == Self.ellaPhone }!.unwrap(with: bob, deviceID: Self.ellaPhone, sender: Self.organiserPhone, senderPublicKey: organiser.publicKey)
         #expect(try sam.open(box, recordName: "fact.1", recordType: "Fact") == Self.fact)
         #expect(try ella.open(box, recordName: "fact.1", recordType: "Fact") == Self.fact)
         // The removed iPad has no wrapped key, can't unwrap anyone else's, and its old key fails.
         for item in wrapped {
-            #expect(throws: FamilyCryptoError.cannotOpen) { try item.unwrap(with: carol, deviceID: item.deviceID) }
+            #expect(throws: FamilyCryptoError.cannotOpen) { try item.unwrap(with: carol, deviceID: item.deviceID, sender: Self.organiserPhone, senderPublicKey: organiser.publicKey) }
         }
         #expect(throws: FamilyCryptoError.wrongEpoch(box: 4, key: 3)) { try oldIPadKey.open(box, recordName: "fact.1", recordType: "Fact") }
         let forced = try FamilyKey(epoch: 4, rawRepresentation: oldIPadKey.rawRepresentation)
@@ -177,7 +211,7 @@ struct FamilyCryptoTests {
     @Test func resealingMovesAnItemToTheNewEpoch() throws {
         let old = familyKey(epoch: 3)
         let box = try old.seal(Self.fact, recordName: "fact.1", recordType: "Fact")
-        let (next, _) = try old.rotated(for: [Self.samPhone: alice.publicKey])
+        let (next, _) = try old.rotated(for: [Self.samPhone: alice.publicKey], by: organiser, senderDeviceID: Self.organiserPhone)
         let resealed = try next.reseal(box, from: old, recordName: "fact.1", recordType: "Fact")
         #expect(try FamilyKey.epoch(of: resealed) == 4)
         #expect(try next.open(resealed, recordName: "fact.1", recordType: "Fact") == Self.fact)
@@ -191,7 +225,7 @@ struct FamilyCryptoTests {
         let code = try FamilySafetyCode.digits(for: keys)
         #expect(try FamilySafetyCode.digits(for: keys.reversed()) == code)
         #expect(try FamilySafetyCode.digits(for: [keys[1], keys[2], keys[0]]) == code)
-        #expect(code.count == 8 && code.allSatisfy(\.isNumber))
+        #expect(code.count == 40 && code.allSatisfy(\.isNumber))
     }
 
     @Test func safetyCodeChangesWhenAnyKeyChanges() throws {

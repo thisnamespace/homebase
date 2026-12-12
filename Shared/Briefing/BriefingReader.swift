@@ -23,8 +23,19 @@ enum CalendarReader {
                 calendarTitle: event.calendar.title,
                 location: event.location,
                 notes: event.notes,
-                person: personTags[event.calendar.calendarIdentifier])
+                person: personTags[event.calendar.calendarIdentifier],
+                fromOthers: isFromOthers(event))
         }
+    }
+
+    /// True for an invitation someone else organised, or an event in a calendar the family only
+    /// subscribes to. Its title, place and notes are that person's words, so a brain shown one
+    /// has its actions wait for a tap (rule 4). An event a family member added to a shared
+    /// calendar has no organiser, and counts as the family's own.
+    static func isFromOthers(_ event: EKEvent) -> Bool {
+        if let organizer = event.organizer, !organizer.isCurrentUser { return true }
+        guard let calendar = event.calendar else { return false }
+        return calendar.isSubscribed || calendar.type == .subscription
     }
 }
 

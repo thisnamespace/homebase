@@ -10,13 +10,31 @@ public struct ContextItem: Codable, Sendable, Hashable, Identifiable {
     /// Notes, location, attendees, person tag. For a photo, its place and any text found in it.
     /// Dropped for `.summary`.
     public var detail: String?
+    /// True when someone outside this device wrote it: an invitation, or an event in a calendar
+    /// the family only subscribes to. A brain shown one has its actions wait for a tap, as with
+    /// mail (rule 4). Never part of the prompt.
+    public var fromOthers: Bool
 
-    public init(id: String, source: ConnectorID, title: String, when: String? = nil, detail: String? = nil) {
+    public init(id: String, source: ConnectorID, title: String, when: String? = nil, detail: String? = nil,
+                fromOthers: Bool = false) {
         self.id = id
         self.source = source
         self.title = title
         self.when = when
         self.detail = detail
+        self.fromOthers = fromOthers
+    }
+
+    enum CodingKeys: String, CodingKey { case id, source, title, when, detail, fromOthers }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        source = try c.decode(ConnectorID.self, forKey: .source)
+        title = try c.decode(String.self, forKey: .title)
+        when = try c.decodeIfPresent(String.self, forKey: .when)
+        detail = try c.decodeIfPresent(String.self, forKey: .detail)
+        fromOthers = try c.decodeIfPresent(Bool.self, forKey: .fromOthers) ?? false
     }
 }
 
@@ -142,13 +160,18 @@ public enum PromptBuilder {
         return prompt + "Question: \(question)"
     }
 
-    /// One line per item: "[source id] title | when | detail".
+    /// One line per item: "[source id] title | when | detail". Line breaks inside a title or
+    /// notes are flattened, so an event's notes can't pose as another item or as the question.
     public static func lines(_ items: [ContextItem]) -> [String] {
         items.map { item in
-            var line = "[\(item.source.rawValue) \(item.id)] \(item.title)"
-            if let when = item.when { line += " | \(when)" }
-            if let detail = item.detail, !detail.isEmpty { line += " | \(detail)" }
+            var line = "[\(item.source.rawValue) \(oneLine(item.id))] \(oneLine(item.title))"
+            if let when = item.when { line += " | \(oneLine(when))" }
+            if let detail = item.detail, !detail.isEmpty { line += " | \(oneLine(detail))" }
             return line
         }
+    }
+
+    static func oneLine(_ text: String) -> String {
+        text.split(whereSeparator: \.isNewline).joined(separator: " ")
     }
 }

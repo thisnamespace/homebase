@@ -84,8 +84,9 @@ struct KeyVault {
     }
 }
 
-/// API keys for cloud brains. Readable only while the device is unlocked, never synced or backed up.
-/// They are only read after the app itself has been unlocked with Face ID.
+/// Where API keys for cloud brains were kept before they moved into the vault (`Vault.brainKeys`).
+/// The Keychain gave them up whenever the device was unlocked; the vault needs Inglenook's own
+/// unlock. `AppModel` reads this once after an update, moves each key across and empties it.
 struct APIKeyStore {
     private let service = "com.thisnamespace.inglenook.brain"
 

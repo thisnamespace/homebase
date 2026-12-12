@@ -156,6 +156,12 @@ struct CaptureView: View {
     }
 
     private func readImage(_ data: Data) async {
+        // The same limit as a file handed over by Shortcuts.
+        guard data.count <= CaptureHandover.maxFileBytes else {
+            hasRead = true
+            note = CaptureHandover.Problem.tooLarge.message
+            return
+        }
         reading = true
         defer { reading = false }
         do {

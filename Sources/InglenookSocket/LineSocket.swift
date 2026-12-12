@@ -131,6 +131,10 @@ public final class LineSocketServer: @unchecked Sendable {
     private let lock = NSLock()
     private var listener: Int32 = -1
     private var running = false
+    /// Connections being served. One AI app holds one, so a handful is plenty; any more are
+    /// closed straight away, so a runaway client can't tie up a thread each.
+    public static let maxConnections = 8
+    private var connections = 0
 
     public init(path: String, handler: @escaping Handler) {
         self.path = path
@@ -191,10 +195,30 @@ public final class LineSocketServer: @unchecked Sendable {
                 return
             }
             #if canImport(Darwin)
+            // The socket file is owner-only already. Ask the kernel as well, so a connection
+            // from another user is closed even if the file's permissions were ever loosened.
+            var uid: uid_t = 0, gid: gid_t = 0
+            guard getpeereid(client, &uid, &gid) == 0, uid == getuid() else {
+                close(client)
+                continue
+            }
             var one: Int32 = 1
             setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &one, socklen_t(MemoryLayout<Int32>.size))
             #endif
-            Thread.detachNewThread { [self] in serve(client) }
+            lock.lock()
+            let full = connections >= Self.maxConnections
+            if !full { connections += 1 }
+            lock.unlock()
+            if full {
+                close(client)
+                continue
+            }
+            Thread.detachNewThread { [self] in
+                serve(client)
+                lock.lock()
+                connections -= 1
+                lock.unlock()
+            }
         }
     }
 
