@@ -155,6 +155,15 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Shared outside the family"].waitForExistence(timeout: 5))
     }
 
+    /// The part of the screen the frontmost list shows: a sheet's list on iPad, or the window.
+    @MainActor
+    private func visibleArea(of app: XCUIApplication) -> CGRect {
+        let window = app.windows.firstMatch.frame
+        let list = app.collectionViews.allElementsBoundByIndex.filter(\.exists)
+            .min(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height })
+        return list.map { $0.frame.intersection(window) } ?? window
+    }
+
     /// Finds an element by its whole label. A subscript can't, since XCUITest refuses an identifier
     /// longer than 128 characters, and footers are often longer.
     private func text(labelled label: String, in query: XCUIElementQuery) -> XCUIElement {
@@ -210,12 +219,12 @@ final class AccessibilityAuditTests: XCTestCase {
                    app.navigationBars.firstMatch.exists, app.navigationBars.firstMatch.frame.contains(element.frame) {
                     return true
                 }
-                // A row scrolled below a sheet's bottom edge is still in the tree, and the audit
-                // samples the dimmed screen behind the sheet as its background.
-                if issue.auditType == .contrast, let element = issue.element,
-                   let list = app.collectionViews.allElementsBoundByIndex.filter(\.exists)
-                       .min(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }),
-                   !list.frame.contains(element.frame) {
+                // A row scrolled past the edge of the screen or of a sheet is still in the tree. The
+                // audit samples whatever is behind that edge as its background and reports the cut
+                // as clipped text. That is the scroll position, not the layout: the row shows in full
+                // once scrolled to.
+                if issue.auditType == .contrast || issue.auditType == .textClipped, let element = issue.element,
+                   !self.visibleArea(of: app).contains(element.frame) {
                     return true
                 }
                 // On iPad the screen behind a sheet stays in view, dimmed and hidden from VoiceOver
@@ -226,12 +235,6 @@ final class AccessibilityAuditTests: XCTestCase {
                 // In a sheet, the audit enlarges the text past what the sheet can show and reports
                 // the overflow as clipped text with no element. Clipped text with a label still fails.
                 if issue.auditType == .textClipped, issue.element == nil { return true }
-                // A row the screen's bottom edge cuts through is reported as clipped text. That is
-                // the scroll position, not the layout: the row shows in full once scrolled to.
-                if issue.auditType == .textClipped, let element = issue.element,
-                   !app.windows.firstMatch.frame.contains(element.frame) {
-                    return true
-                }
                 // iPadOS's own tab bar, as in testEveryTabPassesTheAudit.
                 if issue.auditType == .dynamicType, issue.element == nil { return true }
                 // Measured at an accessibility size below, as in testEveryTabPassesTheAudit.
