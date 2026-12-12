@@ -180,6 +180,7 @@ struct ConversationThread: View {
                             send()
                         }
                         .textFieldStyle(.roundedBorder)
+                    StopReadingButton()
                     #if os(iOS)
                     MicButton(text: $question) { words in
                         Task { await model.say(words, spoken: true) }

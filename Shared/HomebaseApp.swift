@@ -88,6 +88,10 @@ struct MainTabs: View {
             Tab("Settings", systemImage: "gearshape", value: AppTab.settings) { SettingsView() }
         }
         .tabViewStyle(.sidebarAdaptable)
+        // The speaking mark floats above every tab while an answer is read aloud.
+        .overlay(alignment: .topTrailing) {
+            SpeakingMarkOverlay { selection = .ask }
+        }
         // Siri handed over an event to add: show Ask, which picks it up.
         .onChange(of: IntentInbox.shared.pendingPhrase, initial: true) { _, phrase in
             if phrase != nil { selection = .ask }

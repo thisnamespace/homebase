@@ -187,6 +187,8 @@ Since then, To do and voice have shipped on iPhone, so version 1 on Android is s
 
 ## Found along the way
 
+- [x] **A better voice and the speaking mark.** #48, **In review**. Michael found iOS's default voice poor: answers now use the best voice on the device (or one picked in Settings, Brain), with sentence pauses, and the Inglenook mark floats over the app while Homebase speaks.
+
 - Deletes always need a tap from 2.6 onwards, calendar events included. Until then a calendar delete runs without one when "Ask before every change" is off (found in #21).
 
 - Ticking off a repeating reminder through EventKit moves it to its next due date, as Apple's Reminders app does (found in #15, simulator).
